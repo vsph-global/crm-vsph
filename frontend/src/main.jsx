@@ -7,7 +7,14 @@ import { Toaster } from 'react-hot-toast'
 
 const root = createRoot(document.getElementById('root'))
 
-if (import.meta.env.DEV && isContactPreview()) {
+if (import.meta.env.DEV && /^\/dev\/dashboard-preview\/?$/.test(window.location.pathname)) {
+  import('./dev/DashboardPreview.jsx').then(({ default: DashboardPreview }) => {
+    root.render(<DashboardPreview />)
+  }).catch(error => {
+    console.error('Unable to start dashboard preview', error)
+    root.render(<p role="alert">Unable to load the local dashboard preview. Check the development console.</p>)
+  })
+} else if (import.meta.env.DEV && isContactPreview()) {
   import('./dev/ContactPreview.jsx').then(({ default: ContactPreview }) => {
     root.render(<ContactPreview />)
   }).catch(error => {

@@ -1,0 +1,28 @@
+// Deterministic synthetic data only; no customer records or requests.
+export function makeDashboardFixture(role="bde",scenario="populated") {
+  const factor=role==="admin"?4:1;
+  const empty=scenario==="empty";
+  const dateAt=offset=>new Date(Date.UTC(2026,10,30+offset)).toISOString().slice(0,10);
+  const daily=Array.from({length:180},(_,i)=>({date:dateAt(i-179),calls:empty?0:(8+(i*17%13)+Math.floor(i/24))*factor,pitches:empty?0:(1+i*7%5)*factor,completed:empty?0:(2+i*3%6)*factor,created:empty?0:(i*11%4)*factor}));
+  const tasks=empty?[]:[
+    {id:"task-1",title:"Follow up on discovery call",account:"Meridian Hospitality",due:"Yesterday",priority:"High",overdue:true,done:false},
+    {id:"task-2",title:"Send service proposal",account:"Northstar Technologies",due:"Today, 11:30 AM",priority:"High",overdue:false,done:false},
+    {id:"task-3",title:"Confirm product walkthrough",account:"Oakline Systems",due:"Today, 2:00 PM",priority:"Normal",overdue:false,done:false},
+    {id:"task-4",title:"Review prospect requirements",account:"Cedar Analytics",due:"Today, 4:30 PM",priority:"Normal",overdue:false,done:false},
+    {id:"task-5",title:"Share capability deck",account:"Bluepeak Consulting",due:"Today, 5:00 PM",priority:"Low",overdue:false,done:false},
+  ];
+  const pipeline=empty?[]:[{stage:"PITCH_DONE",count:12*factor},{stage:"FOLLOW_UP",count:8*factor},{stage:"CONTRACT_OUT",count:4*factor}];
+  const opportunities=empty?[]:[
+    {id:"opp-1",title:"Digital transformation advisory",account:"Meridian Hospitality",stage:"CONTRACT_OUT",close:"Dec 2",urgent:true},
+    {id:"opp-2",title:"Enterprise service engagement",account:"Northstar Technologies",stage:"FOLLOW_UP",close:"Dec 5",urgent:false},
+    {id:"opp-3",title:"Operations consulting",account:"Oakline Systems",stage:"PITCH_DONE",close:"Dec 9",urgent:false},
+  ];
+  const activity=empty?[]:[
+    {id:"event-1",type:"call",title:"Discovery call logged",detail:"Meridian Hospitality",time:"10:42 AM"},
+    {id:"event-2",type:"opportunity",title:"Opportunity created",detail:"Northstar Technologies",time:"10:15 AM"},
+    {id:"event-3",type:"task",title:"Task completed",detail:"Cedar Analytics",time:"9:48 AM"},
+    {id:"event-4",type:"contact",title:"Contact added",detail:"Oakline Systems",time:"9:20 AM"},
+  ];
+  const restricted=scenario==="restricted";
+  return {daily,tasks:restricted?null:tasks,pipeline:restricted?null:pipeline,opportunities:restricted?null:opportunities,activity,role,restricted,asOf:"30 November 2026"};
+}

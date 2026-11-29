@@ -1,9 +1,9 @@
-import { isContactPreview } from "./session.js";
+import { isDevelopmentPreview } from "./session.js";
 
 const BASE_URL = import.meta.env.VITE_API_URL;
 let previewRequest = null;
 export function configurePreviewApi(request) {
-  if (!isContactPreview() || typeof request !== "function") throw new Error("Preview API is development-only");
+  if (!isDevelopmentPreview() || typeof request !== "function") throw new Error("Preview API is development-only");
   previewRequest = request;
 }
 
@@ -15,7 +15,7 @@ const getAuthHeaders = () => {
 };
 
 async function request(method, endpoint, data) {
-  if (isContactPreview()) {
+  if (isDevelopmentPreview()) {
     if (!previewRequest) throw new Error("Preview API is not initialized");
     // Never fall through to a configured real backend in preview mode.
     return previewRequest(method, endpoint, data);

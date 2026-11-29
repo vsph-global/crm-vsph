@@ -1,0 +1,55 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createMemoryRouter, RouterProvider, Link } from 'react-router-dom';
+import DashboardV2Layout from '../components/v2/dashboardLayout.jsx';
+import DashboardView from '../components/dashboard/DashboardView.jsx';
+import { completeDashboardTask } from '../components/dashboard/dashboardModel.js';
+import { configurePreviewIdentity } from '../utils/session.js';
+import { configurePreviewApi } from '../utils/api.js';
+import { makeDashboardFixture } from './dashboardPreviewFixtures.js';
+
+function PreviewContent({role,scenario}) {
+  const [data,setData]=useState(()=>makeDashboardFixture(role,scenario));
+  const [status,setStatus]=useState(scenario==='loading'?'loading':scenario==='error'?'error':'ready');
+  const [refreshing,setRefreshing]=useState(false);
+  const timer=useRef(null);
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+  const refresh=useCallback(()=>{
+    if(timer.current!==null)return;
+    setRefreshing(true);
+    timer.current=setTimeout(()=>{
+      setStatus('ready');
+      setRefreshing(false);
+      timer.current=null;
+    },350);
+  },[]);
+  const complete=useCallback(id=>setData(previous=>completeDashboardTask(previous,id)),[]);
+  return <DashboardView data={data} status={status} refreshing={refreshing} onRefresh={refresh} onComplete={complete}/>;
+}
+function OutsideScope(){
+  return <section className="rounded-xl border border-design bg-white p-6"><h1 className="page-title">Outside the dashboard preview</h1><p className="mt-2 text-secondary">This local preview does not load other CRM modules or contact a backend.</p><Link className="inline-flex min-h-[44px] items-center mt-3 text-vsph-core-blue underline" to="/v2/dashboard">Return to dashboard</Link></section>;
+}
+function makeRouter(){
+  const options=new URLSearchParams(window.location.search);
+  const role=options.get('role')==='admin'?'admin':'bde';
+  const scenario=['empty','restricted','loading','error'].includes(options.get('scenario'))?options.get('scenario'):'populated';
+  const restricted=scenario==='restricted';
+  configurePreviewIdentity({
+    vsph_user_name:role==='admin'?'Maya Rao':'Arjun Mehta',
+    vsph_user_role:role==='admin'&&!restricted?'ADMIN':'SALES',
+    vsph_org_role:role==='admin'&&!restricted?'ORG_ADMIN':'EMPLOYEE',
+    vsph_user_owner:'false',
+    vsph_user_modules:restricted?JSON.stringify(['CONTACTS']):null,
+    vsph_user_actions:restricted?JSON.stringify({CONTACTS:['VIEW']}):null,
+    vsph_avatar_color:'navy',
+  });
+  // Fail closed: even the shared navigation search can only reach this adapter.
+  configurePreviewApi(async(method,path)=>{
+    if(method==='GET'&&path.startsWith('/api/search?'))return [];
+    throw new Error('Outside the isolated dashboard preview');
+  });
+  return createMemoryRouter([{element:<DashboardV2Layout previewBanner={<div className="shrink-0 border-b border-design bg-white px-4 py-1.5 text-right text-xs text-secondary">Local preview · Synthetic data</div>} onPreviewExit={()=>window.location.assign('/')}/>,children:[{path:'/v2/dashboard',element:<PreviewContent role={role} scenario={scenario}/>},{path:'*',element:<OutsideScope/>}]}],{initialEntries:['/v2/dashboard']});
+}
+export default function DashboardPreview(){
+  const [router]=useState(makeRouter);
+  return <RouterProvider router={router}/>;
+}
