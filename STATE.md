@@ -8,6 +8,7 @@ Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md)
 
 - [CRM-005](docs/tickets/CRM-005-contact-email-preview.md) — IN_PROGRESS; approved vertical slice, shared contact email rendering and isolated recipient preview. Base: upstream and fork main `9ec46e9`.
 - Source committed on fork feature branch. Focused isolated Node renderer tests 4/4 PASS; isolated Chromium document helper checks PASS with synthetic logo and mocked fetch. Exact evidence and limits recorded in CRM-005. Git checkout blocked by DNS; full app lint/build/HTTP/Playwright and independent review pending. No production writes or delivery; no migration.
+- Review F-01–F-06 remediation implemented on this branch: bounded rendering and scalar input, native inert parsing, link styling, mocked HTTP parity coverage, interaction coverage and scoped lint gate. Focused red/green evidence in CRM-005; full HTTP and browser gates pending.
 - Next action: isolated local regression, browser and security review; record evidence before PR.
 
 ## Contact links and email attachments (feat/contact-links-email-attachments)

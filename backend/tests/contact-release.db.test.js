@@ -105,6 +105,51 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal(plain.status,200);
     assert.equal(plain.body.data.text,"<b>Plain</b>");
     assert.equal(plain.body.data.html,undefined);
+
+    // Real authenticated HTTP handlers and real Resend serialization, but no
+    // real provider/network delivery. Only the disposable loopback API is allowed.
+    const originalFetch=globalThis.fetch;
+    const envKeys=["RESEND_API_KEY","EMAIL_SENDER_DOMAINS"];
+    const previousEnv=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
+    const providerCalls=[];
+    const attachments=[{filename:"proposal.txt",content:"YQ=="}];
+    try {
+      process.env.RESEND_API_KEY="synthetic-test-key";
+      process.env.EMAIL_SENDER_DOMAINS="example.test";
+      globalThis.fetch=async(input,options)=>{
+        const target=String(input);
+        if(target.startsWith(base+"/"))return originalFetch(input,options);
+        assert.equal(target,"https://api.resend.com/emails","Unexpected external request");
+        assert.equal(options.method,"POST");
+        providerCalls.push(JSON.parse(options.body));
+        return new Response("{}",{status:200,headers:{"Content-Type":"application/json"}});
+      };
+      for (const message of [draft,{to:draft.to,subject:"Hello",body:"<b>Plain</b>"}]) {
+        const before=providerCalls.length;
+        const response=await request(employee,"POST","/api/emails/preview",message);
+        assert.equal(response.status,200);
+        assert.equal(providerCalls.length,before,"Preview must not call provider");
+        const sent=await request(employee,"POST","/api/emails/send",{...message,attachments});
+        assert.equal(sent.status,200,JSON.stringify(sent.body));
+        assert.equal(providerCalls.length,before+1);
+        const {from,to,subject,text,html}=response.body.data;
+        assert.deepEqual(providerCalls.at(-1),{from,to:[to],subject,text,...(html?{html}:{}),reply_to:from,attachments});
+      }
+      const before=providerCalls.length;
+      for (const endpoint of ["/api/emails/preview","/api/emails/send"]) {
+        const malformed=await request(employee,"POST",endpoint,{...draft,template_vars:{contact_firstname:{toString:null}}});
+        assert.equal(malformed.status,400);
+        const oversized=await request(employee,"POST",endpoint,{...draft,template_vars:{contact_firstname:"x".repeat(2049)}});
+        assert.equal(oversized.status,413);
+      }
+      assert.equal(providerCalls.length,before);
+    } finally {
+      globalThis.fetch=originalFetch;
+      for (const key of envKeys) {
+        if(previousEnv[key]===undefined)delete process.env[key];
+        else process.env[key]=previousEnv[key];
+      }
+    }
     assert.equal((await request(other,"GET","/api/email-templates/"+template.body.data.email_template_id)).status!==200,true);
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));

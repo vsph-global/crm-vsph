@@ -24,30 +24,34 @@ export async function loadPreviewLogo(html, signal) {
   }
 }
 
-// Parse only inside an inert template: do not attach untrusted markup to the
-// CRM document, even briefly. Preserve ordinary full-document body styling.
+// HTML fragment parsing in a detached template contents document uses the
+// native HTML parser with an HTML root context, without an active browsing
+// context. Do not adopt any of these nodes into the CRM document.
 export function buildEmailPreviewDocument(html, logoData = "") {
   const template = document.createElement("template");
-  template.innerHTML = html.replace(/<body(?=[\s>])/i, "<div data-crm-preview-body").replace(/<\/body\s*>/i, "</div>");
+  const root = template.content.ownerDocument.createElement("html");
+  root.innerHTML = html;
   const blocked = "script,meta,base,link,iframe,frame,frameset,object,embed,form,input,button,textarea,select,template,noscript,svg,math,audio,video";
-  template.content.querySelectorAll(blocked).forEach(node => node.remove());
-  for (const node of template.content.querySelectorAll("*")) {
+  root.querySelectorAll(blocked).forEach(node => node.remove());
+  let logoCount = 0;
+  for (const node of root.querySelectorAll("*")) {
+    if (node.localName === "a" && node.hasAttribute("href")) node.setAttribute("data-crm-preview-link", "");
     for (const attribute of [...node.attributes]) {
-      if (/^(on|href$|xlink:href$|action$|formaction$|srcdoc$|srcset$|ping$|autofocus$|target$|download$|contenteditable$|tabindex$|accesskey$)/i.test(attribute.name)) node.removeAttribute(attribute.name);
+      if (/^(on|href$|xlink:href$|action$|formaction$|srcdoc$|srcset$|ping$|autofocus$|target$|download$|contenteditable$|tabindex$|accesskey$|background$)/i.test(attribute.name)) node.removeAttribute(attribute.name);
+      if (attribute.name === "src" && node.localName !== "img") node.removeAttribute("src");
     }
     if (node.localName === "img") {
       const src = node.getAttribute("src") || "";
-      if (src === BRAND_LOGO && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logoData)) node.setAttribute("src", logoData);
-      else if (!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(src)) node.removeAttribute("src");
+      if (src === BRAND_LOGO && logoCount < 2 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logoData)) {
+        node.setAttribute("src", logoData);
+        logoCount++;
+      } else if (!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(src)) node.removeAttribute("src");
     }
   }
-  const body = template.content.querySelector("[data-crm-preview-body]");
+  const body = root.querySelector("body");
   const bodyAttributes = body ? ["style","class","dir","lang","bgcolor","text","id"]
     .filter(name => body.hasAttribute(name))
     .map(name => ' '+name+'="'+escapeAttribute(body.getAttribute(name))+'"').join("") : "";
-  if (body) {
-    while (body.firstChild) body.parentNode.insertBefore(body.firstChild, body);
-    body.remove();
-  }
-  return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{overflow-wrap:anywhere}body{margin:0;padding:12px;font:14px Arial,sans-serif;color:#202124}img{max-width:100%}</style></head><body'+bodyAttributes+'>'+template.innerHTML+'</body></html>';
+  const styles = [...root.querySelectorAll("head style")].map(node => node.outerHTML).join("");
+  return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{overflow-wrap:anywhere}body{margin:0;padding:12px;font:14px Arial,sans-serif;color:#202124}img{max-width:100%}a[data-crm-preview-link]{color:#0000ee;text-decoration:underline}</style>'+styles+'</head><body'+bodyAttributes+'>'+(body?.innerHTML||"")+'</body></html>';
 }

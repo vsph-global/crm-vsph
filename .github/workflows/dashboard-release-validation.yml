@@ -103,6 +103,8 @@ jobs:
           fi
       - name: Dashboard scoped lint
         run: npx eslint --max-warnings 0 src/components/dashboard src/dev/DashboardPreview.jsx src/dev/DashboardPreviewDestination.jsx src/dev/dashboardPreviewActions.js src/dev/dashboardPreviewFixtures.js src/components/v2/dashboardLayout.jsx src/App.jsx
+      - name: Strict contact scoped lint
+        run: npm run lint:contact
       - name: Install isolated browser runner
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
       - name: Dashboard preview and mocked authenticated browser workflows

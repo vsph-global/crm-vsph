@@ -33,3 +33,23 @@ test("invalid recipient, empty draft and malformed template variables fail witho
     await assert.rejects(prepareContactEmail({ draft, user, findTemplate: () => assert.fail("Unexpected lookup") }), error => error.status === 400);
   }
 });
+
+test("oversized variables and malformed scalar values are rejected before lookup", async () => {
+  for (const template_vars of [{contact_firstname:"x".repeat(2049)}, {contact_firstname:{toString:null}}, {contact_firstname:[]}, {to:42}]) {
+    await assert.rejects(prepareContactEmail({draft:{to,template_id:"template-a",template_vars},user,findTemplate:()=>assert.fail("Unexpected lookup")}), error=>error.status===400 || error.status===413);
+  }
+  for (const draft of [{to,subject:{},body:"Hi"},{to,subject:"Hi",body:["Hi"]},{to,subject:"Hi",body:"界".repeat(350000)}]) {
+    await assert.rejects(prepareContactEmail({draft,user,findTemplate:()=>assert.fail("Unexpected lookup")}), error=>error.status===400 || error.status===413);
+  }
+});
+
+test("template expansion is bounded before a large rendered body is allocated", async () => {
+  const draft={to,template_id:"template-a",template_vars:{contact_firstname:"x".repeat(2048)}};
+  await assert.rejects(prepareContactEmail({draft,user,findTemplate:async()=>({subject:"Hi",body_html:"{{contact_firstname}}".repeat(513)})}),error=>error.status===413);
+});
+
+test("unknown placeholders never resolve inherited object properties", async () => {
+  const result=await prepareContactEmail({draft:{to,template_id:"template-a"},user,findTemplate:async()=>({subject:"{{constructor}}",body_html:"{{toString}}"})});
+  assert.equal(result.subject,"");
+  assert.equal(result.html,"");
+});
