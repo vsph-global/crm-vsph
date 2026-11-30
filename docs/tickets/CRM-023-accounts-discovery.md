@@ -20,6 +20,13 @@ Account discovery and personal views for BDEs and organization administrators.
 ## Scope
 Add bounded server-side search, type/status/industry/owner filters, personal views and deterministic sorting; preserve existing list consumers and tenant scope.
 
+## Planned contract (pending dependency)
+- Preserve GET /api/accounts response shape, default page=1 and limit=50 for existing consumers. Inspect call sites before enforcing maximum limit or rejecting unknown legacy parameters.
+- Add optional sort=created_desc|created_asc|name_asc|name_desc|updated_desc, status=ACTIVE|INACTIVE, type (supported persisted values including COMPETITER, plus unset), owner=me or scoped user ID, industry=scoped ID or unset. Derive me and tenant from req.user, not browser tenant IDs. Owner is required in schema; no unassigned view.
+- Expand search to account_code and country, retaining name, city and industry behavior. Match displayed location fallback where practical. Stable account_id tie-breaker; bounded scalar query inputs and consistent count predicates.
+- GET /api/accounts/filter-options before /:id, with ACCOUNTS VIEW grant, bounded searchable owner/industry values scoped to live visible accounts. No cross-tenant relation labels. Test empty options, invalid kind, and permissions.
+- Reuse Contacts toolbar style, account-specific fields and chip labels, page/selection reset, retry and stale-response suppression. Fixture options and sorting must model the API semantics. Browser tests cover compound filters on records beyond page one.
+
 ## Out of scope
 Global shell, account detail redesign, form redesign (CRM-010–021), role-policy changes, new dependencies, schema migrations and production deployment.
 
@@ -41,6 +48,6 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Await dependency acceptance.
+- Remaining work/blockers: Await CRM-022 required CI and visual acceptance; discovery contract prepared.
 - Next authorized action: Verify dependencies before claiming.
 - Updated: 2026-11-30

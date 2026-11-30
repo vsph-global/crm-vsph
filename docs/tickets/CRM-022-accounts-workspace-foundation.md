@@ -28,7 +28,7 @@ Global shell, account detail redesign, form redesign (CRM-010–021), role-polic
 - [ ] obsolete responses cannot replace current results.
 - [ ] keyboard access and mobile layout work.
 - [ ] existing create/edit/detail/delete/export entrypoints preserved.
-- [ ] fixture adapter rejects unsupported calls.
+- [x] Fixture adapter rejects unsupported calls (isolated test).
 - [ ] Applicable regression and visual checks recorded.
 
 ## Verification plan
@@ -36,12 +36,12 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 
 ## Evidence and review
 - Baseline: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: isolated Node 22 presentation helper tests: 3/3 PASS (missing-module red, implemented helper green). Full React build, browser and lint NOT RUN; checkout blocked by DNS.
-- Acceptance evidence: initial native-shell list source implemented; runtime acceptance pending.
+- Checks: Node v22.16.0: node --test tests/account-list.test.mjs tests/accounts-preview.test.mjs: 5/5 PASS, 0 failures. All four test/fixture source blob hashes match branch 97ccb8d. Earlier red/green execution was not independently evidenced; no claim of observed red. Full React build, browser and lint NOT RUN locally; git ls-remote failed DNS resolution. Branch-specific CI gate and browser tests added; result pending.
+- Acceptance evidence: initial native-shell list source implemented; user requested progression 2026-11-30; full runtime acceptance evidence remains pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
 - Remaining work/blockers: Initial DEV-only preview and mobile select-page markup committed; preview fixture checks, full app build/lint/browser and visual acceptance pending. Create/edit writes deliberately unsupported in the preview; existing form integration and permissions remain unverified. Local Git checkout blocked by DNS in agent runtime.
-- Next authorized action: Run isolated fixture tests, full app verification and obtain visual acceptance.
+- Next authorized action: Inspect branch CI outcomes; resolve failures and record visual acceptance before unblocking CRM-023.
 - Updated: 2026-11-30

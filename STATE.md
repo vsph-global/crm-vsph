@@ -10,7 +10,7 @@ Branch `feat/accounts-redesign` from synchronized fork/upstream main `f59a9ff5c1
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-022](docs/tickets/CRM-022-accounts-workspace-foundation.md) | IN_PROGRESS | Initial list and DEV preview committed; verify and obtain visual acceptance |
+| [CRM-022](docs/tickets/CRM-022-accounts-workspace-foundation.md) | IN_PROGRESS | 5/5 isolated tests PASS; Accounts/Contacts browser, build and lint CI added; pending results |
 | [CRM-023](docs/tickets/CRM-023-accounts-discovery.md) | BLOCKED | Verify dependencies |
 | [CRM-024](docs/tickets/CRM-024-accounts-relationship-context.md) | BLOCKED | Verify dependencies |
 | [CRM-025](docs/tickets/CRM-025-accounts-selection-export.md) | BLOCKED | Verify dependencies |

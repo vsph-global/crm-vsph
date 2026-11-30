@@ -1,0 +1,50 @@
+name: CRM accounts release validation
+on:
+  push:
+    branches: [feat/accounts-redesign]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/accounts-release-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: accounts-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: node --test tests/account-list.test.mjs tests/accounts-preview.test.mjs
+      - run: npm run test:contact-workspace && npm run test:contact-preview && npm run test:contact-motion
+      - run: npm run build
+      - run: npm run lint:contact
+        if: always()
+      - name: Scoped Accounts lint
+        if: always()
+        run: npx eslint --max-warnings 0 src/pages/Accounts.jsx src/components/account src/dev/AccountsPreview.jsx src/dev/accountsPreviewFixtures.js src/utils/session.js src/main.jsx
+      - name: Install pinned browser test runner
+        if: always()
+        run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.accounts.config.mjs
+        if: always()
+      - run: npm run test:contact-browser
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: accounts-browser-failures
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
