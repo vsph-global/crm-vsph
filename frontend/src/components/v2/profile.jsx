@@ -21,10 +21,12 @@ const COLORS = [
 
 const FIELD = "w-full px-3 py-2 border border-border rounded-lg text-sm focus:ring-2 focus:ring-vsph-core-blue focus:border-vsph-core-blue";
 
-const ProfileV2 = () => {
-  const [saved, setSaved] = useState(readProfile);
-  const [form, setForm] = useState(readProfile);
+const ProfileV2 = ({read=readProfile,write=saveProfile}={}) => {
+  const [saved, setSaved] = useState(read);
+  const [form, setForm] = useState(read);
   const [notice, setNotice] = useState("");
+  const [error,setError]=useState("");
+  const dirty=["name","about","timezone","color"].some(key=>form[key]!==saved[key]);
 
   const update = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
 
@@ -37,18 +39,18 @@ const ProfileV2 = () => {
   const submit = (event) => {
     event.preventDefault();
     const name = form.name.trim() || saved.name;
-    saveProfile({ name, about: form.about, timezone: form.timezone, color: form.color });
-    const next = readProfile();
-    setSaved(next);
-    setForm(next);
-    setNotice("Profile saved");
+    setError("");setNotice("");
+    try {
+      write({ name, about: form.about, timezone: form.timezone, color: form.color });
+      const next = read();
+      setSaved(next);setForm(next);setNotice("Profile saved");
+    }catch(err){setError(err.message||"Unable to save profile on this browser.");}
   };
 
   const reload = () => {
-    const next = readProfile();
-    setSaved(next);
-    setForm(next);
-    setNotice("Reloaded saved details");
+    if(dirty&&!window.confirm("Discard unsaved profile changes?"))return;
+    const next = read();
+    setSaved(next);setForm(next);setError("");setNotice("Reloaded saved details");
   };
 
   return (
@@ -78,14 +80,14 @@ const ProfileV2 = () => {
           )}
           <div className="mt-5 border-t border-border pt-4 flex items-center justify-center gap-2 text-[11px] text-secondary">
             <UserRound size={14} />
-            {saved.timezone}
+            {form.timezone}
           </div>
         </div>
 
         <form onSubmit={submit} className="card border-border p-6">
           <h2 className="font-bold text-sidebar">Personal details</h2>
           <p className="text-xs text-secondary mt-1">
-            These details are shown to teammates in activity and assignments.
+            These preferences are stored in this browser, not synchronized to your organization profile.
           </p>
 
           <div className="mt-5 space-y-5">
@@ -144,7 +146,7 @@ const ProfileV2 = () => {
                 {COLORS.map((color) => (
                   <label
                     key={color.key}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm ${
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm focus-within:ring-2 focus-within:ring-vsph-core-blue ${
                       form.color === color.key
                         ? "border-vsph-core-blue bg-vsph-core-blue/5 text-sidebar font-semibold"
                         : "border-border text-slate-600 hover:border-vsph-core-blue/40"
@@ -156,7 +158,7 @@ const ProfileV2 = () => {
                       value={color.key}
                       checked={form.color === color.key}
                       onChange={update("color")}
-                      className="sr-only"
+                      className="sr-only peer"
                     />
                     <span
                       className="h-4 w-4 rounded-full border border-black/10"
@@ -172,7 +174,8 @@ const ProfileV2 = () => {
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-5">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-vsph-core-blue text-white text-sm font-semibold hover:bg-vsph-navy transition-colors"
+              disabled={!dirty}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-vsph-core-blue text-white text-sm font-semibold hover:bg-vsph-navy transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Check size={16} /> Save profile
             </button>
@@ -183,8 +186,10 @@ const ProfileV2 = () => {
             >
               <RotateCcw size={16} /> Reload saved details
             </button>
+            {dirty&&<span className="text-xs text-secondary">Unsaved changes</span>}
+            {error&&<span role="alert" className="text-xs text-rose-700">{error}</span>}
             {notice && (
-              <span className="text-xs font-semibold text-emerald-600">{notice}</span>
+              <span role="status" className="text-xs font-semibold text-emerald-600">{notice}</span>
             )}
           </div>
         </form>

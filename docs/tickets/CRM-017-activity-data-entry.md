@@ -57,3 +57,5 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 | CampaignEmailComposer and history | Retain | Recipient selection and separate send confirmation; delivery risk outside this UI-only scope. |
 | Dashboard preview mock destinations | Retain | Existing reporting preview remains independent. Added opt-in actual call component test harness; does not claim live dashboard integration tested. |
 No new endpoints, dependencies, or live sends. Existing contact workflow regressions must be rerun.
+
+Maintainer authorized CRM-018. Pasted output is from 7f25af8 (CRM-016), not a7a8089; no new activity test evidence. Keep IN_PROGRESS pending combined verification.

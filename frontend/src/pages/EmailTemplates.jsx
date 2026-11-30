@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Plus, Search, Edit2, Trash2, Save, X, Mail, Code2,
+  Plus, Edit2, Trash2, Code2,
 } from "lucide-react";
 import Button from "../components/ui/Button";
+import CreationSurface from "../components/ui/CreationSurface";
+import { canDoAction } from "../utils/modules";
+import { templateDraft, templateErrors, insertTemplateVariable } from "../components/template/templateDraft.js";
 import PageHeader from "../components/ui/PageHeader";
 import { api } from "../utils/api";
 import toast from "react-hot-toast";
@@ -26,13 +29,10 @@ const EmailTemplates = () => {
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({
-    name: "",
-    subject: "",
-    body_html: "",
-    body_text: "",
-    is_default: false,
-  });
+  const [form, setForm] = useState(templateDraft);
+  const [saving,setSaving]=useState(false), [errors,setErrors]=useState({}), [saveError,setSaveError]=useState("");
+  const initial=useRef(""), lock=useRef(false), htmlInput=useRef(null);
+  const canCreate=canDoAction("CONTACTS","CREATE"),canEdit=canDoAction("CONTACTS","EDIT"),canDelete=canDoAction("CONTACTS","DELETE");
 
   useEffect(() => {
     fetchTemplates();
@@ -42,57 +42,44 @@ const EmailTemplates = () => {
     try {
       const res = await api.get("/api/email-templates");
       if (res.success) setTemplates(res.data || []);
-    } catch (err) {
+    } catch {
       toast.error("Failed to load templates");
     } finally {
       setLoading(false);
     }
   };
 
-  const openCreate = () => {
-    setEditing(null);
-    setForm({ name: "", subject: "", body_html: "", body_text: "", is_default: false });
-    setFormOpen(true);
+  const openForm = (record) => {
+    if(record?!canEdit:!canCreate)return;
+    const draft=templateDraft(record);
+    initial.current=JSON.stringify(draft);
+    setEditing(record);setForm(draft);setErrors({});setSaveError("");setFormOpen(true);
   };
-
-  const openEdit = (t) => {
-    setEditing(t);
-    setForm({
-      name: t.name || "",
-      subject: t.subject || "",
-      body_html: t.body_html || "",
-      body_text: t.body_text || "",
-      is_default: Boolean(t.is_default),
-    });
-    setFormOpen(true);
+  const openCreate=()=>openForm(null),openEdit=record=>openForm(record);
+  const closeForm=()=>{setFormOpen(false);setEditing(null);};
+  const requestClose=()=>{
+    if(lock.current||saving)return;
+    if(initial.current!==JSON.stringify(form)&&!window.confirm("Discard unsaved template changes?"))return;
+    closeForm();
   };
-
-  const closeForm = () => {
-    setFormOpen(false);
-    setEditing(null);
-    setForm({ name: "", subject: "", body_html: "", body_text: "", is_default: false });
-  };
-
+  const change=(key,value)=>{setForm(prev=>({...prev,[key]:value}));setErrors(prev=>({...prev,[key]:undefined}));};
   const saveTemplate = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return toast.error("Template name is required.");
-    if (!form.subject.trim()) return toast.error("Subject is required.");
-    if (!form.body_html.trim()) return toast.error("Body is required.");
-
+    if(lock.current||(editing?!canEdit:!canCreate))return;
+    const validation=templateErrors(form);
+    setErrors(validation);setSaveError("");
+    if(Object.keys(validation).length){document.getElementById("template-"+Object.keys(validation)[0])?.focus();return;}
+    lock.current=true;setSaving(true);
     try {
-      const res = editing
-        ? await api.put(`/api/email-templates/${editing.email_template_id}`, form)
-        : await api.post("/api/email-templates", form);
-      if (!res.success) throw new Error(res.message || "Failed to save template.");
-      toast.success(editing ? "Template updated." : "Template created.");
-      closeForm();
-      fetchTemplates();
-    } catch (err) {
-      toast.error(err.message || "Failed to save template.");
-    }
+      const res=editing?await api.put("/api/email-templates/"+editing.email_template_id,form):await api.post("/api/email-templates",form);
+      if(!res.success)throw Error(res.message||"Failed to save template.");
+      toast.success(editing?"Template updated.":"Template created.");closeForm();fetchTemplates();
+    }catch(err){setSaveError(err.message||"Failed to save template.");}
+    finally{lock.current=false;setSaving(false);}
   };
 
   const deleteTemplate = async (id, name) => {
+    if (!canDelete) return;
     if (!window.confirm(`Delete template "${name}"?`)) return;
     try {
       const res = await api.delete(`/api/email-templates/${id}`);
@@ -108,9 +95,13 @@ const EmailTemplates = () => {
     t.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const insertVar = (key) => {
-    setForm((f) => ({ ...f, body_html: (f.body_html || "") + key }));
+  const insertVar = key => {
+    const node=htmlInput.current,start=node?.selectionStart??form.body_html.length,end=node?.selectionEnd??start;
+    change("body_html",insertTemplateVariable(form.body_html,key,start,end));
+    requestAnimationFrame(()=>{node?.focus();node?.setSelectionRange(start+key.length,start+key.length);});
   };
+  const fieldProps=key=>({id:"template-"+key,name:key,value:form[key],onChange:e=>change(key,e.target.value),"aria-invalid":Boolean(errors[key]),"aria-describedby":errors[key]?"template-error-"+key:undefined});
+  const fieldError=key=>errors[key]?<p role="alert" id={"template-error-"+key}>{errors[key]}</p>:null;
 
   return (
     <div className="p-6">
@@ -124,9 +115,9 @@ const EmailTemplates = () => {
           placeholder="Search templates…"
           className="w-full max-w-md border border-slate-200 rounded px-3 py-2 text-[13px] focus:outline-none focus:border-blue-400"
         />
-        <Button variant="primary" onClick={openCreate}>
+        {canCreate&&<Button variant="primary" onClick={openCreate}>
           <Plus size={16} /> New Template
-        </Button>
+        </Button>}
       </div>
 
       {loading ? (
@@ -174,22 +165,24 @@ const EmailTemplates = () => {
                       )}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <Button
+                      {canEdit&&<Button
                         variant="outline"
                         size="sm"
+                        aria-label={"Edit "+t.name}
                         onClick={() => openEdit(t)}
                         className="mr-2"
                       >
                         <Edit2 size={14} /> Edit
-                      </Button>
-                      <Button
+                      </Button>}
+                      {canDelete&&<Button
                         variant="outline"
                         size="sm"
+                        aria-label={"Delete "+t.name}
                         onClick={() => deleteTemplate(t.email_template_id, t.name)}
                         className="text-rose-600 hover:bg-rose-50"
                       >
                         <Trash2 size={14} /> Delete
-                      </Button>
+                      </Button>}
                     </td>
                   </tr>
                 ))
@@ -199,108 +192,26 @@ const EmailTemplates = () => {
         </div>
       )}
 
-      {/* Create / Edit Modal */}
-      {formOpen && (
-        <>
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50" onClick={closeForm} />
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto border border-slate-200">
-              <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-800">
-                  {editing ? "Edit Template" : "New Email Template"}
-                </h3>
-                <Button variant="outline" size="sm" onClick={closeForm}>
-                  <X size={16} />
-                </Button>
-              </div>
-
-              <form onSubmit={saveTemplate} className="p-6 space-y-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="space-y-2">
-                    <label className="block text-xs font-semibold text-slate-600 uppercase">Template Name</label>
-                    <input
-                      name="name"
-                      value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      placeholder="e.g. Welcome New Client"
-                      className="w-full border border-slate-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
-                    />
-                  </div>
-                  <div className="md:col-span-2 space-y-2">
-                    <label className="block text-xs font-semibold text-slate-600 uppercase">Subject</label>
-                    <input
-                      name="subject"
-                      value={form.subject}
-                      onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                      placeholder="e.g. Welcome to {{company_name}}!"
-                      className="w-full border border-slate-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-600 uppercase">Email Body (HTML)</label>
-                  <textarea
-                    name="body_html"
-                    value={form.body_html}
-                    onChange={(e) => setForm({ ...form, body_html: e.target.value })}
-                    rows={12}
-                    className="w-full border border-slate-200 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-400"
-                    placeholder="Use variables like {{contact_firstname}}, {{company_name}}, etc."
-                  />
-                  <div className="flex gap-2 mb-2">
-                    <span className="text-[10px] text-slate-500">Insert variable:</span>
-                    {VARIABLES.map((v) => (
-                      <button
-                        key={v.key}
-                        type="button"
-                        onClick={() => insertVar(v.key)}
-                        className="text-xs border border-slate-200 rounded px-2 py-1 bg-slate-50 hover:bg-blue-50 text-slate-600"
-                        title={v.label}
-                      >
-                        {v.key}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-600 uppercase">Plain Text Body (optional)</label>
-                  <textarea
-                    name="body_text"
-                    value={form.body_text}
-                    onChange={(e) => setForm({ ...form, body_text: e.target.value })}
-                    rows={4}
-                    className="w-full border border-slate-200 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
-                    placeholder="Plain text fallback for email clients"
-                  />
-                </div>
-
-                <div className="items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.is_default}
-                    onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
-                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <label className="text-sm text-slate-700 cursor-pointer">
-                    Set as default template
-                  </label>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                  <Button type="button" variant="outline" onClick={closeForm}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" variant="primary">
-                    <Save size={16} /> {editing ? "Update Template" : "Create Template"}
-                  </Button>
-                </div>
-              </form>
+      {formOpen&&<CreationSurface isOpen expanded title={editing?"Edit template":"New email template"} busy={saving} onClose={requestClose}
+        headerActions={<p>Reusable content · saving does not send email</p>}
+        footer={<><Button type="button" variant="secondary" disabled={saving} onClick={requestClose}>Cancel</Button><Button type="submit" form="template-form" disabled={saving}>{saving?"Saving…":editing?"Update template":"Create template"}</Button></>}>
+        <form id="template-form" onSubmit={saveTemplate} noValidate>
+          {saveError&&<div role="alert" className="creation-account-error">{saveError}</div>}
+          <fieldset disabled={saving} inert={saving||undefined} className="template-editor">
+            <div className="template-main">
+              <div className="creation-field"><label htmlFor="template-name">Template name *</label><input {...fieldProps("name")} data-creation-initial-focus="" aria-required="true" placeholder="e.g. Welcome New Client"/>{fieldError("name")}</div>
+              <div className="creation-field"><label htmlFor="template-subject">Subject *</label><input {...fieldProps("subject")} aria-required="true" placeholder="Email subject"/>{fieldError("subject")}</div>
+              <div className="creation-field"><label htmlFor="template-body_html">Email body (HTML) *</label><textarea {...fieldProps("body_html")} ref={htmlInput} aria-required="true" rows={14} className="font-mono" placeholder="Enter HTML source"/>{fieldError("body_html")}</div>
+              <div className="creation-field"><label htmlFor="template-body_text">Plain text body (optional)</label><textarea {...fieldProps("body_text")} rows={5} placeholder="Plain text fallback for email clients"/></div>
+              <label className="template-default"><input type="checkbox" checked={form.is_default} onChange={e=>change("is_default",e.target.checked)}/> Set as default template</label>
             </div>
-          </div>
-        </>
-      )}
+            <aside className="template-variables" aria-label="Template variables">
+              <h3>Insert variable</h3><p>Insert at the HTML cursor. Variables are resolved when the email is personalized.</p>
+              {VARIABLES.map(v=><button key={v.key} type="button" onClick={()=>insertVar(v.key)}><span>{v.label}</span><code>{v.key}</code></button>)}
+            </aside>
+          </fieldset>
+        </form>
+      </CreationSurface>}
 
       {/* Variables help */}
       <div className="mt-8 bg-slate-50 border border-slate-200 rounded-xl p-5">
