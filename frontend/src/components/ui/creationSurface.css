@@ -89,3 +89,8 @@
 .account-copy-address {color:var(--color-vsph-core-blue);font-size:13px;font-weight:500;min-height:44px;text-align:left;}
 .creation-account-error {margin:16px 24px 0;padding:12px;border:1px solid #fecdd3;border-radius:6px;color:#9f1239;background:#fff1f2;font-size:13px;}
 @media(max-width:420px){.account-creation-fields .creation-field-row {grid-template-columns:minmax(0,1fr);}}
+
+.creation-opportunity-group {display:grid;gap:14px;padding:18px;border:1px solid var(--color-border);border-radius:8px;min-width:0;}
+.creation-opportunity-group h3 {font-size:15px;font-weight:600;color:var(--color-vsph-navy);scroll-margin-top:16px;}
+.opportunity-creation-layout {padding-top:24px;}
+@media(max-width:760px){.opportunity-creation-layout .creation-field-row{grid-template-columns:minmax(0,1fr);}}

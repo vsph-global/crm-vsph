@@ -143,11 +143,11 @@ const Opportunities = () => {
               { label: "Account", value: (row) => row.opportunity_account?.account_name },
             ]),
         }}
-        primaryAction={{
+        primaryAction={canCreate ? {
           label: "New opportunity",
           icon: <Plus size={16} />,
           onClick: () => setIsAddModalOpen(true),
-        }}
+        } : undefined}
       />
       <div className="px-8 py-4 border-b border-border surface flex items-center justify-between shrink-0">
         <div className="relative w-80">
@@ -289,6 +289,7 @@ const Opportunities = () => {
                               <button
                                 className="btn-icon"
                                 title="Edit"
+                                aria-label={"Edit "+opp.opportunity_name}
                                 onClick={(e) => { e.stopPropagation(); setOpportunityToEdit(opp); setIsAddModalOpen(true); }}
                               >
                                 <Edit2 size={16} />

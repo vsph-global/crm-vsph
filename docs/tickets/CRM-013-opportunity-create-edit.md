@@ -1,10 +1,10 @@
 # CRM-013 — Opportunity guided creation and edit
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted contact foundation; CRM-010/011 still IN_REVIEW
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / bc416c4076b1e65ccb4360f4b787d1736b5ba3ef
 - Risk: standard
 
 ## Objective
@@ -33,13 +33,13 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. 
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: bc416c4076b1e65ccb4360f4b787d1736b5ba3ef
+- Checks: NOT RUN; helper and browser coverage to be verified locally. CRM-012 acceptance given to continue, but no runtime logs supplied; remains IN_PROGRESS.
+- Acceptance evidence: source checkpoint for shared native dialog with section jump navigation, live deal summary, all existing payload fields, independent relationship lookup failures and exact IDs, server-aligned required owner/name/date and amount/currency checks. Contact-specific linked opportunity editor unchanged; existing server permission and tenant checks unchanged. New header CREATE permission guard. Campaign lookup now loads available records instead of permanently empty list. No artificial defaults on edit for null stage/type.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Complete synthetic preview coverage and run build/lint/unit/browser checks. Verify account-linked flow and independent review; CRM-012 runtime gates remain open.
+- Next authorized action: Verify CRM-012 and CRM-013 before subsequent module migration.
 - Updated: 2026-11-30

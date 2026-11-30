@@ -1,701 +1,169 @@
-import { useState, useEffect } from "react";
-import { Loader2, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import Button from "../ui/Button";
-import Modal from "../ui/Modal";
-import SearchableSelect from "../ui/SearchableSelect";
+import CreationSurface from "../ui/CreationSurface";
 import { api } from "../../utils/api";
+import { readSessionValue } from "../../utils/session.js";
+import { opportunityChoices, opportunityDraft, opportunityErrors, opportunityPayload, relationOptions } from "../opportunity/opportunityCreationUtils.js";
 import toast from "react-hot-toast";
 
-const OpportunityForm = ({
-  isOpen,
-  onClose,
-  onSuccess,
-  opportunityToEdit,
-  defaultAccountId,
-}) => {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [ownerName, setOwnerName] = useState(()=>opportunityToEdit?opportunityToEdit.opportunity_owner?.user_name||"Unknown":localStorage.getItem("vsph_user_name")||"Unknown User");
-  const [ownerId, setOwnerId] = useState(()=>opportunityToEdit?opportunityToEdit.opportunity_owner_fk:localStorage.getItem("vsph_user_id")||"");
+const lookups = [
+  ["opportunity_owner_fk","/api/users",u=>({id:u.user_id,name:u.user_name})],
+  ["opportunity_account_fk","/api/accounts?limit=100",a=>({id:a.account_id,name:a.account_name})],
+  ["opportunity_contact_fk","/api/contacts?limit=100",c=>({id:c.contact_id,name:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" ")})],
+  ["opportunity_project_id","/api/projects?limit=100",p=>({id:p.project_id,name:p.project_name||"Project ("+p.project_location+")"})],
+  ["opportunity_campaign_id","/api/campaigns?limit=100",c=>({id:c.campaign_id,name:c.campaign_name})],
+];
+const sections=[["essentials","Deal essentials"],["commercial","Commercial details"],["relationships","Relationships"],["status","Status & engagement"],["logistics","Logistics"]];
+const humanize=value=>String(value||"").replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
 
-  // Dynamic relations
-  const [users, setUsers] = useState([]);
-  const [accounts, setAccounts] = useState([]);
-  const [contacts, setContacts] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [campaigns] = useState([]);
-
-  const [formData, setFormData] = useState(() => {
-    if (opportunityToEdit) {
-      return {
-        opportunity_name: opportunityToEdit.opportunity_name || "",
-        opportunity_value:opportunityToEdit.opportunity_value??"",opportunity_currency:opportunityToEdit.opportunity_currency||"",opportunity_next_step:opportunityToEdit.opportunity_next_step||"",
-        opportunity_close_date: opportunityToEdit.opportunity_close_date
-          ? new Date(opportunityToEdit.opportunity_close_date)
-              .toISOString()
-              .split("T")[0]
-          : "",
-        opportunity_stage: opportunityToEdit.opportunity_stage || "PITCH_DONE",
-        opportunity_type: opportunityToEdit.opportunity_type || "INBOUND",
-        opportunity_account_fk: opportunityToEdit.opportunity_account_fk || "",
-        opportunity_contact_fk: opportunityToEdit.opportunity_contact_fk || "",
-        opportunity_project_id: opportunityToEdit.opportunity_project_id || "",
-        opportunity_campaign_id:
-          opportunityToEdit.opportunity_campaign_id || "",
-        opportunity_call_status:
-          opportunityToEdit.opportunity_call_status || "",
-        opportunity_engagement_form:
-          opportunityToEdit.opportunity_engagement_form || "",
-        opportunity_payment_status:
-          opportunityToEdit.opportunity_payment_status || "",
-        opportunity_loss_reason:
-          opportunityToEdit.opportunity_loss_reason || "",
-        opportunity_pitched_at: opportunityToEdit.opportunity_pitched_at
-          ? new Date(opportunityToEdit.opportunity_pitched_at)
-              .toISOString()
-              .split("T")[0]
-          : "",
-        opportunity_pickup_date: opportunityToEdit.opportunity_pickup_date
-          ? new Date(opportunityToEdit.opportunity_pickup_date)
-              .toISOString()
-              .split("T")[0]
-          : "",
-        opportunity_pickup_time:
-          opportunityToEdit.opportunity_pickup_time || "",
-        opportunity_pickup_location:
-          opportunityToEdit.opportunity_pickup_location || "",
-        opportunity_drop_date: opportunityToEdit.opportunity_drop_date
-          ? new Date(opportunityToEdit.opportunity_drop_date)
-              .toISOString()
-              .split("T")[0]
-          : "",
-        opportunity_drop_time: opportunityToEdit.opportunity_drop_time || "",
-        opportunity_drop_location:
-          opportunityToEdit.opportunity_drop_location || "",
-      };
-    } else {
-      return {
-        opportunity_name: "",
-    opportunity_value:"",opportunity_currency:"",opportunity_next_step:"",
-        opportunity_close_date: "",
-        opportunity_stage: "",
-        opportunity_type: "",
-        opportunity_account_fk: defaultAccountId || "",
-        opportunity_contact_fk: "",
-        opportunity_project_id: "",
-        opportunity_campaign_id: "",
-        opportunity_call_status: "",
-        opportunity_engagement_form: "",
-        opportunity_payment_status: "",
-        opportunity_loss_reason: "",
-        opportunity_pitched_at: "",
-        opportunity_pickup_date: "",
-        opportunity_pickup_time: "",
-        opportunity_pickup_location: "",
-        opportunity_drop_date: "",
-        opportunity_drop_time: "",
-        opportunity_drop_location: "",
-      };
-
+function OpportunityForm({isOpen,onClose,onSuccess,opportunityToEdit,defaultAccountId}){
+  const actor=readSessionValue("vsph_user_id")||"";
+  const [draft,setDraft]=useState(()=>opportunityDraft(opportunityToEdit,defaultAccountId,actor));
+  const initial=useRef(JSON.stringify(draft));
+  const lock=useRef(false);
+  const [busy,setBusy]=useState(false);
+  const [errors,setErrors]=useState({});
+  const [error,setError]=useState("");
+  const [relations,setRelations]=useState({});
+  const [query,setQuery]=useState({});
+  const [attempt,setAttempt]=useState(0);
+  const [lookupStatus,setLookupStatus]=useState({});
+  useEffect(()=>{
+    let active=true;
+    for(const [key,endpoint,map] of lookups){
+      api.get(endpoint).then(response=>{
+        if(!response.success||!Array.isArray(response.data))throw Error("Lookup failed");
+        if(active){
+          setRelations(prev=>({...prev,[key]:response.data.map(map).filter(r=>r.id&&r.name)}));
+          setLookupStatus(prev=>({...prev,[key]:"ready"}));
+        }
+      }).catch(()=>{if(active)setLookupStatus(prev=>({...prev,[key]:"error"}));});
     }
-  });
-
-  // Fetch relations when modal opens
-  useEffect(() => {
-    const fetchRelations = async () => {
-      try {
-        const [usersRes, accountsRes, contactsRes, projectsRes] = await Promise.all([
-          api.get("/api/users"),
-          api.get("/api/accounts?limit=100"),
-          api.get("/api/contacts?limit=100"),
-          api.get("/api/projects?limit=100"),
-        ]);
-
-        if (accountsRes.success) {
-          setAccounts(
-            accountsRes.data.map((acc) => ({
-              id: acc.account_id,
-              name: acc.account_name,
-            })),
-          );
-        }
-        if (contactsRes.success) {
-          setContacts(
-            contactsRes.data.map((c) => ({
-              id: c.contact_id,
-              name: `${c.contact_firstname} ${c.contact_lastname}`.trim(),
-            })),
-          );
-        }
-        if (usersRes && usersRes.success) {
-          setUsers(
-            usersRes.data.map((u) => ({
-              id: u.user_id,
-              name: u.user_name,
-            }))
-          );
-        }
-        if (projectsRes && projectsRes.success) {
-          setProjects(
-            projectsRes.data.map((p) => ({
-              id: p.project_id,
-              name: p.project_name || `Project (${p.project_location})`,
-            }))
-          );
-        }
-      } catch (error) {
-        console.error("Failed to fetch relations", error);
-      }
-    };
-    if (isOpen) fetchRelations();
-  }, [isOpen]);
-
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-
-    if (!formData.opportunity_name || !formData.opportunity_close_date) {
-      toast.error("Name and Close Date are required.");
-      setLoading(false);
+    return ()=>{active=false;};
+  },[attempt]);
+  function change(name,value){
+    setDraft(prev=>({...prev,[name]:value}));
+    setErrors(prev=>({...prev,[name]:undefined}));
+  }
+  function close(){
+    if(lock.current||busy)return;
+    if(initial.current!==JSON.stringify(draft)&&!window.confirm("Discard unsaved opportunity changes?"))return;
+    onClose();
+  }
+  function jump(id){
+    const heading=document.getElementById("opportunity-section-"+id);
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:"start",behavior:"instant"});
+  }
+  async function submit(event){
+    event.preventDefault();
+    if(lock.current||busy)return;
+    const validation=opportunityErrors(draft);
+    setErrors(validation);setError("");
+    if(Object.keys(validation).length){
+      requestAnimationFrame(()=>document.getElementById("opp-field-"+Object.keys(validation)[0])?.focus());
       return;
     }
-
-    try {
-      const payload = { ...formData, opportunity_owner_fk: ownerId };
-
-      let response;
-      if (opportunityToEdit) {
-        response = await api.put(
-          `/api/opportunities/${opportunityToEdit.opportunity_id}`,
-          payload,
-        );
-      } else {
-        response = await api.post("/api/opportunities", payload);
-      }
-
-      if (response.success) {
-        toast.success(
-          opportunityToEdit ? "Opportunity updated!" : "Opportunity created!",
-        );
-        onSuccess();
-        onClose();
-      } else {
-        toast.error(response.message || "Failed to save.");
-        setError(response.message || "Failed to save.");
-      }
-    } catch (err) {
-      toast.error(err.message || "An error occurred.");
-      setError(err.message || "An error occurred.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const headerActions = (
-    <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-lg shadow-sm">
-      <div className="bg-blue-100 p-1 rounded-full text-blue-600">
-        <User size={14} />
-      </div>
-      <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
-        Owner:
-      </span>
-      <select
-        value={ownerId}
-        onChange={(e) => {
-          const user = users.find((u) => u.id === e.target.value);
-          if (user) {
-            setOwnerId(user.id);
-            setOwnerName(user.name);
-          }
-        }}
-        className="text-sm font-bold text-slate-800 bg-transparent border-none focus:ring-0 p-0 cursor-pointer outline-none truncate max-w-[150px]"
-      >
-        {!users.find((u) => u.id === ownerId) && (
-          <option value={ownerId}>{ownerName}</option>
-        )}
-        {users.map((u) => (
-          <option key={u.id} value={u.id}>
-            {u.name}
-          </option>
-        ))}
+    lock.current=true;setBusy(true);
+    try{
+      const payload=opportunityPayload(draft);
+      const response=opportunityToEdit?await api.put("/api/opportunities/"+opportunityToEdit.opportunity_id,payload):await api.post("/api/opportunities",payload);
+      if(!response.success){setError(response.message||"Could not save opportunity.");return;}
+      toast.success(opportunityToEdit?"Opportunity updated!":"Opportunity created!");
+      onSuccess();onClose();
+    }catch(err){setError(err.message||"Could not save opportunity.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  const field=(name,label,type="text",extra={})=><div className="creation-field">
+    <label htmlFor={"opp-field-"+name}>{label}</label>
+    <input id={"opp-field-"+name} name={name} type={type} value={draft[name]} onChange={e=>change(name,e.target.value)}
+      data-creation-initial-focus={name==="opportunity_name"?"":undefined}
+      aria-required={["opportunity_name","opportunity_close_date"].includes(name)||undefined}
+      aria-invalid={Boolean(errors[name])} aria-describedby={errors[name]?"opp-error-"+name:undefined} {...extra}/>
+    {errors[name]&&<p role="alert" id={"opp-error-"+name}>{errors[name]}</p>}
+  </div>;
+  const choice=(name,label)=><div className="creation-field">
+    <label htmlFor={"opp-field-"+name}>{label}</label>
+    <select id={"opp-field-"+name} value={draft[name]} onChange={e=>change(name,e.target.value)}>
+      <option value="">Not specified</option>
+      {Array.from(new Set([...opportunityChoices[name],...(draft[name]?[draft[name]]:[])])).map(value=><option key={value} value={value}>{humanize(value)}</option>)}
+    </select>
+  </div>;
+  const relation=(name,label)=>{
+    const selected=draft[name],records=relations[name]||[],status=lookupStatus[name]||"loading";
+    const fallback=name==="opportunity_owner_fk"?(opportunityToEdit?.opportunity_owner?.user_name||readSessionValue("vsph_user_name")||"Current owner"):name==="opportunity_account_fk"?opportunityToEdit?.opportunity_account?.account_name: name==="opportunity_contact_fk"?[opportunityToEdit?.opportunity_contact?.contact_firstname,opportunityToEdit?.opportunity_contact?.contact_lastname].filter(Boolean).join(" "):"";
+    const options=relationOptions(records,selected,query[name]||"");
+    return <div className="creation-field">
+      <label htmlFor={"opp-search-"+name}>Find {label.toLowerCase().replace(" *","")}</label>
+      <input id={"opp-search-"+name} type="search" value={query[name]||""} onChange={e=>setQuery(prev=>({...prev,[name]:e.target.value}))}/>
+      <label htmlFor={"opp-field-"+name}>{label}</label>
+      <select id={"opp-field-"+name} value={selected} onChange={e=>change(name,e.target.value)}
+        aria-required={name==="opportunity_owner_fk"||undefined} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name]?"opp-error-"+name:undefined}>
+        <option value="">Not specified</option>
+        {options.map(record=><option key={record.id} value={record.id}>{record.name==="Current selection"&&record.id===selected&&fallback?fallback:record.name}{records.filter(r=>r.name===record.name).length>1?" ("+record.id+")":""}</option>)}
       </select>
-    </div>
-  );
-
-  const footerActions = (
-    <>
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={onClose}
-        className="text-vsph-navy hover:bg-vsph-grey"
-      >
-        Cancel
-      </Button>
-      <Button
-        type="submit"
-        form="add-opp-form"
-        variant="primary"
-        disabled={loading}
-        className="min-w-[120px]"
-      >
-        {loading ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
-        {loading ? "Saving..." : "Save Opportunity"}
-      </Button>
-    </>
-  );
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={opportunityToEdit ? "Edit Opportunity" : "Add New Opportunity"}
-      widthClass="w-[50vw]"
-      headerActions={headerActions}
-      footer={footerActions}
-    >
-      <form id="add-opp-form" onSubmit={handleSubmit} noValidate>
-        {error && (
-          <div className="m-6 mb-0 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
-            {error}
+      {status==="loading"&&<span role="status" className="creation-help">Loading options…</span>}
+      {status==="error"&&<span className="creation-help">Options unavailable. Existing selection retained.</span>}
+      {errors[name]&&<p id={"opp-error-"+name} role="alert">{errors[name]}</p>}
+    </div>;
+  };
+  const group=(id,title,children)=><section className="creation-opportunity-group" aria-labelledby={"opportunity-section-"+id}>
+    <h3 id={"opportunity-section-"+id} tabIndex={-1}>{title}</h3>{children}
+  </section>;
+  return <CreationSurface isOpen={isOpen} expanded onClose={close} busy={busy}
+    title={opportunityToEdit?"Edit opportunity":"New opportunity"} headerActions={<p>Deal details · optional sections can be skipped</p>}
+    footer={<><Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancel</Button><Button type="submit" form="add-opp-form" disabled={busy}>{busy?<><Loader2 size={16} className="animate-spin mr-2"/>Saving...</>:opportunityToEdit?"Save opportunity":"Create opportunity"}</Button></>}>
+    <form id="add-opp-form" onSubmit={submit} noValidate>
+      {error&&<div role="alert" className="creation-account-error">{error}</div>}
+      <fieldset disabled={busy} inert={busy||undefined} className="contents">
+        <div className="creation-advanced-layout opportunity-creation-layout">
+          <nav className="creation-section-nav" aria-label="Opportunity creation sections">
+            <p className="creation-section-caption">Sections</p>
+            {sections.map(([id,label])=><button type="button" key={id} onClick={()=>jump(id)}>{label}</button>)}
+          </nav>
+          <div className="creation-advanced-fields">
+            {group("essentials","Deal essentials",<>
+              {field("opportunity_name","Opportunity name *","text",{maxLength:191,placeholder:"e.g. Software implementation"})}
+              <div className="creation-field-row">{field("opportunity_close_date","Close date *","date")}{choice("opportunity_stage","Stage")}</div>
+              {relation("opportunity_owner_fk","Owner *")}
+              {choice("opportunity_type","Type")}
+            </>)}
+            {group("commercial","Commercial details",<>
+              <div className="creation-field-row">{field("opportunity_value","Deal value","text",{inputMode:"decimal"})}{field("opportunity_currency","Currency code","text",{maxLength:3,placeholder:"INR"})}</div>
+              {field("opportunity_next_step","Next step","text",{maxLength:191})}
+              {choice("opportunity_payment_status","Payment status")}
+            </>)}
+            {group("relationships","Relationships",<>
+              {Object.values(lookupStatus).includes("error")&&<button type="button" className="account-copy-address" onClick={()=>{setLookupStatus({});setAttempt(a=>a+1);}}>Retry relationship lookups</button>}
+              {relation("opportunity_account_fk","Linked account")}
+              {relation("opportunity_contact_fk","Linked contact")}
+              {relation("opportunity_project_id","Project")}
+              {relation("opportunity_campaign_id","Campaign")}
+              <p className="creation-help">Search loaded records (up to 100 per relationship). Server validates organization references.</p>
+            </>)}
+            {group("status","Status & engagement",<>
+              {choice("opportunity_call_status","Call status")}{choice("opportunity_engagement_form","Engagement form")}
+              {choice("opportunity_loss_reason","Loss reason")}{field("opportunity_pitched_at","Pitched at","date")}
+            </>)}
+            {group("logistics","Logistics",<>
+              <div className="creation-field-row">{field("opportunity_pickup_date","Pickup date","date")}{field("opportunity_pickup_time","Pickup time","time")}</div>
+              {field("opportunity_pickup_location","Pickup location","text",{maxLength:191})}
+              <div className="creation-field-row">{field("opportunity_drop_date","Drop date","date")}{field("opportunity_drop_time","Drop time","time")}</div>
+              {field("opportunity_drop_location","Drop location","text",{maxLength:191})}
+            </>)}
           </div>
-        )}
-
-        <div className="space-y-6 p-6 max-h-[70vh] overflow-y-auto">
-          {/* Section 1: Core Details */}
-          <div className="bg-vsph-grey p-5 rounded-lg border border-slate-200">
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-              <span className="w-1.5 h-4 bg-vsph-core-blue rounded-full"></span>
-              Core Details
-            </h3>
-
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Opportunity Name *
-                  </label>
-                  <input
-                    type="text"
-                    name="opportunity_name"
-                    value={formData.opportunity_name}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                    placeholder="e.g. New Software Deal"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Close Date *
-                  </label>
-                  <input
-                    type="date"
-                    name="opportunity_close_date"
-                    value={formData.opportunity_close_date}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="text-sm text-slate-700">Deal value<input name="opportunity_value" inputMode="decimal" value={formData.opportunity_value} onChange={handleChange} className="w-full border border-slate-300 rounded-md px-3 py-2"/></label>
-                <label className="text-sm text-slate-700">Currency code<input name="opportunity_currency" maxLength={3} value={formData.opportunity_currency} onChange={handleChange} placeholder="INR" className="w-full border border-slate-300 rounded-md px-3 py-2"/></label>
-              </div>
-              <label className="block text-sm text-slate-700">Next step<input name="opportunity_next_step" maxLength={191} value={formData.opportunity_next_step} onChange={handleChange} className="w-full border border-slate-300 rounded-md px-3 py-2"/></label>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Stage
-                  </label>
-                  <SearchableSelect
-                    options={[
-                      "PITCH_DONE",
-                      "FOLLOW_UP",
-                      "CONTRACT_OUT",
-                      "CLOSED_WON",
-                      "CLOSED_LOST"
-                    ].map((stage) => stage.replace(/_/g, " "))}
-                    value={formData.opportunity_stage?.replace(/_/g, " ")}
-                    onChange={(val) => {
-                      const options = [
-                        "PITCH_DONE",
-                        "FOLLOW_UP",
-                        "CONTRACT_OUT",
-                        "CLOSED_WON",
-                        "CLOSED_LOST"
-                      ];
-                      const originalValue =
-                        options.find((s) => s.replace(/_/g, " ") === val) || val;
-                      setFormData({
-                        ...formData,
-                        opportunity_stage: originalValue,
-                      });
-                    }}
-                    placeholder="Select Stage"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Type
-                  </label>
-                  <SearchableSelect
-                    options={["INBOUND", "OUTBOUND"]}
-                    value={formData.opportunity_type}
-                    onChange={(val) =>
-                      setFormData({ ...formData, opportunity_type: val })
-                    }
-                    placeholder="Select Type"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Call Status
-                  </label>
-                  <SearchableSelect
-                    options={[
-                      "RINGING",
-                      "PITCH_DONE",
-                      "NOT_INTERESTED",
-                      "NOT_RELEVANT",
-                      "LEFT_ORGANIZATION",
-                      "NOT_AVAILABLE",
-                      "CONNECTED",
-                      "NOT_CONNECTED",
-                      "WRONG_NUMBER",
-                      "DNC",
-                    ].map((s) => s.replace(/_/g, " "))}
-                    value={formData.opportunity_call_status?.replace(/_/g, " ")}
-                    onChange={(val) => {
-                      const options = [
-                        "RINGING",
-                        "PITCH_DONE",
-                        "NOT_INTERESTED",
-                        "NOT_RELEVANT",
-                        "LEFT_ORGANIZATION",
-                        "NOT_AVAILABLE",
-                        "CONNECTED",
-                        "NOT_CONNECTED",
-                        "WRONG_NUMBER",
-                        "DNC",
-                      ];
-                      const originalValue =
-                        options.find((s) => s.replace(/_/g, " ") === val) ||
-                        val;
-                      setFormData({
-                        ...formData,
-                        opportunity_call_status: originalValue,
-                      });
-                    }}
-                    placeholder="Select Status"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Engagement Form
-                  </label>
-                  <SearchableSelect
-                    options={[
-                      "DELEGATE",
-                      "SPEAKER",
-                      "SPONSOR",
-                      "MEETING",
-                      "RESEARCH_CALL",
-                      "OPERATION",
-                    ].map((s) => s.replace(/_/g, " "))}
-                    value={formData.opportunity_engagement_form?.replace(
-                      /_/g,
-                      " ",
-                    )}
-                    onChange={(val) => {
-                      const options = [
-                        "DELEGATE",
-                        "SPEAKER",
-                        "SPONSOR",
-                        "MEETING",
-                        "RESEARCH_CALL",
-                        "OPERATION",
-                      ];
-                      const originalValue =
-                        options.find((s) => s.replace(/_/g, " ") === val) ||
-                        val;
-                      setFormData({
-                        ...formData,
-                        opportunity_engagement_form: originalValue,
-                      });
-                    }}
-                    placeholder="Select Engagement"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Payment Status
-                  </label>
-                  <SearchableSelect
-                    options={["PENDING", "PARTIAL", "PAID", "REFUNDED"]}
-                    value={formData.opportunity_payment_status}
-                    onChange={(val) =>
-                      setFormData({
-                        ...formData,
-                        opportunity_payment_status: val,
-                      })
-                    }
-                    placeholder="Select Payment Status"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Loss Reason
-                  </label>
-                  <SearchableSelect
-                    options={[
-                      "BUDGET_CONSTRAINTS",
-                      "TIMELINE_MISMATCH",
-                      "COMPETITOR_SELECTED",
-                      "NO_DECISION",
-                      "NOT_INTERESTED",
-                      "PRODUCT_FIT",
-                      "INTERNAL_PRIORITIES_CHANGED",
-                      "PRICING",
-                    ].map((s) => s.replace(/_/g, " "))}
-                    value={formData.opportunity_loss_reason?.replace(/_/g, " ")}
-                    onChange={(val) => {
-                      const options = [
-                        "BUDGET_CONSTRAINTS",
-                        "TIMELINE_MISMATCH",
-                        "COMPETITOR_SELECTED",
-                        "NO_DECISION",
-                        "NOT_INTERESTED",
-                        "PRODUCT_FIT",
-                        "INTERNAL_PRIORITIES_CHANGED",
-                        "PRICING",
-                      ];
-                      const originalValue =
-                        options.find((s) => s.replace(/_/g, " ") === val) ||
-                        val;
-                      setFormData({
-                        ...formData,
-                        opportunity_loss_reason: originalValue,
-                      });
-                    }}
-                    placeholder="Select Reason"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Pitched At
-                  </label>
-                  <input
-                    type="date"
-                    name="opportunity_pitched_at"
-                    value={formData.opportunity_pitched_at}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 2: Relations */}
-          <div className="bg-vsph-grey p-5 rounded-lg border border-slate-200">
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-              <span className="w-1.5 h-4 bg-vsph-navy rounded-full"></span>
-              Relations (Optional)
-            </h3>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Linked Account
-                  </label>
-                  <SearchableSelect
-                    options={accounts.map((a) => a.name)}
-                    value={
-                      accounts.find(
-                        (a) => a.id === formData.opportunity_account_fk,
-                      )?.name || formData.opportunity_account_fk
-                    }
-                    onChange={(val) => {
-                      const acc = accounts.find((a) => a.name === val);
-                      setFormData({
-                        ...formData,
-                        opportunity_account_fk: acc ? acc.id : val,
-                      });
-                    }}
-                    placeholder="Select Account"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Linked Contact
-                  </label>
-                  <SearchableSelect
-                    options={contacts.map((c) => c.name)}
-                    value={
-                      contacts.find(
-                        (c) => c.id === formData.opportunity_contact_fk,
-                      )?.name || formData.opportunity_contact_fk
-                    }
-                    onChange={(val) => {
-                      const con = contacts.find((c) => c.name === val);
-                      setFormData({
-                        ...formData,
-                        opportunity_contact_fk: con ? con.id : val,
-                      });
-                    }}
-                    placeholder="Select Contact"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Project
-                  </label>
-                  <SearchableSelect
-                    options={projects.map((p) => p.name)}
-                    value={
-                      projects.find(
-                        (p) => p.id === formData.opportunity_project_id,
-                      )?.name || formData.opportunity_project_id
-                    }
-                    onChange={(val) => {
-                      const proj = projects.find((p) => p.name === val);
-                      setFormData({
-                        ...formData,
-                        opportunity_project_id: proj ? proj.id : val,
-                      });
-                    }}
-                    placeholder="Select Project"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Campaign
-                  </label>
-                  <SearchableSelect
-                    options={campaigns}
-                    value={formData.opportunity_campaign_id}
-                    onChange={(val) =>
-                      setFormData({ ...formData, opportunity_campaign_id: val })
-                    }
-                    placeholder="Select Campaign"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Logistics (Pickup & Drop) */}
-          <div className="bg-vsph-grey p-5 rounded-lg border border-slate-200">
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-              <span className="w-1.5 h-4 bg-vsph-navy rounded-full"></span>
-              Logistics (Pickup & Drop)
-            </h3>
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Pickup Date
-                  </label>
-                  <input
-                    type="date"
-                    name="opportunity_pickup_date"
-                    value={formData.opportunity_pickup_date}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Pickup Time
-                  </label>
-                  <input
-                    type="time"
-                    name="opportunity_pickup_time"
-                    value={formData.opportunity_pickup_time}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Pickup Location
-                  </label>
-                  <input
-                    type="text"
-                    name="opportunity_pickup_location"
-                    value={formData.opportunity_pickup_location}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                    placeholder="e.g. Airport"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Drop Date
-                  </label>
-                  <input
-                    type="date"
-                    name="opportunity_drop_date"
-                    value={formData.opportunity_drop_date}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Drop Time
-                  </label>
-                  <input
-                    type="time"
-                    name="opportunity_drop_time"
-                    value={formData.opportunity_drop_time}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                    Drop Location
-                  </label>
-                  <input
-                    type="text"
-                    name="opportunity_drop_location"
-                    value={formData.opportunity_drop_location}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm"
-                    placeholder="e.g. Hotel"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <aside className="creation-overview" aria-label="Opportunity preview">
+            <h3>Deal preview</h3><p className="creation-preview-name">{draft.opportunity_name.trim()||"New opportunity"}</p>
+            <dl className="creation-preview-details"><div><dt>Value</dt><dd>{draft.opportunity_value===""?"Not entered":[draft.opportunity_currency.toUpperCase(),draft.opportunity_value].filter(Boolean).join(" ")}</dd></div>
+              <div><dt>Stage</dt><dd>{humanize(draft.opportunity_stage)||"Not specified"}</dd></div><div><dt>Close date</dt><dd>{draft.opportunity_close_date||"Not entered"}</dd></div></dl>
+            <p className="creation-help">Draft only · not saved yet</p>
+          </aside>
         </div>
-      </form>
-    </Modal>
-  );
-};
-
+      </fieldset>
+    </form>
+  </CreationSurface>;
+}
 export default function AddOpportunityModal(props){
   if(!props.isOpen)return null;
   return <OpportunityForm key={props.opportunityToEdit?.opportunity_id||props.defaultAccountId||"new"} {...props}/>;
