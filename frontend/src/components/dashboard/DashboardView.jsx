@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Phone, Presentation, ListChecks, Briefcase, ArrowUpRight, ArrowDownRight, RefreshCw, Check, Clock, AlertCircle, UserPlus, ChevronRight, Flag, CalendarClock, Undo2 } from 'lucide-react';
 import { OutreachChart, PipelineChart } from './DashboardCharts.jsx';
 import { STAGES } from './dashboardStages.js';
-import { dashboardPeriod, filterDashboardTasks, smoothLine, sparklinePoints } from './dashboardModel.js';
+import { dashboardPeriod, filterDashboardTasks, smoothLine, sparklinePoints, dashboardWelcome } from './dashboardModel.js';
 import { useChangeMotion } from './useChangeMotion.js';
 import './dashboard.css';
 
@@ -112,19 +112,35 @@ function RecentActivity({items}) {
   </Panel>;
 }
 function Skeleton(){return <><div className="db-kpi-grid">{METRICS.map(m=><div key={m.key} className="db-panel db-skeleton db-skeleton-kpi"/>)}</div><div className="db-grid">{['chart','pipeline','tasks','alerts','opps','activity'].map(key=><div key={key} className={'db-panel db-skeleton db-skeleton-'+key}/>)}</div><p className="sr-only" role="status">Loading dashboard</p></>}
-export default function DashboardView({data,status='ready',refreshing=false,refreshedAt=null,onRefresh,onComplete,onUndo}) {
+export default function DashboardView({data,userName,status='ready',refreshing=false,refreshedAt=null,onRefresh,onComplete,onUndo}) {
   const [days,setDays]=useState(7);
   const [filter,setFilter]=useState('All');
   const [selected,setSelected]=useState(null);
   const filterRef=useRef(null);
   const period=dashboardPeriod(data.daily,days);
+  const welcome=dashboardWelcome(userName,data.role);
   return <div className="db-root mx-auto w-full max-w-[1500px]" aria-busy={refreshing||status==='loading'}>
-    <header className="db-header"><div><h1>{data.role==='admin'?'Team dashboard':'Sales dashboard'}</h1><p>{data.role==='admin'?'Organization activity and commercial priorities':'Your outreach, pipeline and daily priorities'}</p></div><div className="db-header-controls"><SelectionControl options={PERIODS} value={days} onChange={setDays} label="Activity date range" className="db-period" format={day=>day+'D'}/><button type="button" className="db-refresh" onClick={onRefresh} aria-busy={refreshing} aria-disabled={refreshing}>{refreshedAt&&!refreshing?<Check size={16} aria-hidden="true" className="db-refresh-confirm"/>:<RefreshCw size={16} aria-hidden="true" className={refreshing?'db-spinning':''}/>}<span className="db-refresh-label">{refreshing?'Refreshing…':'Refresh'}</span></button></div></header>
-    <div className="db-context"><span>{data.asOf}{refreshedAt&&<span className="db-refresh-time"> · Refreshed {activityTime.format(new Date(refreshedAt))}</span>}</span><span>{data.role==='admin'?'Organization scope':'Personal scope'}</span></div>
+    <header className="db-header">
+      <div className="db-welcome">
+        <p className="db-workspace-label">{welcome.roleLabel}</p>
+        <h1>{welcome.heading}</h1>
+        <p className="db-welcome-description">{welcome.description}</p>
+      </div>
+      <div className="db-header-actions">
+        <div className="db-header-controls">
+          <SelectionControl options={PERIODS} value={days} onChange={setDays} label="Activity date range" className="db-period" format={day=>day+'D'}/>
+          <button type="button" className="db-refresh" onClick={refreshing?undefined:onRefresh} aria-busy={refreshing} aria-disabled={refreshing}>
+            {refreshedAt&&!refreshing?<Check size={16} aria-hidden="true" className="db-refresh-confirm"/>:<RefreshCw size={16} aria-hidden="true" className={refreshing?'db-spinning':''}/>}
+            <span className="db-refresh-label">{refreshing?'Refreshing…':'Refresh'}</span>
+          </button>
+        </div>
+        {refreshedAt&&<p className="db-refresh-time" role="status">Last refreshed <time dateTime={refreshedAt}>{activityTime.format(new Date(refreshedAt))}</time></p>}
+      </div>
+    </header>
     {status==='loading'?<Skeleton/>:status==='error'?<div className="db-panel db-error" role="alert"><AlertCircle size={28}/><h2>Dashboard unavailable</h2><p>We could not load the dashboard. Try refreshing.</p><button type="button" className="db-refresh" onClick={onRefresh}>Try again</button></div>:<>
       <div className="db-kpi-grid">{METRICS.map(definition=><MetricCard key={definition.key} definition={definition} days={days} metric={data.restricted&&['completed','created'].includes(definition.key)?null:period.metrics[definition.key]}/>)}</div>
       <div className="db-grid">
-        <Panel title="Outreach activity" description={'Calls logged · trailing '+days+' days'}><OutreachChart series={period.series} days={days}/></Panel>
+        <Panel title="Outreach activity" description={'Calls logged · '+days+' days ending '+data.asOf}><OutreachChart series={period.series} days={days}/></Panel>
         <Panel title="Opportunity pipeline" description="Current open opportunities by stage">{data.pipeline===null?<Unavailable/>:<PipelineChart pipeline={data.pipeline} selected={selected} onSelect={setSelected}/>}</Panel>
         </div><div className="db-work-grid"><div className="db-main-stack"><WorkQueue tasks={data.tasks} filter={filter} setFilter={setFilter} onComplete={onComplete} onUndo={onUndo} filterRef={filterRef}/>
         <Opportunities items={data.opportunities} selected={selected} onSelect={setSelected}/>

@@ -4,7 +4,7 @@ test('real shell, all panels, date range, pipeline and task actions',async({page
   const backendRequests=[];
   page.on('request',r=>{if(r.url().includes('/api/'))backendRequests.push(r.url())});
   await page.goto('/dev/dashboard-preview');
-  await expect(page.getByRole('heading',{name:'Sales dashboard'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Welcome back, Arjun'})).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Navigation'})).toBeVisible();
   await expect(page.locator('.db-kpi')).toHaveCount(4);
   for(const name of ['Outreach activity','Opportunity pipeline',"Today's work queue",'Needs attention','Upcoming opportunities','Recent activity'])await expect(page.getByRole('heading',{name})).toBeVisible();
@@ -27,14 +27,14 @@ test('real shell, all panels, date range, pipeline and task actions',async({page
 for(const width of [1920,1440,768,390])test('responsive '+width,async({page})=>{
   await page.setViewportSize({width,height:900});
   await page.goto('/dev/dashboard-preview');
-  await expect(page.getByRole('heading',{name:'Sales dashboard'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Welcome back, Arjun'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(await page.locator('.db-shell-main').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await expect(page.locator('.db-root')).toBeVisible();
 });
 test('scenario states and role',async({page})=>{
   await page.goto('/dev/dashboard-preview?role=admin');
-  await expect(page.getByRole('heading',{name:'Team dashboard'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Welcome back, Maya'})).toBeVisible();
   await page.goto('/dev/dashboard-preview?scenario=restricted');
   await expect(page.getByText('Access restricted for this module.').first()).toBeVisible();
   await page.goto('/dev/dashboard-preview?scenario=empty');
@@ -114,4 +114,23 @@ test('range switching resets pinned chart selection without remounting the chart
   await page.getByRole('button',{name:'30D',exact:true}).click();
   await page.getByRole('button',{name:'7D',exact:true}).click();
   await expect(page.locator('.db-chart-tooltip')).toHaveCount(0);
+});
+
+test('welcome header uses preview identity and preserves period and refresh controls',async({page})=>{
+  await page.goto('/dev/dashboard-preview');
+  const header=page.locator('.db-header');
+  await expect(header.getByText('Business development',{exact:true})).toBeVisible();
+  await expect(header.getByRole('heading',{level:1,name:'Welcome back, Arjun'})).toBeVisible();
+  await expect(header.getByText('Here’s what needs your attention today.',{exact:true})).toBeVisible();
+  await expect(header.getByText(/Sales dashboard|Personal scope|Organization scope|Live/)).toHaveCount(0);
+  await expect(header.getByRole('button',{name:'7D',exact:true})).toHaveAttribute('aria-pressed','true');
+  await header.getByRole('button',{name:'30D',exact:true}).click();
+  await expect(header.getByRole('button',{name:'30D',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByText('Calls logged · 30 days ending 30 November 2026',{exact:true})).toBeVisible();
+  await header.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(header.getByRole('status')).toContainText('Last refreshed');
+  await page.goto('/dev/dashboard-preview?role=admin');
+  await expect(header.getByText('Organization overview',{exact:true})).toBeVisible();
+  await expect(header.getByRole('heading',{level:1,name:'Welcome back, Maya'})).toBeVisible();
+  await expect(header.getByText('Here’s what needs your team’s attention today.',{exact:true})).toBeVisible();
 });

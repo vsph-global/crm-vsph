@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider, Link } from 'react-router-dom';
 import DashboardV2Layout from '../components/v2/dashboardLayout.jsx';
 import DashboardView from '../components/dashboard/DashboardView.jsx';
 import { completeDashboardTask, undoDashboardTask } from '../components/dashboard/dashboardModel.js';
-import { configurePreviewIdentity } from '../utils/session.js';
+import { configurePreviewIdentity, readSessionValue } from '../utils/session.js';
 import { configurePreviewApi } from '../utils/api.js';
 import { makeDashboardFixture } from './dashboardPreviewFixtures.js';
 
@@ -28,7 +28,7 @@ function PreviewContent({role,scenario}) {
   },[previewTime]);
   const complete=useCallback(id=>{const time=previewTime();setData(previous=>completeDashboardTask(previous,id,time));},[previewTime]);
   const undo=useCallback(id=>setData(previous=>undoDashboardTask(previous,id)),[]);
-  return <DashboardView data={data} status={status} refreshing={refreshing} refreshedAt={refreshedAt} onRefresh={refresh} onComplete={complete} onUndo={undo}/>;
+  return <DashboardView data={data} userName={readSessionValue('vsph_user_name')} status={status} refreshing={refreshing} refreshedAt={refreshedAt} onRefresh={refresh} onComplete={complete} onUndo={undo}/>;
 }
 function OutsideScope(){
   return <section className="rounded-xl border border-design bg-white p-6"><h1 className="page-title">Outside the dashboard preview</h1><p className="mt-2 text-secondary">This local preview does not load other CRM modules or contact a backend.</p><Link className="inline-flex min-h-[44px] items-center mt-3 text-vsph-core-blue underline" to="/v2/dashboard">Return to dashboard</Link></section>;

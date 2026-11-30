@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDashboardFixture } from "../src/dev/dashboardPreviewFixtures.js";
-import { dashboardPeriod, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints } from "../src/components/dashboard/dashboardModel.js";
+import { dashboardPeriod, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome } from "../src/components/dashboard/dashboardModel.js";
 
 test("each period reconciles plotted totals and previous period",()=>{
   for(const role of ["bde","admin"])for(const days of [7,30,90]){
@@ -60,4 +60,19 @@ test("completion records supplied synthetic timestamp and undo removes it",()=>{
   const next=completeDashboardTask(original,"task-1",stamp);
   assert.equal(next.activity[0].occurredAt,stamp);
   assert.deepEqual(undoDashboardTask(next,"task-1"),original);
+});
+
+test("welcome copy uses the supplied identity and role, with a safe missing-name fallback",()=>{
+  assert.deepEqual(dashboardWelcome("Arjun Mehta","bde"),{
+    roleLabel:"Business development",
+    heading:"Welcome back, Arjun",
+    description:"Here’s what needs your attention today.",
+  });
+  assert.deepEqual(dashboardWelcome("Maya Rao","admin"),{
+    roleLabel:"Organization overview",
+    heading:"Welcome back, Maya",
+    description:"Here’s what needs your team’s attention today.",
+  });
+  assert.equal(dashboardWelcome("  María   José  ","bde").heading,"Welcome back, María");
+  for(const name of [null,undefined,"","   ",42])assert.equal(dashboardWelcome(name,"bde").heading,"Welcome back");
 });

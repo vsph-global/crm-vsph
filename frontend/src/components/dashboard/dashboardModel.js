@@ -40,3 +40,14 @@ export function sparklinePoints(values,width=100,height=32) {
   const max=Math.max(1,...values);
   return values.map((v,i)=>[2+i*(width-4)/Math.max(1,values.length-1),height-3-(height-6)*v/max]);
 }
+
+// Presentation only: role controls wording, not data access or permissions.
+export function dashboardWelcome(name,role) {
+  const firstName=typeof name==="string"?name.trim().split(/\s+/u)[0]:"";
+  const admin=role==="admin";
+  return {
+    roleLabel:admin?"Organization overview":"Business development",
+    heading:firstName?`Welcome back, ${firstName}`:"Welcome back",
+    description:admin?"Here’s what needs your team’s attention today.":"Here’s what needs your attention today.",
+  };
+}
