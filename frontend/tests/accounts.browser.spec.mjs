@@ -41,3 +41,25 @@ test("listing fits narrow, tablet and desktop shell and select-page remains acce
     await expect(page.getByText("20 selected",{exact:true})).toBeVisible();
   }
 });
+
+test("personal and compound account filters reset selection and query the complete fixture dataset",async({page})=>{
+  await page.goto(path);
+  await expect(page.getByText("Showing 1–20 of 28 accounts")).toBeVisible();
+  await page.getByRole("checkbox",{name:"Select Apex Technologies",exact:true}).check();
+  await page.getByRole("button",{name:"My accounts",exact:true}).click();
+  await expect(page.getByText("Showing 1–10 of 10 accounts")).toBeVisible();
+  await expect(page.getByText("1 selected",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Filter",exact:true}).click();
+  await page.getByRole("combobox",{name:"Filter by type"}).selectOption("CUSTOMER");
+  await page.getByRole("combobox",{name:"Filter by status"}).selectOption("ACTIVE");
+  await expect(page.getByRole("button",{name:"Remove Type filter"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Remove Status filter"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Apex Technologies",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Crest Financial",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await page.getByRole("button",{name:"All accounts",exact:true}).click();
+  await page.getByRole("combobox",{name:"Sort accounts"}).selectOption("name_desc");
+  await expect(page.getByRole("table",{name:"Accounts"}).locator("tbody tr").first()).toContainText("Willow Ventures");
+  await page.getByRole("searchbox",{name:"Search accounts",exact:true}).fill("ACC-000028");
+  await expect(page.getByText("Showing 1–1 of 1 accounts")).toBeVisible();
+});

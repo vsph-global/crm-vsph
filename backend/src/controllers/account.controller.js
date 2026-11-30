@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma.js";
 import { findOrCreateIndustry } from "../lib/industries.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
+import { AccountQueryError, buildAccountListQuery, buildAccountFilterOptions } from "../lib/accountListQuery.js";
 
 // The DB enum stores uppercase values; the form shows friendly labels.
 const ACCOUNT_TYPES = ["Customer", "Prospect", "Partner", "Reseller", "Distributor", "Competitor"];
@@ -28,23 +29,7 @@ export const getAccountTypes = async (req, res) => {
 
 export const getAccounts = async (req, res) => {
   try {
-    const { page = 1, limit = 50, search = "" } = req.query;
-
-    const skip = (Number(page) - 1) * Number(limit);
-    const take = Number(limit);
-
-    const where = {
-      account_deleted_at: null,
-      ...getTenantFilter(req),
-    };
-
-    if (search) {
-      where.OR = [
-        { account_name: { contains: search } },
-        { industry: { industry_name: { contains: search } } },
-        { account_city: { contains: search } },
-      ];
-    }
+    const {page,limit:take,skip,where,orderBy}=buildAccountListQuery(req.query,getTenantFilter(req),req.user.id);
 
     // Run both count and findMany concurrently for better performance
     const [accounts, totalRecords] = await Promise.all([
@@ -52,7 +37,7 @@ export const getAccounts = async (req, res) => {
         where,
         skip,
         take,
-        orderBy: { account_created_at: "desc" },
+        orderBy,
         include: {
           owner: {
             select: { user_id: true }, // Fetch the owner's name so we can display it in the table
@@ -84,10 +69,23 @@ export const getAccounts = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof AccountQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("Error fetching accounts:", error);
     res
       .status(500)
-      .json({ success: false, message: "Server Error", error: error.message });
+      .json({ success: false, message: "Failed to load accounts" });
+  }
+};
+
+export const getAccountFilterOptions = async (req,res) => {
+  try {
+    const {model,id,label,args}=buildAccountFilterOptions(req.query,getTenantFilter(req));
+    const rows=await prisma[model].findMany(args);
+    return res.json({success:true,data:rows.slice(0,50).map(row=>({id:row[id],label:row[label]})),hasMore:rows.length>50});
+  } catch(error) {
+    if(error instanceof AccountQueryError)return res.status(400).json({success:false,message:error.message});
+    console.error("Error fetching account filter options:",error);
+    return res.status(500).json({success:false,message:"Failed to fetch account filter options"});
   }
 };
 

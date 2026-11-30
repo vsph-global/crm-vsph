@@ -12,8 +12,10 @@ import { accountTypeLabel, accountStatusLabel, accountLocation, accountInitials 
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./accountsList.css";
+import AccountListFilters from "../components/account/AccountListFilters.jsx";
 
 const LIMIT = 20;
+const EMPTY_FILTERS={status:"",type:"",industry:"",owner:""};
 const exportColumns = [
   { label: "Code", value: row => row.account_code },
   { label: "Name", value: row => row.account_name },
@@ -87,6 +89,9 @@ function Cell({ label, children }) {
 
 export default function Accounts() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [filterLabels,setFilterLabels]=useState({});
+  const [sort,setSort]=useState("created_desc");
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
@@ -100,7 +105,8 @@ export default function Accounts() {
   const canEdit = canDoAction("ACCOUNTS", "EDIT");
   const canDelete = canDoAction("ACCOUNTS", "DELETE");
   const query = searchTerm.trim();
-  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{})}).toString();
+  const filtered=Object.values(filters).some(Boolean);
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{}),sort,...Object.fromEntries(Object.entries(filters).filter(([,value])=>value))}).toString();
   const key = JSON.stringify([requestQuery,revision]);
   const current = result?.key === key ? result : null;
   const loading = !current;
@@ -129,6 +135,9 @@ export default function Accounts() {
   },[key,requestQuery,page]);
   const changeSearch = value => {setSelection([]);setPage(1);setSearchTerm(value);};
   const changePage = value => {setSelection([]);setPage(value);};
+  const changeFilter=(key,value,label="")=>{setSelection([]);setPage(1);setFilters(previous=>({...previous,[key]:value}));setFilterLabels(previous=>({...previous,[key]:label}));};
+  const changeSort=value=>{setSelection([]);setPage(1);setSort(value);};
+  const resetFilters=()=>{setSelection([]);setPage(1);setFilters(EMPTY_FILTERS);setFilterLabels({});};
   const openAccount = id => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("account_id",id);return next;});
   const closeAccount = () => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("account_id");return next;});
   const newAccount = () => {if(canCreate&&!busy){setAccountToEdit(null);setIsAddModalOpen(true);}};
@@ -158,7 +167,7 @@ export default function Accounts() {
         {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newAccount}><Plus size={18} aria-hidden="true"/> New account</button>}
       </div>
     </header>
-    <div className="cl-toolbar"><div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search accounts" placeholder="Search accounts…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16}/></button>}</div></div>
+    <AccountListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search accounts" placeholder="Search accounts…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16}/></button>}</div>}/>
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteAccounts(selected)}><Trash2 size={16}/> Delete selected</button></div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
       <table className="cl-table al-table" data-selectable={canDelete} aria-label="Accounts" role="table">
@@ -170,7 +179,7 @@ export default function Accounts() {
         <tbody role="rowgroup">
           {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading accounts" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
             error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>Unable to load accounts</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr>:
-            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Briefcase size={28}/><strong>{query?"No matching accounts":"No accounts yet"}</strong><p>{query?"Try a different search.":"Create an account to start managing company relationships."}</p>{query?<button type="button" className="cl-button" onClick={()=>changeSearch("")}>Clear search</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newAccount}>New account</button>}</div></td></tr>:
+            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Briefcase size={28}/><strong>{query||filtered?"No matching accounts":"No accounts yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create an account to start managing company relationships."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");resetFilters();}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newAccount}>New account</button>}</div></td></tr>:
             rows.map(account=>{
               const id=account.account_id,name=account.account_name||"Unnamed account",checked=selected.includes(id);
               return <tr key={id} role="row" data-selected={checked}>

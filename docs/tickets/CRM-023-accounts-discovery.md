@@ -1,9 +1,9 @@
 # CRM-023 — Account discovery and personal views
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Accounts listing](../accounts-list-redesign.md)
-- Blocked by: CRM-022
-- Owner/session: Unassigned
+- Blocked by: None — CRM-022 CI passed and user authorized progression
+- Owner/session: Accounts redesign session
 - Branch/base revision: feat/accounts-redesign / f59a9ff5c10d73a7d230f1d9863e48e76d613a59
 - Risk: high
 
@@ -20,7 +20,7 @@ Account discovery and personal views for BDEs and organization administrators.
 ## Scope
 Add bounded server-side search, type/status/industry/owner filters, personal views and deterministic sorting; preserve existing list consumers and tenant scope.
 
-## Planned contract (pending dependency)
+## Implemented contract
 - Preserve GET /api/accounts response shape, default page=1 and limit=50 for existing consumers. Inspect call sites before enforcing maximum limit or rejecting unknown legacy parameters.
 - Add optional sort=created_desc|created_asc|name_asc|name_desc|updated_desc, status=ACTIVE|INACTIVE, type (supported persisted values including COMPETITER, plus unset), owner=me or scoped user ID, industry=scoped ID or unset. Derive me and tenant from req.user, not browser tenant IDs. Owner is required in schema; no unassigned view.
 - Expand search to account_code and country, retaining name, city and industry behavior. Match displayed location fallback where practical. Stable account_id tie-breaker; bounded scalar query inputs and consistent count predicates.
@@ -42,12 +42,12 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 
 ## Evidence and review
 - Baseline: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: NOT RUN
-- Acceptance evidence: Pending
+- Checks: new query/fixture/HTTP/browser tests authored; execution pending. Prior foundation CI passed, not evidence for this slice.
+- Acceptance evidence: source includes authenticated scoped list predicates, bounded option endpoints, personal views, compound filters and sorting, preview fixture parity. Runtime evidence pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Await CRM-022 required CI and visual acceptance; discovery contract prepared.
-- Next authorized action: Verify dependencies before claiming.
+- Remaining work/blockers: Run fresh CI, check HTTP and browser evidence, inspect rendered layout and obtain review. Legacy unknown query params intentionally ignored; known malformed scalars reject with 400.
+- Next authorized action: Verify CRM-023 and resolve findings before later dependent work.
 - Updated: 2026-11-30

@@ -18,3 +18,17 @@ test("empty and error fixtures do not depend on a backend",async()=>{
   await assert.rejects(request("GET","/api/accounts"));
   assert.equal((await request("GET","/api/accounts")).pagination.totalRecords,28);
 });
+
+test("compound filters and sort act before pagination, including personal views and codes",async()=>{
+  const {request}=createAccountsPreviewStore();
+  const mine=await request("GET","/api/accounts?owner=me&limit=1&sort=name_asc");
+  assert.equal(mine.pagination.totalRecords,10);assert.equal(mine.data[0].account_name,"Apex Technologies");
+  const second=await request("GET","/api/accounts?owner=me&limit=1&page=2&sort=name_asc");
+  assert.notEqual(second.data[0].account_id,mine.data[0].account_id);
+  const compound=await request("GET","/api/accounts?owner=me&type=CUSTOMER&status=ACTIVE");
+  assert.ok(compound.data.length>0);assert.ok(compound.data.every(x=>x.account_type==="CUSTOMER"&&x.account_account_status==="ACTIVE"&&x.account_owner_fk==="preview-account-owner"));
+  assert.equal((await request("GET","/api/accounts?search=ACC-000028")).data[0].account_id,"preview-account-28");
+  const options=await request("GET","/api/accounts/filter-options?kind=industry&search=Tech");
+  assert.deepEqual(options.data,[{id:"preview-industry-0",label:"Technology"}]);
+  assert.equal((await request("GET","/api/accounts/filter-options?kind=owner")).data.length,2);
+});

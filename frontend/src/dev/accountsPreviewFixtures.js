@@ -4,6 +4,7 @@ const types=["CUSTOMER","PROSPECT","PARTNER","RESELLER","DISTRIBUTOR","COMPETITE
 const industries=["Technology","Manufacturing","Retail","Finance","Logistics"];
 const cities=["Bengaluru","Mumbai","Delhi","Pune","Hyderabad","Chennai"];
 const owner={user_id:"preview-account-owner",user_name:"Demo User",user_email:"demo@example.invalid"};
+const otherOwner={user_id:"preview-account-other",user_name:"Maya Rao",user_email:"maya@example.invalid"};
 const clone=value=>JSON.parse(JSON.stringify(value));
 export const ACCOUNT_PREVIEW_SESSION={vsph_user_id:owner.user_id,vsph_user_name:owner.user_name,vsph_user_email:owner.user_email,vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
 export function createAccountsPreviewStore({empty=false,failFirst=false}={}){
@@ -11,10 +12,11 @@ export function createAccountsPreviewStore({empty=false,failFirst=false}={}){
   let records=empty?[]:companies.map((name,index)=>({
     account_id:"preview-account-"+(index+1),account_code:"ACC-"+String(index+1).padStart(6,"0"),account_name:name,
     account_type:index===10?null:types[index%types.length],account_industry:index===12?"":industries[index%industries.length],
+    account_industry_fk:index===12?null:"preview-industry-"+(index%industries.length),
     account_city:index===5?"":cities[index%cities.length],account_country:index===5?"":"India",
-    account_account_status:index%7===3?"INACTIVE":"ACTIVE",account_owner_fk:owner.user_id,owner,
+    account_account_status:index%7===3?"INACTIVE":"ACTIVE",account_owner_fk:index%3===0?owner.user_id:otherOwner.user_id,owner:index%3===0?owner:otherOwner,
     account_website:"",account_email:"",account_phone:"",account_employees_size:null,
-    account_created_at:"2026-11-01T12:00:00.000Z",account_updated_at:"2026-11-01T12:00:00.000Z",
+    account_created_at:new Date(Date.UTC(2026,10,28-index,12)).toISOString(),account_updated_at:new Date(Date.UTC(2026,10,28-index,12)).toISOString(),
     account_billing_address:[],account_shipping_address:[],account_contacts:[],account_children:[],opportunities:[]
   }));
   const ok=data=>({success:true,data:clone(data)});
@@ -24,8 +26,20 @@ export function createAccountsPreviewStore({empty=false,failFirst=false}={}){
     if(method==="GET"&&url.pathname==="/api/accounts"){
       if(failed){failed=false;throw Error("Simulated list failure");}
       const search=(url.searchParams.get("search")||"").toLowerCase(),page=Number(url.searchParams.get("page")||1),limit=Number(url.searchParams.get("limit")||20);
-      const matches=records.filter(row=>[row.account_name,row.account_industry,row.account_city].some(value=>String(value||"").toLowerCase().includes(search)));
+      const q=url.searchParams,ownerFilter=q.get("owner"),industry=q.get("industry"),type=q.get("type"),status=q.get("status"),sort=q.get("sort")||"created_desc";
+      const matches=records.filter(row=>[row.account_name,row.account_code,row.account_industry,row.account_city,row.account_country].some(value=>String(value||"").toLowerCase().includes(search))&&
+        (!ownerFilter||row.account_owner_fk===(ownerFilter==="me"?owner.user_id:ownerFilter))&&(!industry||(industry==="unset"?row.account_industry_fk===null:row.account_industry_fk===industry))&&
+        (!type||(type==="unset"?row.account_type===null:row.account_type===type))&&(!status||row.account_account_status===status));
+      const [field,direction]=({created_desc:["account_created_at",-1],created_asc:["account_created_at",1],name_asc:["account_name",1],name_desc:["account_name",-1],updated_desc:["account_updated_at",-1]})[sort]||["account_created_at",-1];
+      matches.sort((a,b)=>direction*String(a[field]).localeCompare(String(b[field]))||a.account_id.localeCompare(b.account_id));
       return {...ok(matches.slice((page-1)*limit,page*limit)),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
+    }
+    if(method==="GET"&&url.pathname==="/api/accounts/filter-options"){
+      const kind=url.searchParams.get("kind"),search=(url.searchParams.get("search")||"").toLowerCase();
+      if(!["owner","industry"].includes(kind))throw Error("Invalid filter kind");
+      const values=records.map(row=>kind==="owner"?{id:row.account_owner_fk,label:row.owner.user_name}:{id:row.account_industry_fk,label:row.account_industry}).filter(item=>item.id&&item.label.toLowerCase().includes(search));
+      const unique=[...new Map(values.map(item=>[item.id,item])).values()].sort((a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id));
+      return {...ok(unique.slice(0,50)),hasMore:unique.length>50};
     }
     if(method==="GET"&&url.pathname==="/api/accounts/types")return ok(["Customer","Prospect","Partner","Reseller","Distributor","Competitor"]);
     if(method==="GET"&&url.pathname==="/api/search")return ok([]);
