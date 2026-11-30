@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Plus, Search, Eye, Edit2, Loader2, Trash2, Users,
 } from "lucide-react";
@@ -28,18 +28,41 @@ const Contacts = () => {
   const [limit] = useState(20);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [contactToEdit, setContactToEdit] = useState(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const viewContactId = searchParams.get("contact_id");
-  const setViewContactId = (id) => setSearchParams((previous) => {
-    const next = new URLSearchParams(previous);
-    if (id) next.set("contact_id", id); else next.delete("contact_id");
-    if (!id || id!==previous.get("contact_id")) next.delete("contact_view");
-    return next;
-  }, { replace: !id });
+  const [searchParams] = useSearchParams();
+  const { contactCode } = useParams();
+  const legacyId = searchParams.get("contact_id");
+  const lookup = contactCode ? "code:" + contactCode : legacyId ? "id:" + legacyId : "";
+  const [resolution, setResolution] = useState(null);
+  const listedContact = contactsData.find(c => contactCode ? c.contact_code === contactCode : legacyId && c.contact_id === legacyId);
+  const resolvedContact = listedContact || (resolution?.lookup === lookup ? resolution.contact : null);
+  const viewContactId = resolvedContact?.contact_id;
+  const lookupError = resolution?.lookup === lookup ? resolution.error : "";
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  useEffect(() => {
+    if (!lookup || listedContact) return;
+    let active = true;
+    const endpoint = contactCode ? "/api/contacts/by-code/" + encodeURIComponent(contactCode) : "/api/contacts/" + encodeURIComponent(legacyId);
+    api.get(endpoint).then(result => {
+      if (!result.success || !result.data?.contact_id || !result.data?.contact_code) throw new Error("Contact not found.");
+      if (active) setResolution({lookup, contact: result.data});
+    }).catch(error => {
+      if (active) setResolution({lookup, error: error.status === 404 ? "Contact not found." : "Could not load contact."});
+    });
+    return () => { active = false; };
+  }, [lookup, contactCode, legacyId, listedContact, lookupAttempt]);
   const canCreate = canDoAction("CONTACTS", "CREATE");
   const canEdit = canDoAction("CONTACTS", "EDIT");
   const canDelete = canDoAction("CONTACTS", "DELETE");
   const navigate = useNavigate();
+  const setViewContactId = (id) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("contact_id");
+    next.delete("contact_view");
+    const record = contactsData.find(c => c.contact_id === id);
+    const path = record?.contact_code ? "/v2/contacts/" + encodeURIComponent(record.contact_code) : "/v2/contacts";
+    if (id && !record?.contact_code) next.set("contact_id", id);
+    navigate({pathname:path, search:next.toString()}, {replace: !id});
+  };
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -114,6 +137,17 @@ const Contacts = () => {
     }
   };
 
+  if (legacyId && !contactCode && resolvedContact?.contact_code) {
+    const next = new URLSearchParams(searchParams);
+    next.delete("contact_id");
+    return <Navigate replace to={{pathname:"/v2/contacts/"+encodeURIComponent(resolvedContact.contact_code),search:next.toString()}}/>;
+  }
+  if (lookup && !viewContactId) {
+    return <section className="p-6 text-vsph-navy">
+      <button type="button" className="text-vsph-core-blue underline" onClick={() => setViewContactId(null)}>Back to contacts</button>
+      {lookupError ? <div role="alert" className="mt-4">{lookupError} <button type="button" className="underline ml-2" onClick={() => {setResolution(null);setLookupAttempt(v=>v+1);}}>Retry</button></div> : <p role="status" className="mt-4">Loading contact…</p>}
+    </section>;
+  }
   if (viewContactId) {
     const index=contactsData.findIndex(contact=>contact.contact_id===viewContactId);
     const neighbors=!loading&&index>=0?{previous:contactsData[index-1]?.contact_id,next:contactsData[index+1]?.contact_id,position:index+1,total:contactsData.length}:null;

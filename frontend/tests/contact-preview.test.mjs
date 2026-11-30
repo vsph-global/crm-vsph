@@ -159,3 +159,12 @@ test("correction is revision checked, soft deleted and contact scoped; DNC is ex
   await s.request("POST","/api/calls",{...call,mark_do_not_call:true});
   assert.equal((await s.request("GET","/api/contacts/"+full)).data.contact_call_status,"DNC");
 });
+
+test("readable contact codes resolve the same record and missing codes fail", async () => {
+  const s=make();
+  const byCode=await s.request("GET","/api/contacts/by-code/CON-000021");
+  assert.equal(byCode.data.contact_id,full);
+  assert.equal((await s.request("GET","/api/contacts/by-code/CON-999999")).success,false);
+  await s.request("DELETE","/api/contacts/"+full);
+  assert.equal((await s.request("GET","/api/contacts/by-code/CON-000021")).success,false);
+});

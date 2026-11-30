@@ -11,10 +11,10 @@ export const PREVIEW_SESSION = Object.freeze({
   vsph_avatar_color: "navy",
 });
 export const PREVIEW_SCENARIOS = Object.freeze([
-  { id: "preview-contact-full", label: "Full contact" },
-  { id: "preview-contact-sparse", label: "Minimal contact" },
-  { id: "preview-contact-long", label: "Long content" },
-  { id: "preview-contact-reference", label: "Reference layout" },
+  { id: "preview-contact-full", code: "CON-000021", label: "Full contact" },
+  { id: "preview-contact-sparse", code: "CON-000022", label: "Minimal contact" },
+  { id: "preview-contact-long", code: "CON-000023", label: "Long content" },
+  { id: "preview-contact-reference", code: "CON-000003", label: "Reference layout" },
 ]);
 
 const previewUsers=[{...PREVIEW_USER,user_role:"USER",user_status:true,tenant_fk:"preview-tenant"},{user_id:"preview-user-2",user_name:"Maya Rao",user_role:"USER",user_status:true,tenant_fk:"preview-tenant"}];
@@ -139,6 +139,11 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if(path==="/api/email-templates")return ok([{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_text:"Thank you, {{contact_firstname}}.",body_html:"<p>Thank you, {{contact_firstname}}.</p>"}]);
       if(entryRoute)return entryContact?paginate(entries.filter(e=>e.contact_fk===entryContact.contact_id&&!e.entry_deleted_at),params):fail("Contact not found");
       if (path==="/api/contacts") return paginate(contacts.filter(c=>matches(c,query)),params);
+      const codeRoute = /^\/api\/contacts\/by-code\/([^/]+)$/.exec(path);
+      if (codeRoute) {
+        const found = contacts.find(c=>c.contact_code===decodeURIComponent(codeRoute[1]));
+        return found ? ok(found) : fail("Contact not found");
+      }
       if (contactRoute) return contact ? ok(contact) : fail("Contact not found");
       if (path==="/api/calls") return calls.filter(c=>!params.contact_id||c.call_contact_fk===params.contact_id).sort((a,b)=>b.call_created_at.localeCompare(a.call_created_at));
       if (taskRoute) return task ? ok(task) : fail("Task not found");

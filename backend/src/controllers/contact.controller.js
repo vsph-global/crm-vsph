@@ -492,8 +492,9 @@ export const updateContact = async (req, res) => {
 export const getContactById = async (req, res) => {
   try {
     const { id } = req.params;
+    const identifier = req.params.code === undefined ? { contact_id: id } : { contact_code: req.params.code };
     const contact = await prisma.contact.findUnique({
-      where: { contact_id: id, contact_deleted_at:null, ...getTenantFilter(req) },
+      where: { ...identifier, contact_deleted_at:null, ...getTenantFilter(req) },
       include: {
         account: { select: { account_name: true } },
         contact_owner: { select: { user_name: true } },

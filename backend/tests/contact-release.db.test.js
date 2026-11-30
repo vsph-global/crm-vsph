@@ -36,6 +36,15 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
       return {status:response.status,body:await response.json()};
     };
     const endpoint="/api/contacts/"+ca.contact_id;
+    const codeEndpoint="/api/contacts/by-code/"+encodeURIComponent(ca.contact_code);
+    const readable=await request(employee,"GET",codeEndpoint);
+    assert.equal(readable.status,200);
+    assert.equal(readable.body.data.contact_id,ca.contact_id);
+    assert.equal((await request(employee,"GET","/api/contacts/by-code/"+encodeURIComponent(cb.contact_code))).status,404);
+    assert.equal((await request(employee,"GET","/api/contacts/by-code/unknown-code")).status,404);
+    const deleted=await contact(a,"deleted");
+    await prisma.contact.update({where:{contact_id:deleted.contact_id},data:{contact_deleted_at:new Date()}});
+    assert.equal((await request(employee,"GET","/api/contacts/by-code/"+encodeURIComponent(deleted.contact_code))).status,404);
     const call={call_contact_fk:ca.contact_id,call_subject:"Preference",call_description:"Do not call",call_outcome:"DNC"};
     const due=new Date(Date.now()+86400000).toISOString();
     const count=()=>prisma.call.count({where:{tenant_fk:a.tenant_id}});

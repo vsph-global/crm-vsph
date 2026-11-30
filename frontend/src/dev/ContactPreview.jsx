@@ -47,19 +47,19 @@ function PreviewViewUrl() {
     const current=new URL(window.location.href);
     const params=new URLSearchParams(location.search);
     const view=params.get("contact_view");
-    const scenario=PREVIEW_SCENARIOS.find(s=>s.id===params.get("contact_id"));
+    const scenario=PREVIEW_SCENARIOS.find(s=>s.id===params.get("contact_id") || s.code===location.pathname.split("/").at(-1));
     if(scenario){
       const existing=current.searchParams.get("scenario");
       if(existing!==scenario.id&&existing!==scenario.label.toLowerCase().split(" ")[0]&&!(existing===null&&scenario.id===PREVIEW_SCENARIOS[0].id))current.searchParams.set("scenario",scenario.id);
     }
     if(view==="opportunities")current.searchParams.set("contact_view",view);else current.searchParams.delete("contact_view");
     if(current.href!==window.location.href)window.history.replaceState(window.history.state,"",current);
-  },[location.search]);
+  },[location.pathname,location.search]);
   return null;
 }
 
 function PreviewRouter() {
-  const [router]=useState(()=>createMemoryRouter([{element:<><PreviewViewUrl/><DashboardV2Layout previewBanner={clean?null:<PreviewControls reset={()=>{store.reset();window.location.assign("/dev/contact-preview"+(options.toString()?"?"+options.toString():""));}}/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/contacts",element:<Contacts/>},{path:"*",element:<OutsideScope/>}]}],{initialEntries:[initial]}));
+  const [router]=useState(()=>createMemoryRouter([{element:<><PreviewViewUrl/><DashboardV2Layout previewBanner={clean?null:<PreviewControls reset={()=>{store.reset();window.location.assign("/dev/contact-preview"+(options.toString()?"?"+options.toString():""));}}/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/contacts/:contactCode?",element:<Contacts/>},{path:"*",element:<OutsideScope/>}]}],{initialEntries:[initial]}));
   return <RouterProvider router={router}/>;
 }
 

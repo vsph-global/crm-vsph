@@ -25,6 +25,7 @@ router.delete("/:id/activities/:entryId", view, remove, correctContactEntry);
 router.patch("/:id/relationship", view, edit, updateRelationship);
 router.post("/:id/opportunities", view, requirePermission("OPPORTUNITIES","VIEW"), requirePermission("OPPORTUNITIES","CREATE"), saveLinkedOpportunity);
 router.patch("/:id/opportunities/:opportunityId", view, requirePermission("OPPORTUNITIES","VIEW"), requirePermission("OPPORTUNITIES","EDIT"), saveLinkedOpportunity);
+router.get("/by-code/:code", view, getContactById);
 router.get("/:id", view, getContactById);
 router.put("/:id", edit, updateContact);
 router.delete("/:id", remove, deleteContact);

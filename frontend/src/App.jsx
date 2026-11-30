@@ -56,7 +56,7 @@ const App = () => {
       <Route path="/v2" element={<DashboardV2Layout />}>
         <Route path="/v2/dashboard" element={<DashboardV2 />} />
         <Route path="/v2/profile" element={<ProfileV2 />} />
-        <Route path="/v2/contacts" element={<ModuleGuard code="CONTACTS"><Contacts /></ModuleGuard>} />
+        <Route path="/v2/contacts/:contactCode?" element={<ModuleGuard code="CONTACTS"><Contacts /></ModuleGuard>} />
         <Route path="/v2/email-templates" element={<ModuleGuard code="CONTACTS"><EmailTemplates /></ModuleGuard>} />
         <Route path="/v2/accounts" element={<ModuleGuard code="ACCOUNTS"><Accounts /></ModuleGuard>} />
         <Route path="/v2/opportunities" element={<ModuleGuard code="OPPORTUNITIES"><Opportunities /></ModuleGuard>} />
