@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createMemoryRouter, RouterProvider, Link } from 'react-router-dom';
 import DashboardV2Layout from '../components/v2/dashboardLayout.jsx';
 import DashboardView from '../components/dashboard/DashboardView.jsx';
-import { completeDashboardTask } from '../components/dashboard/dashboardModel.js';
+import { completeDashboardTask, undoDashboardTask } from '../components/dashboard/dashboardModel.js';
 import { configurePreviewIdentity } from '../utils/session.js';
 import { configurePreviewApi } from '../utils/api.js';
 import { makeDashboardFixture } from './dashboardPreviewFixtures.js';
@@ -23,7 +23,8 @@ function PreviewContent({role,scenario}) {
     },350);
   },[]);
   const complete=useCallback(id=>setData(previous=>completeDashboardTask(previous,id)),[]);
-  return <DashboardView data={data} status={status} refreshing={refreshing} onRefresh={refresh} onComplete={complete}/>;
+  const undo=useCallback(id=>setData(previous=>undoDashboardTask(previous,id)),[]);
+  return <DashboardView data={data} status={status} refreshing={refreshing} onRefresh={refresh} onComplete={complete} onUndo={undo}/>;
 }
 function OutsideScope(){
   return <section className="rounded-xl border border-design bg-white p-6"><h1 className="page-title">Outside the dashboard preview</h1><p className="mt-2 text-secondary">This local preview does not load other CRM modules or contact a backend.</p><Link className="inline-flex min-h-[44px] items-center mt-3 text-vsph-core-blue underline" to="/v2/dashboard">Return to dashboard</Link></section>;

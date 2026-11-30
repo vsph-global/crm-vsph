@@ -17,7 +17,7 @@ test('real shell, all panels, date range, pipeline and task actions',async({page
   await expect(page.locator('.db-opportunity-row')).toHaveCount(1);
   await page.getByRole('button',{name:'Clear filter'}).click();
   await page.getByRole('button',{name:'Overdue',exact:true}).click();
-  await page.getByRole('button',{name:'Complete Follow up on discovery call'}).click();
+  await page.getByRole('checkbox',{name:'Complete task: Follow up on discovery call'}).click();
   await expect(page.getByText('No tasks in this view.')).toBeVisible();
   await page.getByRole('button',{name:'Completed',exact:true}).click();
   await expect(page.locator('.db-task-list').getByText('Follow up on discovery call',{exact:true})).toBeVisible();
@@ -46,4 +46,43 @@ test('scenario states and role',async({page})=>{
   await expect(page.getByRole('alert')).toContainText('Dashboard unavailable');
   await page.getByRole('button',{name:'Try again'}).click();
   await expect(page.locator('.db-kpi')).toHaveCount(4);
+});
+
+for(const reducedMotion of ['no-preference','reduce'])test('task motion, selection and focus ('+reducedMotion+')',async({page})=>{
+  await page.emulateMedia({reducedMotion});
+  await page.goto('/dev/dashboard-preview');
+  const row=page.locator('.db-task-row').filter({hasText:'Follow up on discovery call'});
+  const check=row.getByRole('checkbox',{name:'Complete task: Follow up on discovery call'});
+  await check.focus();
+  await page.keyboard.press('Space');
+  await expect(check).toBeChecked();
+  await expect(check).toBeFocused();
+  await expect(row).toHaveAttribute('data-completed','true');
+  await expect(row.locator('strong')).toHaveCSS('text-decoration-line','line-through');
+  await expect(row.locator('path')).toHaveCSS('stroke-dashoffset','0px');
+  await expect(row.getByText('Completed',{exact:true})).toBeVisible();
+  await check.click();
+  await expect(check).not.toBeChecked();
+  await expect(row).toHaveAttribute('data-completed','false');
+  await page.getByRole('button',{name:'Overdue',exact:true}).click();
+  await check.click();
+  await expect(page.getByRole('button',{name:'Overdue',exact:true})).toBeFocused();
+  await expect(page.getByText('No tasks in this view.')).toBeVisible();
+  if(reducedMotion==='reduce')await expect(page.locator('.db-period .db-selection-indicator')).toHaveCSS('transition-duration','0s');
+});
+test('chart readout remains dismissible and targets do not overlap',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/dev/dashboard-preview');
+  await page.getByRole('button',{name:'30D',exact:true}).click();
+  const targets=page.locator('.db-chart-target');
+  const boxes=await targets.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right};}));
+  for(let i=1;i<boxes.length;i++)expect(boxes[i].left).toBeGreaterThanOrEqual(boxes[i-1].right-1);
+  await targets.first().focus();
+  await expect(page.locator('.db-chart-tooltip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.db-chart-tooltip')).toHaveCount(0);
+  await page.getByRole('button',{name:'Next chart date'}).click();
+  await expect(page.locator('.db-chart-tooltip')).toBeVisible();
+  await page.getByRole('button',{name:'Clear chart selection'}).click();
+  await expect(page.locator('.db-chart-tooltip')).toHaveCount(0);
 });

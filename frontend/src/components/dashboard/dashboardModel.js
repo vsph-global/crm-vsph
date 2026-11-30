@@ -12,10 +12,16 @@ export function dashboardPeriod(daily,days) {
   return {metrics,series};
 }
 export function filterDashboardTasks(tasks,filter) {
-  return tasks.filter(t=>filter==="Completed"?t.done:!t.done&&(filter==="All"||filter==="Overdue"&&t.overdue||filter==="High priority"&&t.priority==="High"));
+  return tasks.filter(t=>filter==="All"|| (filter==="Completed"?t.done:!t.done&&(filter==="Overdue"&&t.overdue||filter==="High priority"&&t.priority==="High")));
 }
 export function completeDashboardTask(data,id) {
   if(!data.tasks?.some(t=>t.id===id&&!t.done))return data;
   const task=data.tasks.find(t=>t.id===id);
   return {...data,tasks:data.tasks.map(t=>t.id===id?{...t,done:true}:t),daily:data.daily.map((r,i)=>i===data.daily.length-1?{...r,completed:r.completed+1}:r),activity:[{id:"completed-"+id,type:"task",title:"Task completed",detail:task.title,time:"Just now"},...data.activity]};
+}
+
+// Undo applies only to preview completions, not to historical tasks.
+export function undoDashboardTask(data,id) {
+  if(!data.tasks?.some(t=>t.id===id&&t.done)||!data.activity.some(e=>e.id==="completed-"+id))return data;
+  return {...data,tasks:data.tasks.map(t=>t.id===id?{...t,done:false}:t),daily:data.daily.map((r,i)=>i===data.daily.length-1?{...r,completed:Math.max(0,r.completed-1)}:r),activity:data.activity.filter(e=>e.id!=="completed-"+id)};
 }
