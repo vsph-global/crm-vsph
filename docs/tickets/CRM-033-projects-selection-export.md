@@ -1,9 +1,9 @@
 # CRM-033 — Selection and safe exports
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Projects listing](../projects-list-redesign.md)
-- Blocked by: CRM-030, CRM-031 verified
-- Owner/session: Unassigned
+- Blocked by: None — CRM-030/031/032 CI passed; progression authorized
+- Owner/session: Projects redesign session
 - Branch/base revision: feat/projects-redesign / 3cc49c0521ad023ab7527ff6b73ef17f01f50433
 - Risk: high
 
@@ -37,10 +37,13 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: NOT RUN
+- Checks: source checkpoint f6c405d; new unit/OOXML, browser and isolated MySQL tests authored. Full runtime, red/green and visual checks NOT RUN locally; CI 46427074699 in_progress.
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Verify dependencies before claiming.
+- Next authorized action: Verify fresh CI, inspect shared export integration and perform final audit.
 - Updated: 2026-11-30
+
+## Implemented contract
+VIEW grants page-local selection and export; DELETE separate. Branded Projects sheet uses five existing fields; CSV protects spreadsheet formulas and XLSX uses literal inline strings. Selected/current-page filenames explicit, no extra relationship fields exported. Reuse shared export menu/writer with Projects-specific dispatch; coordinate concurrent Opportunities/Campaigns/Tasks changes to these shared files at integration. POST /api/projects/delete retained; bounded nonempty string IDs, deduplicated, live tenant scope, actual affected count. Sequential one-ID writes classify count=1 only as confirmed; failures retained if visible after refresh, clear selection on page clamp. Detail deletion checks affected count. Preview fail-once option tests retry. No migration/dependencies/deployment.

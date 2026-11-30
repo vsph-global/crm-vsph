@@ -8,10 +8,10 @@ Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6
 | --- | --- | --- |
 | [CRM-030](docs/tickets/CRM-030-projects-workspace-foundation.md) | IN_REVIEW | CI 46420019573 SUCCESS; independent review and visual acceptance pending |
 | [CRM-031](docs/tickets/CRM-031-projects-discovery.md) | IN_REVIEW | CI 46423009463 SUCCESS; review and visual acceptance pending |
-| [CRM-032](docs/tickets/CRM-032-projects-relationship-context.md) | IN_PROGRESS | Relationship context and live detail/update checkpoint; CI pending |
-| [CRM-033](docs/tickets/CRM-033-projects-selection-export.md) | BLOCKED | Dependency verification pending |
+| [CRM-032](docs/tickets/CRM-032-projects-relationship-context.md) | IN_REVIEW | CI 46425127165 SUCCESS; independent review pending |
+| [CRM-033](docs/tickets/CRM-033-projects-selection-export.md) | IN_PROGRESS | Safe export and deletion checkpoint f6c405d; CI 46427074699 in_progress |
 
-Local checkout blocked by GitHub DNS; isolated Node 22.16.0 helper/fixture tests 4/4 PASS (exact committed blob hashes matched); integrated runtime checks NOT RUN locally. Catalog inventory 219 skills; relevant excerpts reviewed: interface-design, React best practices, accessibility, TDD, verification-before-completion, writing-plans/to-tickets. Branch-specific CI includes project, contact and account browser suites, lint regression and isolated backend checks. Next: verify CRM-032 CI before selection/export. Foundation CI 46420019573 SUCCESS; user authorized progression. Local discovery helper tests 4/4 PASS, full integrated checks pending. No production changes or PR.
+Local checkout blocked by GitHub DNS; isolated Node 22.16.0 helper/fixture tests 4/4 PASS (exact committed blob hashes matched); integrated runtime checks NOT RUN locally. Catalog inventory 219 skills; relevant excerpts reviewed: interface-design, React best practices, accessibility, TDD, verification-before-completion, writing-plans/to-tickets. Branch-specific CI includes project, contact and account browser suites, lint regression and isolated backend checks. Next: verify CRM-033 CI before final integration audit. CRM-032 CI passed; progression authorized. Shared export files need reconciliation with concurrent redesign branches. Foundation CI 46420019573 SUCCESS; user authorized progression. Local discovery helper tests 4/4 PASS, full integrated checks pending. No production changes or PR.
 
 
 Last updated: 2026-11-30

@@ -18,3 +18,6 @@ Server-side combined type/status/location/UTC date bounds, stable sorting and va
 
 ## CRM-032 relationship contract
 Opt-in permission-aware counts, direct same-tenant links, live contacts and open stages, explicit unavailable/restricted states; legacy total counts only when independently permitted and available. Live-only detail/update. Platform-wide context unavailable (Accounts parity).
+
+## CRM-033 selection/export contract
+Page-local selection, selected/current-page CSV and branded XLSX, five project fields; server-validated live tenant soft deletion with affected counts, per-ID confirmation and visible retry selection. Shared export components require integration reconciliation with concurrent redesigns.

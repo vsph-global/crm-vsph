@@ -5,3 +5,5 @@ From frontend run npm ci then npm run dev. Open /dev/projects-preview (Vite deve
 Discovery preview: choose Active or Inactive, open Filter, combine Inbound, Mumbai and date-to 2026-11-10. Two records should remain, both outside the first unfiltered page. Sort project date earliest; Example project 25 precedes 21. Clear filters and verify status Not set matches the nullable fixture. Exercise invalid dates and reduced motion. These are expected results until browser CI confirms them.
 
 Relationship preview: add &relationships=contacts, &relationships=opportunities, &relationships=unavailable or &readonly=1 to ?clean=1. Atlas has 2 contacts and 1 open opportunity; Meridian has zero. Unavailable is shown as a dash, not zero.
+
+Selection/export: choose a project and export selected CSV/XLSX, or clear selection and export current page. Readonly permits export, not deletion. Add &failDelete=1 to simulate one failed deletion of Meridian, then retry. Synthetic only.

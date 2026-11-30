@@ -1,6 +1,6 @@
 # CRM-032 — Project relationship context
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Projects listing](../projects-list-redesign.md)
 - Blocked by: None — CRM-030/031 CI passed; progression authorized
 - Owner/session: Projects redesign session
@@ -49,3 +49,6 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 - Independent server VIEW gates, two page-bounded groupBy queries at most, no unauthorized aggregate query. Platform-wide scope unavailable, consistent with Accounts. Failures unavailable, zero only after successful aggregation. Foreign/deleted parent defense.
 - Legacy _count object retained; permitted live contacts and all opportunities (including closed/unset) preserved as numeric fields, denied/unavailable omitted instead of zero. This intentionally hardens legacy disclosure; the verified project picker uses identity fields only.
 - Detail GET and atomic PUT scope live project; missing/deleted/foreign return 404, denied action 403. No role changes, no schema changes. UI displays compact relationships column only when related VIEW granted; server restricted metrics hidden and unavailable rendered as dash with explicit accessible description. Preview models partial grants and unavailable state.
+
+## CI checkpoint
+CI [46425127165](https://github.com/ThunderKhan/crm-vsph/actions/runs/46425127165) on 9c1720a SUCCESS; both jobs passed including isolated MySQL authorization, full backend and browser regressions. User authorized progression; independent review and visual acceptance pending.
