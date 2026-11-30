@@ -12,7 +12,7 @@ export async function loadPreviewLogo(html, signal) {
     const response = await fetch(LOCAL_LOGO, { signal, credentials:"same-origin", cache:"force-cache" });
     if (!response.ok) return "";
     const blob = await response.blob();
-    if (blob.type !== "image/png" || blob.size > 1024 * 1024) return "";
+    if (blob.type !== "image/png" || blob.size > 2 * 1024 * 1024) return "";
     return await new Promise(resolve => {
       const reader = new FileReader();
       reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
@@ -45,6 +45,9 @@ export function buildEmailPreviewDocument(html, logoData = "") {
   const bodyAttributes = body ? ["style","class","dir","lang","bgcolor","text","id"]
     .filter(name => body.hasAttribute(name))
     .map(name => ' '+name+'="'+escapeAttribute(body.getAttribute(name))+'"').join("") : "";
-  if (body) body.replaceWith(...body.childNodes);
+  if (body) {
+    while (body.firstChild) body.parentNode.insertBefore(body.firstChild, body);
+    body.remove();
+  }
   return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{overflow-wrap:anywhere}body{margin:0;padding:12px;font:14px Arial,sans-serif;color:#202124}img{max-width:100%}</style></head><body'+bodyAttributes+'>'+template.innerHTML+'</body></html>';
 }

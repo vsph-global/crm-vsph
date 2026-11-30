@@ -31,7 +31,10 @@ Backend npm test and isolated contact HTTP suite as applicable; frontend npm run
 
 ## Evidence and review
 - Baseline: 9ec46e9366707fa69fb5d659065ab08e866769e0; upstream and fork main matched.
-- Source changes prepared via GitHub connector. Direct local checkout BLOCKED: git ls-remote failed DNS resolution for github.com. Full suites, browser, lint, build and independent review NOT RUN; no production delivery or mutation.
+- Source committed on fork branch; implementation at e9623f36d37c0aca59596cc2ed4966e6ad606472 followed by logo size bound and evidence update. Existing bundled PNG size is 1,210,955 bytes; preview now allows up to 2 MiB for that fixed asset only.
+- PASS (isolated Node 22.16.0): `node --test tests/contact-email-preview.test.js`, 4/4. The renderer, test and email-render module copies matched remote Git blobs; `isEmail` was copied verbatim as an isolated dependency extract. No Prisma/HTTP or provider involved.
+- PASS (isolated Chromium helper): exact preview document helper blob `38e3f36ccb8e3311d535ee6c513581578102097d`; synthetic 1,210,955-byte PNG response for fixed local asset, body styling, removed scripts/refresh/link/remote image, CSP meta, zero intercepted requests and page errors. Environment blocks HTTP navigation; used about:blank and mocked local fetch. This does not independently establish CSP network enforcement in the full app. A preliminary console-message assertion was unavailable in this environment.
+- BLOCKED: direct Git checkout (github.com DNS resolution), full local application HTTP navigation. NOT RUN: full backend and isolated DB/HTTP suite, frontend lint/build/regression suites, full contact Playwright suite and independent review. No real delivery or production mutation.
 - Acceptance evidence: pending.
 - Independent review: pending.
 

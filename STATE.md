@@ -7,7 +7,7 @@ Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md)
 ## Contact email preview (feat/contact-email-preview)
 
 - [CRM-005](docs/tickets/CRM-005-contact-email-preview.md) — IN_PROGRESS; approved vertical slice, shared contact email rendering and isolated recipient preview. Base: upstream and fork main `9ec46e9`.
-- Source implementation and regression tests prepared; direct checkout blocked by GitHub DNS. Full runtime checks and independent review pending. No production writes or delivery; no migration.
+- Source committed on fork feature branch. Focused isolated Node renderer tests 4/4 PASS; isolated Chromium document helper checks PASS with synthetic logo and mocked fetch. Exact evidence and limits recorded in CRM-005. Git checkout blocked by DNS; full app lint/build/HTTP/Playwright and independent review pending. No production writes or delivery; no migration.
 - Next action: isolated local regression, browser and security review; record evidence before PR.
 
 ## Contact links and email attachments (feat/contact-links-email-attachments)
