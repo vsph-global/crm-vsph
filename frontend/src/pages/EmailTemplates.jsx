@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Plus, Edit2, Trash2, Code2,
 } from "lucide-react";
@@ -34,11 +34,7 @@ const EmailTemplates = () => {
   const initial=useRef(""), lock=useRef(false), htmlInput=useRef(null);
   const canCreate=canDoAction("CONTACTS","CREATE"),canEdit=canDoAction("CONTACTS","EDIT"),canDelete=canDoAction("CONTACTS","DELETE");
 
-  useEffect(() => {
-    fetchTemplates();
-  }, []);
-
-  const fetchTemplates = async () => {
+  const fetchTemplates = useCallback(async () => {
     try {
       const res = await api.get("/api/email-templates");
       if (res.success) setTemplates(res.data || []);
@@ -47,7 +43,8 @@ const EmailTemplates = () => {
     } finally {
       setLoading(false);
     }
-  };
+  },[]);
+  useEffect(()=>{const timer=setTimeout(()=>void fetchTemplates(),0);return()=>clearTimeout(timer);},[fetchTemplates]);
 
   const openForm = (record) => {
     if(record?!canEdit:!canCreate)return;

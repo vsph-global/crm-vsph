@@ -34,7 +34,7 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Evidence and review
 - Baseline/implementation revision: a7a8089602f1f737154b87b905e7307d0650ea19
-- Checks: Helper and browser tests authored; runtime verification pending.
+- Checks: Isolated Node 22.16.0 helper 3/3 PASS; exact tested files matched Git blobs 9f5fbcef6b526ecd2701415e6fe378df2cc1458a and c6f92dcbb92be8806d570e2c34b1dcd666aa509f. No failing baseline executed. Integrated build/lint/fixture/browser checks and profile persistence in actual browser pending.
 - Acceptance evidence: Shared native expanded template editor, HTML/text/default semantics unchanged, cursor insertion, dirty guard, save lock, inline errors, CONTACTS create/edit/delete UI guards matching existing routes. Profile remains inline with accurate browser-local scope, dirty reload protection and visible storage failures. Opt-in preview adapter never writes real localStorage. No send or backend changes.
 - Independent review: Pending.
 - PR/integration evidence: Pending.

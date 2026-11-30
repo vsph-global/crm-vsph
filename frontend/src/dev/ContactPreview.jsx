@@ -117,9 +117,14 @@ function DashboardCallPreview(){
 }
 
 // In-memory profile adapter prevents development preview writes to real browser identity.
+let previewProfile={name:"Preview User",email:"preview@example.test",roleLabel:"Employee",about:"",timezone:"Asia/Kolkata",color:"blue"};
+const readPreviewProfile=()=>({...previewProfile});
+function writePreviewProfile(fields){
+  if(options.get("profileFailure")==="1")throw Error("Simulated storage failure");
+  previewProfile={...previewProfile,...fields};
+}
 function ProfilePreview(){
-  const [record]=useState(()=>({name:"Preview User",email:"preview@example.test",roleLabel:"Employee",about:"",timezone:"Asia/Kolkata",color:"blue"}));
-  return <ProfileV2 read={()=>({...record})} write={fields=>{if(options.get("profileFailure")==="1")throw Error("Simulated storage failure");Object.assign(record,fields);}}/>;
+  return <ProfileV2 read={readPreviewProfile} write={writePreviewProfile}/>;
 }
 function PreviewRouter() {
   const [router]=useState(()=>createMemoryRouter([{element:<><PreviewViewUrl/><DashboardV2Layout previewBanner={clean?null:<PreviewControls reset={()=>{store.reset();window.location.assign((listPreview?"/dev/contacts-preview":"/dev/contact-preview")+(options.toString()?"?"+options.toString():""));}}/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/contacts/:contactCode?",element:<Contacts/>},...((accountCreationPreview||accountFormsPreview||opportunityAccountPreview)?[{path:"/v2/accounts",element:<Accounts/>}]:[]),...(opportunityFormsPreview?[{path:"/v2/opportunities",element:<Opportunities/>}]:[]),...(projectFormsPreview?[{path:"/v2/projects",element:<Projects/>}]:[]),...(campaignFormsPreview?[{path:"/v2/campaigns",element:<Campaigns/>}]:[]),...(taskFormsPreview?[{path:"/v2/tasks",element:<Tasks/>}]:[]),...(callFormsPreview?[{path:"/dev-call-composer",element:<DashboardCallPreview/>}]:[]),...(templateFormsPreview?[{path:"/v2/email-templates",element:<EmailTemplates/>}]:[]),...(profileFormsPreview?[{path:"/v2/profile",element:<ProfilePreview/>}]:[]),{path:"*",element:<OutsideScope/>}]}],{initialEntries:[initial]}));
