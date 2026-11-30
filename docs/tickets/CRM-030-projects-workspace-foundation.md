@@ -47,3 +47,6 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 
 ## Foundation CI checkpoint
 CI 46420019573 on afda5b9: SUCCESS (frontend build, scoped and regression lint, Projects/Accounts/Contacts browser suites, isolated MySQL, Prisma and full backend). User authorized progression to CRM-031. Independent review and maintainer visual acceptance remain pending; no DONE claim.
+
+## Final audit checkpoint
+[Release audit](../projects-list-release-audit.md) records observed CI, source findings and unresolved review/integration gates. No DONE claim; real form smoke and delayed-response regression remain pending where applicable.

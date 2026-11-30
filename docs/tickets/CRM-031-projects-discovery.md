@@ -25,11 +25,11 @@ All/Active/Inactive views, type/status/location/date filters, stable sorting, bo
 Global shell, project form redesign (CRM-014), project detail visual redesign, unapproved role changes, schema migrations, new dependencies, production deployment.
 
 ## Acceptance criteria
-- [ ] Server-side combined filters across dataset
-- [ ] invalid query rejected
-- [ ] null values honest
-- [ ] deterministic ordering
-- [ ] tenant isolation
+- [x] Server-side combined filters across dataset
+- [x] invalid query rejected
+- [x] null values honest
+- [x] deterministic ordering
+- [x] tenant isolation
 - [ ] stale response handling.
 
 ## Verification plan
@@ -56,3 +56,6 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 
 ## Verification checkpoint
 CI [46423009463](https://github.com/ThunderKhan/crm-vsph/actions/runs/46423009463) on 3ba9b15: SUCCESS; frontend and backend jobs passed, including Projects/Accounts/Contacts browser tests. User authorized CRM-032. Independent review and visual acceptance remain pending.
+
+## Final audit checkpoint
+[Release audit](../projects-list-release-audit.md) records observed CI, source findings and unresolved review/integration gates. No DONE claim; real form smoke and delayed-response regression remain pending where applicable.

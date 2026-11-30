@@ -25,11 +25,11 @@ Page-bounded permission-aware contact and open opportunity counts; live same-ten
 Global shell, project form redesign (CRM-014), project detail visual redesign, unapproved role changes, schema migrations, new dependencies, production deployment.
 
 ## Acceptance criteria
-- [ ] Related VIEW independently enforced
-- [ ] deleted/foreign records excluded
-- [ ] no misleading zero
-- [ ] deleted detail/update rejected
-- [ ] negative tests.
+- [x] Related VIEW independently enforced
+- [x] deleted/foreign records excluded
+- [x] no misleading zero
+- [x] deleted detail/update rejected
+- [x] negative tests.
 
 ## Verification plan
 Node 22; frontend npm ci, npm run build, scoped lint and lint-regression comparison, focused Node tests and Playwright at 360/768/1440, reduced motion and restricted roles; existing Accounts/Contacts regressions. Backend npm test, isolated MySQL and negative authorization tests for affected API behavior. Synthetic data only.
@@ -52,3 +52,6 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 
 ## CI checkpoint
 CI [46425127165](https://github.com/ThunderKhan/crm-vsph/actions/runs/46425127165) on 9c1720a SUCCESS; both jobs passed including isolated MySQL authorization, full backend and browser regressions. User authorized progression; independent review and visual acceptance pending.
+
+## Final audit checkpoint
+[Release audit](../projects-list-release-audit.md) records observed CI, source findings and unresolved review/integration gates. No DONE claim; real form smoke and delayed-response regression remain pending where applicable.
