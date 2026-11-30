@@ -662,3 +662,27 @@ test("recipient preview switches safely and preserves template, draft and local 
   await expect(dialog.getByText("proposal.txt",{exact:true})).toBeVisible();
   await cancelActivity(page);
 });
+
+test("HTML preview contains active content and remote images, while the local logo remains visible",async({page})=>{
+  const external=[];
+  await page.route("https://tracking.example.test/**",route=>{external.push(route.request().url());return route.abort();});
+  await page.goto(url);
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  await dialog.getByRole("button",{name:"Preview",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Send email",exact:true})).toBeDisabled();
+  await dialog.getByRole("button",{name:"Compose",exact:true}).click();
+  await dialog.getByRole("combobox",{name:"Email template",exact:true}).selectOption("preview-security-template");
+  await dialog.getByRole("button",{name:"Preview",exact:true}).click();
+  const frame=dialog.frameLocator('iframe[title="Rendered email message"]');
+  await expect(frame.getByText("Isolated template")).toBeVisible();
+  await expect(frame.locator("script, meta[http-equiv=refresh]")).toHaveCount(0);
+  await expect(frame.locator("a[href]")).toHaveCount(0);
+  await expect(frame.getByAltText("External image")).not.toHaveAttribute("src",/https:/);
+  await expect(frame.getByAltText("VSPH logo")).toHaveAttribute("src",/^data:image\/png;base64,/);
+  await expect(frame.locator("body")).toHaveCSS("background-color","rgb(241, 245, 249)");
+  await frame.getByText("Disabled link").click();
+  expect(external).toEqual([]);
+  await cancelActivity(page);
+});

@@ -15,6 +15,7 @@ import { Opportunities, OpportunityEditor, RelationshipEditor } from "./contact/
 import { ActivityComposerDialog } from "./contact/ActivityComposerDialog";
 import EmailAttachments from "./contact/EmailAttachments.jsx";
 import EmailPreview from "./contact/EmailPreview.jsx";
+import { loadPreviewLogo } from "./contact/emailPreviewDocument.js";
 import { encodeEmailAttachments } from "./contact/emailAttachmentUtils.js";
 import { ContactTaskEditor, TaskStatusControl } from "./contact/ContactTaskEditor";
 import { useDialogExit } from "./contact/useDialogExit";
@@ -510,7 +511,9 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
     try{
       const result=await api.post("/api/emails/preview",contactEmailPayload(recipient),{signal:request.signal});
       if(!result.success||!result.data)throw new Error(errorMessage(result,"Could not preview email."));
-      if(previewRequest.current===request&&!request.signal.aborted)setEmailPreview({status:"ready",data:result.data});
+      if(previewRequest.current!==request||request.signal.aborted)return;
+      const logo=await loadPreviewLogo(result.data.html,request.signal);
+      if(previewRequest.current===request&&!request.signal.aborted)setEmailPreview({status:"ready",data:result.data,logo});
     }catch(error){
       if(previewRequest.current===request&&!request.signal.aborted)setEmailPreview({status:"error",error:error.message||"Could not preview email."});
     }

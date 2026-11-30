@@ -25,7 +25,7 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     const admin=await user(a,"owner","ADMIN",null,true);
     const employee=await user(a,"sales","SALES","CONTACTS:VIEW,CREATE,EDIT,DELETE|TASKS:VIEW,CREATE,EDIT|OPPORTUNITIES:VIEW,CREATE,EDIT");
     const restricted=await user(a,"reader","SALES","CONTACTS:VIEW");
-    const other=await user(b,"foreign","SALES",null);
+    const other=await user(b,"foreign","SALES","CONTACTS:VIEW,CREATE");
     const contact=async(org,suffix)=>prisma.contact.create({data:{tenant_fk:org.tenant_id,contact_code:"R"+stamp+suffix,contact_firstname:"Test",contact_lastname:suffix}});
     const ca=await contact(a,"A"),cb=await contact(b,"B");
     server=app.listen(0,"127.0.0.1");
@@ -91,6 +91,20 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal(template.status,201,JSON.stringify(template.body));
     assert.equal((await request(employee,"GET","/api/email-templates")).body.data.some(x=>x.email_template_id===template.body.data.email_template_id),true);
     assert.equal((await request(restricted,"POST","/api/emails/send",{to:"invalid"})).status,403);
+    const draft={to:"customer@example.test",template_id:template.body.data.email_template_id,template_vars:{contact_firstname:"Alex"}};
+    const preview=await request(employee,"POST","/api/emails/preview",draft);
+    assert.equal(preview.status,200,JSON.stringify(preview.body));
+    assert.equal(preview.body.data.subject,"Hello Alex");
+    assert.equal(preview.body.data.html,"<p>Test</p>");
+    assert.equal(preview.body.data.from,employee.user_email);
+    assert.equal((await request(restricted,"POST","/api/emails/preview",draft)).status,403);
+    assert.equal((await request(other,"POST","/api/emails/preview",draft)).status,404);
+    const anonymous=await fetch(base+"/api/emails/preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draft)});
+    assert.equal(anonymous.status,401);
+    const plain=await request(employee,"POST","/api/emails/preview",{to:draft.to,subject:"Hello",body:"<b>Plain</b>"});
+    assert.equal(plain.status,200);
+    assert.equal(plain.body.data.text,"<b>Plain</b>");
+    assert.equal(plain.body.data.html,undefined);
     assert.equal((await request(other,"GET","/api/email-templates/"+template.body.data.email_template_id)).status!==200,true);
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));

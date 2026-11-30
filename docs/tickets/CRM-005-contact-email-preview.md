@@ -22,7 +22,7 @@ Campaign or template editor changes, actual test delivery, new dependencies, DB 
 ## Acceptance criteria
 - [ ] Preview displays server-resolved subject, sender, recipient and HTML or plain text; send uses the same renderer and unchanged attachment transport.
 - [ ] Preview never calls Resend or uploads file bytes, preserves draft and files on mode changes, and provides loading/error/retry with stale requests ignored.
-- [ ] Template lookup stays tenant-scoped; route uses CONTACTS CREATE; sandbox and deny-by-default resource policy contain HTML.
+- [ ] Template lookup stays tenant-scoped; route uses CONTACTS CREATE; sandbox and deny-by-default resource policy contain HTML; known VSPH logo uses only the bundled local asset.
 - [ ] Desktop/mobile preview, keyboard focus, reduced motion, and existing contact dialog behavior verified in browser.
 - [ ] Backend and contact regression suites, scoped lint and Vite build pass.
 
