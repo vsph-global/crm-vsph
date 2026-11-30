@@ -34,13 +34,13 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Evidence and review
 - Baseline/implementation revision: 8d36b7ac60bbcb355edf7417514a63510566dc67
-- Checks: Source and unit tests authored; runtime checks not yet executed.
+- Checks: Isolated Node v22.16.0 helper suite 3/3 PASS. Exact reconstructed source and test files matched committed Git blobs 1a26e441b383f635e90fc80d5c9256b5dda7f9cd and 41cd3f4db1f910d2c26c5729fc3c4526be2a676c. Imported CRM_MODULES and MODULE_ACTIONS constants copied unchanged from utils/modules.js; full session/module integration not executed. No failing baseline run. GitHub DNS unavailable to local Git checkout. Full build, lint, fixture/browser, backend and independent authorization review NOT RUN.
 - Acceptance evidence: Both invitation and access editors use shared expanded native dialog with explicit live permission review, preserved USER/SALES/full grants defaults, admin effective full-access explanation, draft protection and synchronous submit lock. Existing server routes, token delivery and grant serialization unchanged. Success callbacks called once; delivery warnings retained; dev-link copy failure visible. Team UI now hides access/resend for protected targets.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Add isolated preview regressions and verify runtime/backend role tests. Independent authorization review required before integration.
+- Remaining work/blockers: Run isolated preview regressions and verify runtime/backend role tests. Independent authorization review required before integration.
 - Next authorized action: Verify CRM-017/018/019, then platform admin slice.
 - Updated: 2026-11-30
 
