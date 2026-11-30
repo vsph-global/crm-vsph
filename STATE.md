@@ -12,6 +12,7 @@ Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md)
 - Ticket renumbered from CRM-005 to CRM-009 after PR #11; integrated checks pending.
 - PR #12 merged at `bd8d978`. CI [46379106245](https://github.com/vsph-global/crm-vsph/actions/runs/46379106245) backend, isolated DB, frontend model/build and dashboard lint PASS; strict contact lint FAIL at EmailPreview.jsx:11, browser checks SKIPPED. Corrective branch from current main aligns memo dependencies and adds stable srcdoc regression. Fresh CI and hosted acceptance pending.
 - PR #13 merged at `6bd26d8`; CI [46380311933](https://github.com/vsph-global/crm-vsph/actions/runs/46380311933) SUCCESS, including strict contact lint and browser suites. Stakeholder requested full-screen Preview; user approved interpretation. Branch `feat/contact-email-fullscreen` from synchronized main. Native-dialog layout-only implementation and browser regression; isolated Chromium geometry PASS on synthetic markup, full app checks pending.
+- FS-01–03 remediation and Impeccable/anti-slop/motion pass: reading floor, reduced layout churn, keyboard retry recovery, compact metadata and synthetic stress/retry tests. Isolated Chromium stress checks passed; full application verification pending. See CRM-009 for limits.
 - Next action: local visual acceptance and fresh CI on fullscreen follow-up before PR merge; production smoke without delivery, then close CRM-009.
 
 ## Contacts listing redesign (merged upstream in PR #11)

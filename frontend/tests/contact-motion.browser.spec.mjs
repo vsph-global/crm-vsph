@@ -1067,3 +1067,78 @@ test("email preview fills the viewport while compose stays compact and mobile st
   expect((await dialog.boundingBox()).width).toBe(initial.width);
   await cancelActivity(page);
 });
+
+test("fullscreen preview keeps its bounds and keyboard focus through loading, failure and retry",async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto(url+"?emailPreviewFailure=1");
+  await page.getByLabel("Slow requests").check();
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  const preview=dialog.getByRole("button",{name:"Preview",exact:true});
+  const send=dialog.getByRole("button",{name:"Send email",exact:true});
+  await dialog.getByLabel("Subject",{exact:true}).fill("Retry draft");
+  await dialog.getByLabel("Message",{exact:true}).fill("Preserved message");
+  await preview.click();
+  await expect(dialog.getByRole("status")).toContainText("Preparing email preview");
+  expect(await dialog.boundingBox()).toEqual({x:0,y:0,width:1280,height:900});
+  await expect(send).toBeDisabled();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated temporary email preview failure");
+  expect(await dialog.boundingBox()).toEqual({x:0,y:0,width:1280,height:900});
+  await expect(send).toBeDisabled();
+  const retry=dialog.getByRole("button",{name:"Retry preview",exact:true});
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("status")).toContainText("Preparing email preview");
+  await expect(preview).toBeFocused();
+  expect(await dialog.boundingBox()).toEqual({x:0,y:0,width:1280,height:900});
+  await expect(dialog.getByRole("heading",{name:"Retry draft"})).toBeVisible();
+  await expect(dialog.getByText("Preserved message",{exact:true})).toBeVisible();
+  await expect(preview).toBeFocused();
+  await expect(send).toBeEnabled();
+  expect(await dialog.boundingBox()).toEqual({x:0,y:0,width:1280,height:900});
+  await dialog.getByRole("button",{name:"Compose",exact:true}).click();
+  await expect(dialog.getByLabel("Message",{exact:true})).toHaveValue("Preserved message");
+  await cancelActivity(page);
+});
+
+test("long template and five attachments preserve reading height, scroll reachability and footer",async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto(url);
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  await dialog.getByRole("combobox",{name:"Email template",exact:true}).selectOption("preview-long-template");
+  const names=Array.from({length:5},(_,i)=>"quarterly-customer-review-".repeat(5)+i+".txt");
+  await dialog.locator('input[type="file"]').setInputFiles(names.map(name=>({name,mimeType:"text/plain",buffer:Buffer.from("sample")})));
+  await expect(dialog.locator(".cw-attachment-count")).toContainText("5/5");
+  await dialog.getByRole("button",{name:"Preview",exact:true}).click();
+  await expect(dialog.getByRole("heading",{name:/Quarterly customer review/})).toBeVisible();
+  const frame=dialog.locator("iframe"), last=dialog.frameLocator("iframe").getByText("End of long template",{exact:true});
+  const scroll=dialog.locator(".cw-edit-scroll");
+  const rows=dialog.locator(".cw-email-preview-attachments li");
+  await expect(rows).toHaveCount(5);
+  const send=dialog.getByRole("button",{name:"Send email",exact:true});
+  const mobile=dialog.getByRole("button",{name:"Mobile",exact:true});
+  const documentBefore=await frame.getAttribute("srcdoc");
+  for(const viewport of [{width:1280,height:900},{width:1366,height:768},{width:390,height:844},{width:320,height:568},{width:844,height:390}]){
+    await page.setViewportSize(viewport);
+    if(viewport.width<1000&&!await mobile.getAttribute("aria-pressed").then(v=>v==="true"))await mobile.click();
+    expect(await dialog.boundingBox()).toEqual({x:0,y:0,...viewport});
+    const bounds=await frame.boundingBox();
+    expect(bounds.height).toBeGreaterThanOrEqual(Math.max(280,Math.min(viewport.height*.55,720))-1);
+    expect(await scroll.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+    await frame.evaluate(node=>node.scrollIntoView({block:"start"}));
+    await last.evaluate(node=>node.scrollIntoView({block:"end"}));
+    expect(await last.evaluate(node=>node.getBoundingClientRect().bottom<=window.innerHeight+1)).toBe(true);
+    await rows.last().evaluate(node=>node.scrollIntoView({block:"end"}));
+    await expect(rows.last()).toBeInViewport();
+    await expect(send).toBeInViewport();
+    await expect(frame).toHaveAttribute("srcdoc",documentBefore);
+    await expect(frame).toHaveAttribute("sandbox","");
+  }
+  await page.setViewportSize({width:1280,height:900});
+  await dialog.getByRole("button",{name:"Compose",exact:true}).click();
+  await expect(dialog.locator(".cw-attachment-count")).toContainText("5/5");
+  await cancelActivity(page);
+});

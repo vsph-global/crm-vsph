@@ -253,3 +253,17 @@ test("local contact preview returns personalized HTML without sending or consumi
   assert.equal(plain.data.text,"<b>Text</b>");
   assert.equal(plain.data.html,undefined);
 });
+
+test("temporary email preview failure is one-shot and independent of write failure",async()=>{
+  const s=make();
+  const draft={to:"customer@example.test",template_id:"preview-long-template"};
+  s.failNextEmailPreview();
+  s.failNextWrite();
+  assert.equal((await s.request("POST","/api/emails/preview",draft)).success,false);
+  const result=await s.request("POST","/api/emails/preview",draft);
+  assert.equal(result.success,true);
+  assert.ok(result.data.subject.length>300);
+  assert.ok(result.data.html.endsWith("<p>End of long template</p>"));
+  assert.equal((await s.request("POST","/api/emails/send",draft)).success,false);
+  assert.equal((await s.request("POST","/api/emails/send",draft)).success,true);
+});

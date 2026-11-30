@@ -10,6 +10,7 @@ import { createContactPreviewStore, PREVIEW_SESSION, PREVIEW_SCENARIOS } from ".
 const listPreview=isContactsListPreview();
 const store = createContactPreviewStore({populatedList:listPreview});
 const options = new URLSearchParams(window.location.search);
+if(options.get("emailPreviewFailure")==="1")store.failNextEmailPreview();
 const selected = PREVIEW_SCENARIOS.find(s=>s.id===options.get("scenario") || s.label.toLowerCase().split(" ")[0]===options.get("scenario")) || PREVIEW_SCENARIOS[0];
 const contactPath = code => "/v2/contacts/"+encodeURIComponent(code);
 const initial = listPreview || options.get("view")==="list" ? "/v2/contacts" :

@@ -12,7 +12,7 @@ export default function EmailPreview({ preview, files, onRetry }) {
   const logo = preview.logo;
   const srcDoc = useMemo(() => html ? buildEmailPreviewDocument(html,logo) : "", [html,logo]);
   if (preview.status === "loading") return <div className="cw-email-preview-status" role="status"><span className="cw-saving-spinner" aria-hidden="true"/> Preparing email preview…</div>;
-  if (preview.status === "error") return <div className="cw-email-preview-status"><p role="alert" className="cw-error">{preview.error}</p><button type="button" className="cw-button" onClick={onRetry}><RefreshCw size={16} aria-hidden="true"/> Retry preview</button></div>;
+  if (preview.status === "error") return <div className="cw-email-preview-status"><p role="alert" className="cw-error">{preview.error}</p><p className="cw-muted">Retry, or return to Compose to edit your draft.</p><button type="button" className="cw-button" onClick={onRetry}><RefreshCw size={16} aria-hidden="true"/> Retry preview</button></div>;
   return <section className="cw-email-preview" aria-label="Recipient preview">
     <div className="cw-email-preview-toolbar">
       <span className="cw-email-preview-label">{device==="desktop"?<Monitor size={16} aria-hidden="true"/>:<Smartphone size={16} aria-hidden="true"/>} Recipient view</span>

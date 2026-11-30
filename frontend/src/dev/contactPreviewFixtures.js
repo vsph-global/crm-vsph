@@ -93,6 +93,12 @@ const seedTasks = [
 
 const ok = data => ({ success:true, data });
 const fail = message => ({ success:false, message });
+const longPreviewTemplate = {
+  email_template_id:"preview-long-template", name:"Long email layout fixture",
+  subject:"Quarterly customer review and implementation plan — ".repeat(8).trim(),
+  body_text:"Long synthetic email content. ".repeat(80)+"End of long template",
+  body_html:"<p>Long synthetic email content.</p>".repeat(80)+"<p>End of long template</p>",
+};
 function parseEndpoint(endpoint) {
   const [path, query = ""] = endpoint.split("?", 2);
   // Fixtures accept the relative API paths used by the actual CRM client, never external URLs.
@@ -153,7 +159,7 @@ function populatedContacts() {
 }
 
 export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, delay, generation;
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -165,7 +171,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
         if(i%3!==2)tasks.push({task_id:"preview-list-task-"+i,task_contact_fk:contact.contact_id,task_user_fk:contact.contact_owner_fk,task_subject:"Follow up",task_status:i%4===3?"COMPLETED":"TODO",task_due_date:new Date(instant+(i%2?2:-1)*86400000).toISOString(),task_created_at:new Date(instant-86400000).toISOString(),task_updates:[]});
       }
     }
-    serial = 0; failNext = false; delay = 250; generation++;
+    serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
   }
   reset();
   const id = kind => "preview-"+kind+"-new-"+(++serial);
@@ -201,7 +207,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     const task = taskRoute ? tasks.find(t=>t.task_id===decodeURIComponent(taskRoute[1])) : null;
     if (method!=="GET" && path!=="/api/emails/preview" && failNext) { failNext=false; return fail("Simulated preview failure. Your data was not changed."); }
     if (method==="GET") {
-      if(path==="/api/email-templates")return ok([{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_text:"Thank you, {{contact_firstname}}.",body_html:"<p>Thank you, {{contact_firstname}}.</p>"},{email_template_id:"preview-security-template",name:"Isolated HTML",subject:"Safe preview",body_text:"Isolated template",body_html:"<!doctype html><!-- <body style=\"background:red\"> --><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://tracking.example.test/redirect\"></head><body style=\"background:#f1f5f9;padding:0\"><p>Isolated template</p><img src=\"https://app.vsph.in/vsph-logo-email.png\" alt=\"VSPH logo\"><img src=\"https://tracking.example.test/pixel\" alt=\"External image\"><a href=\"https://tracking.example.test/link\">Disabled link</a><script>throw new Error(\"Unsafe script\")</script><style>body{background-image:url(https://tracking.example.test/css)}</style></body></html>"}]);
+      if(path==="/api/email-templates")return ok([{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_text:"Thank you, {{contact_firstname}}.",body_html:"<p>Thank you, {{contact_firstname}}.</p>"},{email_template_id:"preview-security-template",name:"Isolated HTML",subject:"Safe preview",body_text:"Isolated template",body_html:"<!doctype html><!-- <body style=\"background:red\"> --><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://tracking.example.test/redirect\"></head><body style=\"background:#f1f5f9;padding:0\"><p>Isolated template</p><img src=\"https://app.vsph.in/vsph-logo-email.png\" alt=\"VSPH logo\"><img src=\"https://tracking.example.test/pixel\" alt=\"External image\"><a href=\"https://tracking.example.test/link\">Disabled link</a><script>throw new Error(\"Unsafe script\")</script><style>body{background-image:url(https://tracking.example.test/css)}</style></body></html>"},longPreviewTemplate]);
       if(entryRoute)return entryContact?paginate(entries.filter(e=>e.contact_fk===entryContact.contact_id&&!e.entry_deleted_at),params):fail("Contact not found");
       if(path==="/api/contacts/filter-options"){
         const owner=params.kind==="owner";
@@ -256,10 +262,12 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (path==="/api/search") return contacts.filter(c=>matches(c,query)).map(c=>({type:"contact",id:c.contact_id,title:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" "),subtitle:c.account?.account_name||c.contact_code}));
     }
     if(method==="POST"&&path==="/api/emails/preview"){
+      if(failNextEmail){failNextEmail=false;return fail("Simulated temporary email preview failure.");}
       const to=payload.template_vars?.to||payload.to;
       if(!to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Enter a subject and message.");
       const from=PREVIEW_SESSION.vsph_user_email;
       if(payload.template_id){
+        if(payload.template_id===longPreviewTemplate.email_template_id)return ok({from,to,subject:longPreviewTemplate.subject,text:longPreviewTemplate.body_text,html:longPreviewTemplate.body_html});
         if(payload.template_id==="preview-security-template")return ok({from,to,subject:"Safe preview",text:"Isolated template",html:"<!doctype html><!-- <body style=\"background:red\"> --><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://tracking.example.test/redirect\"></head><body style=\"background:#f1f5f9;padding:0\"><p>Isolated template</p><img src=\"https://app.vsph.in/vsph-logo-email.png\" alt=\"VSPH logo\"><img src=\"https://tracking.example.test/pixel\" alt=\"External image\"><a href=\"https://tracking.example.test/link\">Disabled link</a><script>throw new Error(\"Unsafe script\")</script><style>body{background-image:url(https://tracking.example.test/css)}</style></body></html>"});
         if(payload.template_id!=="preview-template")return fail("Email template not found.");
         const first=payload.template_vars?.contact_firstname||"";
@@ -350,6 +358,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     reset,
     setDelay(ms) { delay = ms; },
     failNextWrite() { failNext = true; },
+    failNextEmailPreview() { failNextEmail = true; },
     // Capture the generation so a reset cannot be undone by an old in-flight request.
     async request(method,endpoint,payload) {
       const requestedGeneration = generation;
