@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { Paperclip, X } from "lucide-react";
-import { addEmailAttachments, MAX_ATTACHMENT_BYTES } from "./emailAttachments.js";
+import { addEmailAttachments, MAX_ATTACHMENT_BYTES } from "./emailAttachmentUtils.js";
 
 const sizeLabel = bytes => bytes >= 1024 * 1024
   ? (bytes / (1024 * 1024)).toFixed(1) + " MiB"

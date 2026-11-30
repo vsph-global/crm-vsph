@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addEmailAttachments, MAX_ATTACHMENT_BYTES, validAttachmentName } from "../src/components/contact/emailAttachments.js";
+import { addEmailAttachments, MAX_ATTACHMENT_BYTES, validAttachmentName } from "../src/components/contact/emailAttachmentUtils.js";
 const file=(name,size=1)=>({name,size});
 test("adds files without altering the current draft, preserving duplicate names",()=>{
   const first=[file("proposal.pdf")];

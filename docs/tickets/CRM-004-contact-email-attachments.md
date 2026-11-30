@@ -41,3 +41,6 @@ Next authorized action: fetch the branch locally and execute full regression gat
 ## Developer-reported local verification (2026-11-30)
 
 At the prior branch revision (developer did not print HEAD): backend npm test 64 passed, 5 database-dependent tests skipped, 0 failed; frontend workspace 15/15, preview 13/13 and motion 9/9 passed. Scoped lint failed on intentional ASCII-control regex in emailAttachments.js (no-control-regex); replaced with equivalent character-code checks and added exhaustive control-character regression coverage. Fresh post-fix lint/tests, frontend build result, browser and isolated database integration remain pending. Independent review pending.
+
+## Windows build correction (2026-11-30)
+Developer-reported at 4cfeb29: scoped lint passed; contact workspace 16/16 passed. Vite production build failed with MISSING_EXPORT: extensionless EmailAttachments component import resolved the similarly named .js utility on Windows. Renamed the utility to emailAttachmentUtils.js, updated all three known consumers and made the JSX component import explicit. Utility implementation unchanged. Browser suite BLOCKED locally: Playwright executable absent; use the existing CI-pinned @playwright/test@1.56.1 no-save/no-lock setup and install Chromium. Post-fix lint, build, tests, browser, DB integration and independent review pending.

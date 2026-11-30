@@ -60,3 +60,5 @@ No approved implementation ticket is currently ready. Do not manufacture a featu
 
 ### Contact feature verification follow-up (2026-11-30)
 Developer reports 101 unit tests passed, 5 database-dependent tests skipped, 0 test failures. Scoped frontend lint failed on attachment filename regex; corrected without weakening validation. Re-run frontend contact tests and scoped lint, confirm build output, run browser and isolated database regression before review/merge. No deployment authorized.
+
+Developer-reported at 4cfeb29: scoped contact lint PASS, contact workspace 16/16 PASS; Vite build FAIL (Windows extensionless import collision), browser BLOCKED (Playwright absent). Utility renamed and component import made explicit on feature branch; re-run lint, unit tests, production build and browser suite with CI-pinned Playwright installed. No production changes.
