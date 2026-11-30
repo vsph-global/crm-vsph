@@ -37,6 +37,8 @@ Stakeholder requested final flat listing before merge: remove white panel and li
 
 User approved final visual refinement: consolidated discovery toolbar, independent due toggle, aligned page selection, prioritized column widths and next follow-up, accessible full-value tooltips, stronger contrast and restrained reduced-motion-aware feedback. One scoped implementation commit plus browser regressions; prior flat-layout CI 46366866716 green; new CI pending. No API, database, shell or deployment changes.
 
+Four final refinements approved: plain fixed-table col percentages with identity absorbing remainder, native-grey sticky desktop header, tighter hierarchy and readable codes/placeholder, relative follow-up labels with exact dates retained. Removed redundant column-width overrides. Added actual rendered width/sticky-scroll assertions and calendar date tests. Prior CI 46367736666 SUCCESS; fresh CI pending. Quick outreach and due-priority sorting intentionally deferred. No backend/schema/deployment changes.
+
 ## Contact links and email attachments (merged upstream in PR #10)
 
 - [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_REVIEW; canonical contact-code route, UUID compatibility and tenant-scoped lookup.

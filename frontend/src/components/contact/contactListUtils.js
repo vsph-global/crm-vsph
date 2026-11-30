@@ -46,3 +46,19 @@ export async function deleteContactIds(ids,remove) {
   }
   return {deleted,failed};
 }
+
+
+export function followupDateLabel(date, due, now = new Date()) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime()) || !(now instanceof Date) || !Number.isFinite(now.getTime())) return null;
+  const day = value => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+  const days = Math.round((day(date) - day(now)) / 86400000);
+  if (due) {
+    if (days < 0) return Math.abs(days) + (days === -1 ? " day overdue" : " days overdue");
+    return days === 0 ? "Due today" : "Due";
+  }
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  if (days > 1) return "Due in " + days + " days";
+  // A stale/differing client clock must not manufacture an overdue status.
+  return "Scheduled";
+}

@@ -9,7 +9,7 @@ import AddContactModal from "../components/modals/AddContactModal";
 import ConDetailView from "../components/ConDetailView";
 import { canDoAction } from "../utils/modules";
 import { contactName, humanize } from "../components/contact/contactWorkspaceUtils.js";
-import { contactInitials, pageRange, visibleSelection, relationshipLabel, safeSpreadsheetValue, contactsForExport, deleteContactIds } from "../components/contact/contactListUtils.js";
+import { contactInitials, pageRange, visibleSelection, relationshipLabel, safeSpreadsheetValue, contactsForExport, deleteContactIds, followupDateLabel } from "../components/contact/contactListUtils.js";
 import toast from "react-hot-toast";
 import ContactListFilters from "../components/contact/ContactListFilters.jsx";
 import "./contactsList.css";
@@ -36,13 +36,13 @@ function OutreachSummary({outreach,showTasks}) {
   const last=outreach?.status==="available"?parse(outreach.lastInteractionAt):null;
   const follow=outreach?.followup;
   const next=follow?.status==="available"?parse(follow.dueAt):null;
-  const overdue=next&&follow.due&&new Date(next.getFullYear(),next.getMonth(),next.getDate())<new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  const relative=next?followupDateLabel(next,follow.due,today):null;
   const full=[showTasks&&next?"Next: "+next.toLocaleString():null,last?"Last contact: "+last.toLocaleString():null].filter(Boolean).join(" · ");
   const content=<div className="cl-outreach" tabIndex={full?0:undefined}>
     {showTasks&&<div className="cl-outreach-next"><span className="cl-outreach-value" data-due={next&&follow.due?"true":undefined}>
-      {next?<>{follow.due&&<Clock size={12} aria-hidden="true"/>}{overdue?"Overdue · ":follow.due?"Due · ":"Next · "}<time dateTime={next.toISOString()}>{short(next)}</time></>:<span className="cl-outreach-label">{follow?.status==="available"?"No follow-up scheduled":"Follow-up unavailable"}</span>}
+      {next?<>{follow.due&&<Clock size={12} aria-hidden="true"/>}{relative}</>:<span className="cl-outreach-label">{follow?.status==="available"?"Not scheduled":"Follow-up unavailable"}</span>}
     </span></div>}
-    <div className="cl-outreach-history"><span className="cl-outreach-label">Last contact:</span><span className="cl-outreach-value">{last?<time dateTime={last.toISOString()}>{short(last)}</time>:outreach?.status==="available"?"Not recorded":"Unavailable"}</span></div>
+    <div className="cl-outreach-history">{showTasks&&next&&<span className="cl-outreach-date">Due <time dateTime={next.toISOString()}>{short(next)}</time><span aria-hidden="true"> · </span></span>}<span>Last: {last?<time dateTime={last.toISOString()}>{short(last)}</time>:outreach?.status==="available"?"Not recorded":"Unavailable"}</span></div>
   </div>;
   return full?<Tooltip text={full}>{content}</Tooltip>:content;
 }
@@ -290,7 +290,7 @@ export default function Contacts() {
                 const isSelected = selected.includes(id);
                 return <tr role="row" key={id} data-selected={isSelected}>
                   {canSelect && <td role="cell" className="cl-select-cell"><SelectionCheckbox checked={isSelected} label={"Select " + name} disabled={busy} onChange={() => setSelection(isSelected ? selected.filter(value => value !== id) : [...selected, id])}/></td>}
-                  <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar" aria-hidden="true">{contactInitials(contact)}</span><div className="cl-identity-text"><Tooltip text={name}><Link className="cl-name cl-truncate" to={contactDestination(id)} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{name}</Link></Tooltip><span className="cl-meta cl-truncate" title={contact.contact_designation || contact.contact_code}>{[contact.contact_designation, contact.contact_code].filter(Boolean).join(" · ") || "Not provided"}</span></div></div></td>
+                  <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar" aria-hidden="true">{contactInitials(contact)}</span><div className="cl-identity-text"><Tooltip text={name}><Link className="cl-name cl-truncate" to={contactDestination(id)} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{name}</Link></Tooltip><span className="cl-meta cl-contact-meta">{contact.contact_code&&<span className="cl-contact-code">{contact.contact_code}</span>}{contact.contact_designation&&<span className="cl-truncate cl-designation" title={contact.contact_designation}>{contact.contact_designation}</span>}{!contact.contact_code&&!contact.contact_designation&&<span>Not provided</span>}</span></div></div></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Account</span>{contact.account?.account_name && contact.contact_account_fk ? <Tooltip text={contact.account.account_name}><Link className="cl-truncate cl-link" to={"/v2/accounts?account_id=" + encodeURIComponent(contact.contact_account_fk)}>{contact.account.account_name}</Link></Tooltip> : <span className="cl-muted">{contact.account?.account_name || "Not linked"}</span>}</td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Email</span><EmailCell email={contactEmail(contact)}/></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Relationship</span><span className="cl-stage" data-stage={contact.contact_relationship_stage || "unset"}><i aria-hidden="true"/>{stage}</span></td>

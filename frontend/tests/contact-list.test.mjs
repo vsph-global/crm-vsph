@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contactInitials, pageRange, visibleSelection, relationshipLabel, safeSpreadsheetValue, contactsForExport, deleteContactIds } from "../src/components/contact/contactListUtils.js";
+import { contactInitials, pageRange, visibleSelection, relationshipLabel, safeSpreadsheetValue, contactsForExport, deleteContactIds, followupDateLabel } from "../src/components/contact/contactListUtils.js";
 
 test("initials use actual names and handle missing names", () => {
   assert.equal(contactInitials({ contact_firstname: "  Arjun", contact_lastname: "Mehta" }), "AM");
@@ -40,4 +40,20 @@ test("bulk deletion is sequential, deduplicated and preserves failures",async()=
   });
   assert.deepEqual(calls,["a","b","c"]);
   assert.deepEqual(result,{deleted:["c"],failed:["a","b"]});
+});
+
+
+test("relative follow-up labels use local calendar dates and preserve server due status",()=>{
+  const now=new Date(2026,10,30,12);
+  assert.equal(followupDateLabel(new Date(2026,10,27,23),true,now),"3 days overdue");
+  assert.equal(followupDateLabel(new Date(2026,10,29,23),true,now),"1 day overdue");
+  assert.equal(followupDateLabel(new Date(2026,10,30,9),true,now),"Due today");
+  assert.equal(followupDateLabel(new Date(2026,10,30,17),false,now),"Due today");
+  assert.equal(followupDateLabel(new Date(2026,11,1,9),false,now),"Due tomorrow");
+  assert.equal(followupDateLabel(new Date(2026,11,2,9),false,now),"Due in 2 days");
+  assert.equal(followupDateLabel(new Date(2026,10,29),false,now),"Scheduled");
+  assert.equal(followupDateLabel(new Date(2026,11,1),true,now),"Due");
+  assert.equal(followupDateLabel(new Date("invalid"),true,now),null);
+  assert.equal(followupDateLabel(null,true,now),null);
+  assert.equal(followupDateLabel(new Date(2027,0,1),false,new Date(2026,11,31,23)),"Due tomorrow");
 });

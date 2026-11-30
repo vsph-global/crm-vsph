@@ -816,7 +816,7 @@ test("contacts listing uses the native shell background with no extra container 
       await expect(page.locator(selector)).toHaveCSS("padding-left","0px");
       await expect(page.locator(selector)).toHaveCSS("padding-right","0px");
     }
-    if(width>900)await expect(page.locator(".cl-table th").first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    if(width>900)await expect(page.locator(".cl-table th").first()).toHaveCSS("background-color","rgb(241, 242, 242)");
     await expect(page.getByRole("button",{name:"Filter",exact:true})).toBeVisible();
     await page.getByRole("button",{name:"Filter",exact:true}).click();
     await expect(page.locator(".cl-filter-panel")).toHaveCSS("padding-left","0px");
@@ -858,5 +858,29 @@ test("listing exposes full truncated values and outreach timestamps on keyboard 
   const email=row.getByRole("button",{name:/Copy email for/});await email.focus();
   await expect(page.getByRole("tooltip")).toContainText("@");await page.keyboard.press("Escape");
   await row.locator(".cl-outreach").focus();await expect(page.getByRole("tooltip")).toContainText("Next:");
-  await expect(row.locator(".cl-outreach-next")).toContainText(/Overdue|Due/);
+  await expect(row.locator(".cl-outreach-next")).toContainText(/overdue|due/i);
+});
+
+
+test("desktop contact columns prioritize identity and email and keep the header pinned to shell scrolling",async({page})=>{
+  for(const width of [1440,1280,1100]){
+    await page.setViewportSize({width,height:800});
+    await page.goto("/dev/contacts-preview?clean=1");
+    await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+    const column=async name=>(await page.getByRole("columnheader",{name,exact:true}).boundingBox()).width;
+    expect(await column("Contact")).toBeGreaterThan((await column("Owner"))*1.6);
+    expect(await column("Email")).toBeGreaterThan((await column("Call status"))*1.8);
+    expect(await column("Outreach")).toBeGreaterThan(await column("Owner"));
+    const code=page.locator(".cl-contact-code").first();
+    await expect(code).toBeVisible();
+    expect(await code.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+    const header=page.locator(".cl-table thead");
+    const main=page.locator("main");
+    const initial=(await header.boundingBox()).y;
+    const scroll=await main.evaluate(el=>{el.scrollTop=700;return el.scrollTop;});
+    expect(scroll).toBeGreaterThan(0);
+    await expect.poll(async()=>Math.abs((await header.boundingBox()).y-(await main.boundingBox()).y)).toBeLessThan(3);
+    expect((await header.boundingBox()).y).toBeLessThan(initial);
+    await expect(header.locator("th").first()).toHaveCSS("background-color","rgb(241, 242, 242)");
+  }
 });
