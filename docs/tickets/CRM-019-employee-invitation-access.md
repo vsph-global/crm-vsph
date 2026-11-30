@@ -45,3 +45,5 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Updated: 2026-11-30
 
 Security review scope: organization routes require authentication and tenant-admin middleware; controller enforces tenant scoped lookup, owner-only ADMIN invite/management, immutable owner role and no self-demotion/deactivation. Server is authoritative. No changes to invitation tokens, passwords, delivery, tenant or authorization code. Existing full grants default retained explicitly; least-privilege default change requires product approval. Existing admin grants are stored but effective access is full. Review existing invitation-controller edge case for owner re-invite by owner separately; no backend changes in this slice.
+
+Opt-in Team route uses synthetic in-memory records, fake example.invalid invitation link, and explicit denial cases. Added three browser regressions and fixture unit case. These tests are not proof of real backend authorization or delivery. Existing server role/permission tests and independent security review remain required. No CRM-017/018 test output supplied; remain IN_PROGRESS.

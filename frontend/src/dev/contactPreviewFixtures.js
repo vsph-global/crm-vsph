@@ -158,8 +158,8 @@ function populatedContacts() {
   return [...base,...additional];
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false, taskPreview = false, taskPreviewEmployee = false, templatePreview = false } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites, templateRecords;
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false, taskPreview = false, taskPreviewEmployee = false, templatePreview = false, teamPreviewRole = null } = {}) {
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites, templateRecords, teamRecords;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -176,6 +176,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     projectWrites = new Map();
     campaignWrites = new Map();
     templateRecords=[{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_html:"<p>Hello</p>",body_text:"Hello",is_default:true}];
+    teamRecords=[{user_id:"preview-owner",user_name:"Preview Owner",user_email:"owner@example.test",user_role:"ADMIN",user_is_tenant_owner:true,user_status:true,modules:null},{...PREVIEW_USER,user_email:"admin@example.test",user_role:"ADMIN",user_status:true,modules:null},{user_id:"preview-peer",user_name:"Peer Admin",user_email:"peer@example.test",user_role:"ADMIN",user_status:false,modules:null,pendingInvitation:{invitation_id:"preview-peer-invite"}},{user_id:"preview-user-2",user_name:"Maya Rao",user_email:"maya@example.test",user_role:"USER",user_status:true,modules:["CONTACTS"],moduleActions:{CONTACTS:["VIEW"]}}];
     serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
   }
   reset();
@@ -246,6 +247,28 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     const taskRoute = /^\/api\/tasks\/([^/]+)$/.exec(path);
     const task = taskRoute ? tasks.find(t=>t.task_id===decodeURIComponent(taskRoute[1])) : null;
     if (method!=="GET" && path!=="/api/emails/preview" && failNext) { failNext=false; return fail("Simulated preview failure. Your data was not changed."); }
+    if(teamPreviewRole&&path.startsWith("/api/organization/")){
+      const isOwner=teamPreviewRole==="ORG_SUPER_ADMIN";
+      if(!isOwner&&teamPreviewRole!=="ORG_ADMIN")return fail("Administrator access required.");
+      if(method==="GET"&&path==="/api/organization/employees")return ok(teamRecords);
+      const moduleCodes=["CONTACTS","ACCOUNTS","OPPORTUNITIES","PROJECTS","CAMPAIGNS","TASKS"],actions=["VIEW","CREATE","EDIT","DELETE"];
+      const validGrants=Array.isArray(payload.modules)&&payload.modules.every(code=>moduleCodes.includes(code)&&Array.isArray(payload.permissions?.[code])&&payload.permissions[code].every(action=>actions.includes(action)));
+      if(method==="POST"&&path==="/api/organization/employees/invite"){
+        if(!["USER","SALES","DATA","PRODUCTION","SPONSORSHIP","OPERATION",...(isOwner?["ADMIN"]:[])].includes(payload.role)||!validGrants)return fail("Invalid role or grants.");
+        const email=String(payload.email||"").trim().toLowerCase();
+        if(!email.includes("@")||teamRecords.some(record=>record.user_email===email))return fail("Invalid or existing email.");
+        const key=id("employee");
+        teamRecords.push({user_id:key,user_name:payload.name||email.split("@")[0],user_email:email,user_role:payload.role,user_department:payload.department,user_status:false,modules:payload.modules,moduleActions:payload.permissions,pendingInvitation:{invitation_id:id("invitation")}});
+        return {success:true,data:{userId:key,email,devInvitationUrl:"https://example.invalid/invite/preview-only"},warnings:[]};
+      }
+      const target=teamRecords.find(record=>record.user_id===path.split("/")[4]);
+      if(!target||target.user_is_tenant_owner||(!isOwner&&target.user_role==="ADMIN"))return fail("Employee access denied.");
+      if(method==="PATCH"&&validGrants&&Object.keys(payload).every(key=>["modules","permissions"].includes(key))){
+        target.modules=payload.modules;target.moduleActions=payload.permissions;return ok(target);
+      }
+      return fail("Unsupported team preview operation.");
+    }
+    if(teamPreviewRole&&method==="GET"&&path==="/api/dashboard/metrics")return ok({work:null});
     if(templatePreview&&((method==="POST"&&path==="/api/email-templates")||(["PUT","DELETE"].includes(method)&&path.startsWith("/api/email-templates/")))){
       const key=method==="POST"?id("template"):path.split("/").at(-1);
       const previous=templateRecords.find(t=>t.email_template_id===key);

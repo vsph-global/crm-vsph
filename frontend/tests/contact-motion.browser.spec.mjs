@@ -1711,3 +1711,58 @@ test("profile inline editor protects dirty reload and reports storage failure",a
   await name.fill("Retry name");await save.click();
   await expect(page.getByRole("alert")).toContainText("Simulated storage failure");await expect(name).toHaveValue("Retry name");
 });
+
+test("team invitation preserves grants and prevents duplicate send after receipt",async({page})=>{
+  await page.goto("/dev/contacts-preview?creationContext=team");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("button",{name:"Invite employee",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Invite employee",exact:true});
+  await expect(dialog.getByLabel("Full name",{exact:true})).toBeFocused();
+  await expect(dialog.getByLabel("CRM role",{exact:true}).locator("option[value=ADMIN]")).toHaveCount(0);
+  await dialog.getByLabel("Full name",{exact:true}).fill("Preview invitee");
+  await dialog.getByLabel("Work email *",{exact:true}).fill("invitee@example.test");
+  await dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Delete",exact:true}).uncheck();
+  await expect(dialog.getByRole("complementary",{name:"Permission review"})).toContainText("23 action grants");
+  await dialog.getByRole("button",{name:"Send invitation",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("Work email *",{exact:true})).toHaveValue("invitee@example.test");
+  await dialog.getByRole("button",{name:"Send invitation",exact:true}).click();
+  await expect(dialog.getByText("Invitation created.",{exact:true})).toBeVisible();
+  await expect(dialog.getByText("https://example.invalid/invite/preview-only",{exact:true})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Send invitation",exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Close",exact:true}).last().click();
+  await expect(page.getByText("Preview invitee",{exact:true})).toBeVisible();
+});
+test("team access editor saves exact changes and protects restricted targets",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=team");
+  await expect(page.getByText("Peer Admin",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Manage access for Peer Admin",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Manage access for Preview Owner",exact:true})).toHaveCount(0);
+  const trigger=page.getByRole("button",{name:"Manage access for Maya Rao",exact:true});
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"Module access · Maya Rao",exact:true});
+  const save=dialog.getByRole("button",{name:"Save access",exact:true});
+  await expect(save).toBeDisabled();
+  await dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Edit",exact:true}).check();
+  await expect(dialog.getByRole("complementary",{name:"Permission review"})).toContainText("2 action grants");
+  await save.click();await expect(dialog).toHaveCount(0);
+  await trigger.click();
+  await expect(dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Edit",exact:true})).toBeChecked();
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=team&teamAccess=employee");
+  await expect(page.getByRole("heading",{name:"Administrator access required"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Invite employee",exact:true})).toHaveCount(0);
+});
+test("team owner mobile invitation explains administrator access and protects unsaved draft",async({page})=>{
+  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=team&teamAccess=owner");
+  await page.getByRole("button",{name:"Invite employee",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Invite employee",exact:true});
+  await dialog.getByLabel("CRM role",{exact:true}).selectOption("ADMIN");
+  await expect(dialog.getByRole("complementary",{name:"Permission review"})).toContainText("Administrators have full effective CRM access");
+  expect(await dialog.locator(".creation-body").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  page.once("dialog",prompt=>prompt.dismiss());await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog.getByLabel("CRM role",{exact:true})).toHaveValue("ADMIN");
+  page.once("dialog",prompt=>prompt.accept());await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

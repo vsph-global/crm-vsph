@@ -346,3 +346,17 @@ test("opt-in task preview validates assignment and records status/progress separ
   assert.equal((await employee.request("POST","/api/tasks",payload)).success,false);
   assert.equal((await employee.request("POST","/api/tasks",{task_subject:"Personal",task_priority:"NORMAL"})).success,true);
 });
+
+test("team preview denies protected targets and never creates a live invitation",async()=>{
+ const s=createContactPreviewStore({teamPreviewRole:"ORG_ADMIN"});s.setDelay(0);
+ const grants={modules:["TASKS"],permissions:{TASKS:["VIEW"]}};
+ assert.equal((await s.request("PATCH","/api/organization/employees/preview-peer",grants)).success,false);
+ assert.equal((await s.request("PATCH","/api/organization/employees/foreign-user",grants)).success,false);
+ const invitation={name:"Synthetic",email:"new@example.test",role:"ADMIN",department:"SALES",...grants};
+ assert.equal((await s.request("POST","/api/organization/employees/invite",invitation)).success,false);
+ const result=await s.request("POST","/api/organization/employees/invite",{...invitation,role:"USER"});
+ assert.equal(result.data.devInvitationUrl,"https://example.invalid/invite/preview-only");
+ assert.equal((await s.request("PATCH","/api/organization/employees/preview-user-2",grants)).success,true);
+ const employee=createContactPreviewStore({teamPreviewRole:"EMPLOYEE"});employee.setDelay(0);
+ assert.equal((await employee.request("GET","/api/organization/employees")).success,false);
+});
