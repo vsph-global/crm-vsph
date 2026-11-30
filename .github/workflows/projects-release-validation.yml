@@ -34,14 +34,14 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: node --test tests/project-list.test.mjs tests/project-export.test.mjs tests/account-list.test.mjs tests/accounts-preview.test.mjs tests/account-export.test.mjs
+      - run: node --test tests/project-list.test.mjs tests/project-export.test.mjs tests/opportunity-list.test.mjs tests/opportunity-export.test.mjs tests/account-list.test.mjs tests/accounts-preview.test.mjs tests/account-export.test.mjs
       - run: npm run test:contact-workspace && npm run test:contact-preview && npm run test:contact-motion
       - run: npm run build
       - run: npm run lint:contact
         if: always()
       - name: Scoped Projects lint
         if: always()
-        run: npx eslint --max-warnings 0 src/pages/Projects.jsx src/components/project src/dev/ProjectsPreview.jsx src/dev/projectsPreviewFixtures.js src/utils/session.js src/main.jsx
+        run: npx eslint --max-warnings 0 src/pages/Projects.jsx src/components/project src/dev/ProjectsPreview.jsx src/dev/projectsPreviewFixtures.js src/utils/session.js src/main.jsx src/components/contact/ContactExport.jsx src/components/contact/contactExcel.js src/pages/Opportunities.jsx src/components/opportunity src/dev/OpportunitiesPreview.jsx src/dev/opportunitiesPreviewFixtures.js
       - name: Full repository lint regression gate
         if: always()
         run: |
@@ -58,6 +58,8 @@ jobs:
         if: always()
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
       - run: npx playwright test --config=playwright.projects.config.mjs
+        if: always()
+      - run: npx playwright test --config=playwright.opportunities.config.mjs
         if: always()
       - run: npx playwright test --config=playwright.accounts.config.mjs
         if: always()
@@ -140,6 +142,9 @@ jobs:
       - name: Project HTTP discovery regression
         if: always() && steps.contact_migrations.outcome == 'success'
         run: node --test tests/project-discovery.db.test.js
+      - name: Opportunity HTTP release regression
+        if: always() && steps.contact_migrations.outcome == 'success'
+        run: node --test tests/opportunity-discovery.db.test.js
       - name: Account HTTP release regression
         if: always() && steps.contact_migrations.outcome == 'success'
         run: node --test tests/account-discovery.db.test.js

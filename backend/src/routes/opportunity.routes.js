@@ -1,6 +1,7 @@
 import express from "express";
 import {
   getOpportunities,
+  getOpportunityFilterOptions,
   createOpportunity,
   updateOpportunity,
   deleteOpportunity,
@@ -16,6 +17,7 @@ const remove = requirePermission("OPPORTUNITIES", "DELETE");
 
 router.get("/", view, getOpportunities);
 router.post("/", create, createOpportunity);
+router.get("/filter-options", view, getOpportunityFilterOptions);
 router.get("/:id", view, getOpportunityById);
 router.put("/:id", edit, updateOpportunity);
 router.delete("/:id", remove, deleteOpportunity);

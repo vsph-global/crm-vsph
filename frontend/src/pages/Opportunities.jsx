@@ -1,361 +1,208 @@
-import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
-import {
-  Plus, Search, Filter, Edit2, Loader2, Trash2, TrendingUp,
-} from "lucide-react";
-import Button from "../components/ui/Button";
-import PageHeader from "../components/ui/PageHeader";
-import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv";
+import {useState,useEffect,useRef,useCallback,useId} from "react";
+import {useSearchParams} from "react-router-dom";
+import {createPortal} from "react-dom";
+import {Search,Edit2,Trash2,TrendingUp,Plus,Eye,MoreHorizontal,ChevronLeft,ChevronRight,X,AlertCircle} from "lucide-react";
+import {api} from "../utils/api";
+import ContactExport from "../components/contact/ContactExport.jsx";
 import AddOpportunityModal from "../components/modals/AddOpportunityModal";
 import OppDetailView from "../components/OppDetailView";
-import { canDoAction } from "../utils/modules";
+import {canDoAction} from "../utils/modules";
+import {pageRange} from "../components/contact/contactListUtils.js";
+import {stageLabel,closeDateLabel,opportunityAmountLabel,opportunityCloseContext,visibleOpportunitySelection,deleteOpportunityIds,validOpportunityList,opportunityExportColumns,opportunitiesForExport} from "../components/opportunity/opportunityListUtils.mjs";
 import toast from "react-hot-toast";
+import "./contactsList.css";
+import "./opportunitiesList.css";
+import OpportunityListFilters from "../components/opportunity/OpportunityListFilters.jsx";
+import OpportunityRelation from "../components/opportunity/OpportunityRelation.jsx";
 
-const STAGE_COLORS = {
-  PITCH_DONE: "bg-vsph-core-blue text-white",
-  FOLLOW_UP: "bg-vsph-light-blue text-vsph-navy",
-  CONTRACT_OUT: "bg-amber-400 text-white",
-  CLOSED_WON: "bg-emerald-500 text-white",
-  CLOSED_LOST: "bg-rose-500 text-white",
-  UNASSIGNED: "bg-slate-300 text-slate-600",
-};
+const LIMIT=20;
+const EMPTY_FILTERS={stage:"",owner:"",account:"",closeFrom:"",closeTo:""};
+function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = mixed; }, [mixed]);
+  return <label className="cl-checkbox-target" title={label}><input ref={ref} type="checkbox" className="cl-checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={onChange}/></label>;
+}
 
-const label = (value) =>
-  (value || "-").replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
-
-const Opportunities = () => {
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [stageFilter, setStageFilter] = useState("All stages");
-  const [selectAll, setSelectAll] = useState(false);
-  const [selectedRows, setSelectedRows] = useState([]);
-  const [opportunitiesData, setOpportunitiesData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [limit] = useState(20);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [opportunityToEdit, setOpportunityToEdit] = useState(null);
-  const [viewOpportunityId, setViewOpportunityId] = useState(null);
-  const [searchParams] = useSearchParams();
-  const canCreate = canDoAction("OPPORTUNITIES", "CREATE");
-  const canEdit = canDoAction("OPPORTUNITIES", "EDIT");
-  const canDelete = canDoAction("OPPORTUNITIES", "DELETE");
-
+function RowActions({ opportunity, canEdit, canDelete, disabled, onView, onEdit, onDelete }) {
+  const trigger = useRef(null), menu = useRef(null);
+  const id = useId();
+  const [position, setPosition] = useState(null);
+  const open = Boolean(position);
+  const close = useCallback((restore = false) => {
+    setPosition(null);
+    if (restore) trigger.current?.focus();
+  }, []);
   useEffect(() => {
-    const opportunityId = searchParams.get("opportunity_id");
-    if (opportunityId) setViewOpportunityId(opportunityId);
-  }, [searchParams]);
+    if (!open) return;
+    menu.current?.querySelector("button")?.focus();
+    const outside = event => {
+      if (!menu.current?.contains(event.target) && !trigger.current?.contains(event.target)) close();
+    };
+    const key = event => {
+      if (event.key === "Escape") { event.preventDefault(); close(true); }
+    };
+    const resize = () => close(true);
+    const scroll = event => { if (!menu.current?.contains(event.target)) close(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", scroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", scroll, true);
+    };
+  }, [open, close]);
+  const run = action => { close(true); action(); };
+  const toggle = () => {
+    if (open) { close(true); return; }
+    const rect = trigger.current.getBoundingClientRect();
+    const width = Math.min(220, window.innerWidth - 16);
+    const height = 48 * (1 + Number(canEdit) + Number(canDelete)) + 12;
+    const below = window.innerHeight - rect.bottom;
+    const above = rect.top;
+    const top = below >= height || below >= above ? Math.min(rect.bottom + 4, window.innerHeight - 8) : Math.max(8, rect.top - height - 4);
+    setPosition({ left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), top, width, maxHeight: Math.max(44, window.innerHeight - top - 8) });
+  };
+  return <>
+    <button ref={trigger} type="button" className="cl-icon cl-row-menu-trigger" disabled={disabled} aria-label={"Actions for " + (opportunity.opportunity_name || "Unnamed opportunity")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}><MoreHorizontal size={19} aria-hidden="true"/></button>
+    {open && createPortal(<div id={id} ref={menu} className="cl-menu" style={position} role="group" aria-label={"Actions for " + (opportunity.opportunity_name || "Unnamed opportunity")}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger.current) close(); }}>
+      <button type="button" onClick={() => run(onView)}><Eye size={16} aria-hidden="true"/> View opportunity</button>
+      {canEdit && <button type="button" onClick={() => run(onEdit)}><Edit2 size={16} aria-hidden="true"/> Edit opportunity</button>}
+      {canDelete && <button type="button" className="cl-menu-danger" onClick={() => run(onDelete)}><Trash2 size={16} aria-hidden="true"/> Delete opportunity</button>}
+    </div>, document.body)}
+  </>;
+}
 
-  useEffect(() => {
-    const t = setTimeout(() => fetchOpportunities(), 300);
-    return () => clearTimeout(t);
-  }, [searchTerm, currentPage, stageFilter]);
+function Cell({ label, children }) {
+  return <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">{label}</span>{children}</td>;
+}
 
-  const fetchOpportunities = async () => {
-    try {
-      setLoading(true);
-      const query = `?page=${currentPage}&limit=${limit}${
-        searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : ""
-      }${stageFilter !== "All stages" ? `&stage=${stageFilter}` : ""}`;
-      const response = await api.get(`/api/opportunities${query}`);
-      if (response.success) {
-        setOpportunitiesData(response.data);
-        setTotalRecords(response.pagination.totalRecords);
-      }
-    } catch (error) {
-      console.error("Failed to fetch opportunities", error);
-      toast.error("Failed to load opportunities");
-    } finally {
-      setLoading(false);
+
+export default function Opportunities(){
+  const [searchTerm,setSearchTerm]=useState("");
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [filterLabels,setFilterLabels]=useState({});
+  const [sort,setSort]=useState("created_desc");
+  const [page,setPage]=useState(1);
+  const [revision,setRevision]=useState(0);
+  const [result,setResult]=useState(null);
+  const [selection,setSelection]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const deleteLock=useRef(false);
+  const [isAddModalOpen,setIsAddModalOpen]=useState(false);
+  const [opportunityToEdit,setOpportunityToEdit]=useState(null);
+  const [searchParams,setSearchParams]=useSearchParams();
+  const viewId=searchParams.get("opportunity_id");
+  const canView=canDoAction("OPPORTUNITIES","VIEW");
+  const canCreate=canDoAction("OPPORTUNITIES","CREATE");
+  const canEdit=canDoAction("OPPORTUNITIES","EDIT");
+  const canDelete=canDoAction("OPPORTUNITIES","DELETE");
+  const canSelect=canView;
+  const canViewAccounts=canDoAction("ACCOUNTS","VIEW");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const showRelated=canViewAccounts||canViewContacts;
+  const exportColumns=opportunityExportColumns({canViewAccounts,canViewContacts});
+  const query=searchTerm.trim();
+  const filtered=Object.values(filters).some(Boolean);
+  const requestQuery=new URLSearchParams({page:String(page),limit:String(LIMIT),discovery:"1",sort,...(query?{search:query}:{}),...Object.fromEntries(Object.entries(filters).filter(([key,value])=>value&&(key!=="account"||canViewAccounts)))}).toString();
+  const key=JSON.stringify([requestQuery,revision]);
+  const current=result?.key===key?result:null;
+  const loading=!current;
+  const error=current?.error;
+  const rows=current?.data||[];
+  const total=current?.total||0;
+  const selected=canSelect?visibleOpportunitySelection(selection,rows):[];
+  const allSelected=rows.length>0&&selected.length===rows.length;
+  const range=pageRange(page,LIMIT,total);
+  const refresh=()=>{setSelection([]);setRevision(value=>value+1);};
+  useEffect(()=>{
+    let active=true;
+    const timer=setTimeout(async()=>{
+      try{
+        const response=await api.get("/api/opportunities?"+requestQuery);
+        if(!validOpportunityList(response))throw Error("Invalid opportunity list response");
+        if(!active)return;
+        const total=response.pagination.totalRecords;
+        const last=Math.max(1,Math.ceil(total/LIMIT));
+        if(page>last){setSelection([]);setPage(last);return;}
+        setResult({key,data:response.data,total});
+      }catch{if(active)setResult({key,error:"Could not load opportunities. Please try again."});}
+    },300);
+    return()=>{active=false;clearTimeout(timer);};
+  },[key,requestQuery,page]);
+  const changeSearch=value=>{setSelection([]);setPage(1);setSearchTerm(value);};
+  const changeFilter=(field,value,label="")=>{setSelection([]);setPage(1);setFilters(previous=>{
+    const next={...previous,[field]:value};
+    if(next.closeFrom&&next.closeTo&&next.closeFrom>next.closeTo){
+      if(field==="closeFrom")next.closeTo="";else if(field==="closeTo")next.closeFrom="";
     }
+    return next;
+  });setFilterLabels(previous=>({...previous,[field]:label}));};
+  const changeSort=value=>{setSelection([]);setPage(1);setSort(value);};
+  const resetFilters=()=>{setSelection([]);setPage(1);setFilters(previous=>({...EMPTY_FILTERS,owner:previous.owner==="me"?"me":""}));setFilterLabels({});};
+  const changePage=value=>{setSelection([]);setPage(value);};
+  const openOpportunity=id=>setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("opportunity_id",id);return next;});
+  const closeOpportunity=()=>setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("opportunity_id");return next;});
+  const newOpportunity=()=>{if(canCreate&&!busy){setOpportunityToEdit(null);setIsAddModalOpen(true);}};
+  const editOpportunity=record=>{if(canEdit&&!busy){setOpportunityToEdit(record);setIsAddModalOpen(true);}};
+  const deleteOpportunities=async ids=>{
+    const targets=visibleOpportunitySelection(ids,rows);
+    if(!canDelete||busy||deleteLock.current||!targets.length)return;
+    const message=targets.length===1?"Permanently delete "+(rows.find(row=>row.opportunity_id===targets[0])?.opportunity_name||"opportunity")+"? This cannot be undone.":"Permanently delete "+targets.length+" selected opportunities on this page? This cannot be undone.";
+    if(!window.confirm(message))return;
+    deleteLock.current=true;setBusy(true);
+    try{
+      const {deleted,failed}=await deleteOpportunityIds(targets,id=>api.delete("/api/opportunities/"+encodeURIComponent(id)));
+      setSelection(failed);
+      setRevision(value=>value+1);
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed. Refreshing list; retry remaining selected records.");
+      else toast.success(deleted.length===1?"Opportunity deleted":deleted.length+" opportunities deleted");
+    }finally{deleteLock.current=false;setBusy(false);}
   };
-
-  const toggleSelectAll = () => {
-    if (selectAll) {
-      setSelectedRows([]);
-      setSelectAll(false);
-    } else {
-      setSelectedRows(opportunitiesData.map((o) => o.opportunity_id));
-      setSelectAll(true);
-    }
-  };
-
-  const toggleRow = (id) => {
-    if (selectedRows.includes(id)) {
-      setSelectedRows(selectedRows.filter((r) => r !== id));
-      setSelectAll(false);
-    } else {
-      const next = [...selectedRows, id];
-      setSelectedRows(next);
-      if (next.length === opportunitiesData.length) setSelectAll(true);
-    }
-  };
-
-  const handleDelete = async (opportunity) => {
-    if (!window.confirm(`Delete opportunity "${opportunity.opportunity_name}"?`)) return;
-    const res = await api.delete(`/api/opportunities/${opportunity.opportunity_id}`);
-    if (res.success) {
-      toast.success("Opportunity deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchOpportunities();
-    } else {
-      toast.error(res.message || "Could not delete opportunity");
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    if (!window.confirm(`Delete ${selectedRows.length} selected opportunity(ies)?`)) return;
-    const results = await Promise.all(selectedRows.map((id) => api.delete(`/api/opportunities/${id}`)));
-    if (results.every((res) => res.success)) {
-      toast.success("Opportunities deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchOpportunities();
-    } else {
-      toast.error("Some opportunities could not be deleted");
-      fetchOpportunities();
-    }
-  };
-
-  const stageBadge = (stage) => {
-    return (
-      <span className={`px-2.5 py-0.5 rounded text-xs font-medium ${STAGE_COLORS[stage] || STAGE_COLORS.UNASSIGNED}`}>
-        {label(stage)}
-      </span>
-    );
-  };
-
-  return (
-    <div className="flex flex-col h-full bg-page-bg animate-fade-in relative overflow-hidden">
-      <PageHeader
-        title="Opportunities"
-        description="Track your sales pipeline and close more deals"
-        exportData={{
-          filename: "opportunities.csv",
-          onExport: () =>
-            exportCsv("opportunities.csv", opportunitiesData, [
-              { label: "Name", value: (row) => row.opportunity_name },
-              { label: "Stage", value: (row) => row.opportunity_stage },
-              { label: "Close date", value: (row) => row.opportunity_close_date && new Date(row.opportunity_close_date).toLocaleDateString() },
-              { label: "Owner", value: (row) => row.opportunity_owner?.user_name },
-              { label: "Account", value: (row) => row.opportunity_account?.account_name },
-            ]),
-        }}
-        primaryAction={{
-          label: "New opportunity",
-          icon: <Plus size={16} />,
-          onClick: () => setIsAddModalOpen(true),
-        }}
-      />
-      <div className="px-8 py-4 border-b border-border surface flex items-center justify-between shrink-0">
-        <div className="relative w-80">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-            <Search size={18} className="text-slate-400" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search opportunities&hellip;"
-            className="w-full pl-10 pr-4 py-2.5 border border-border rounded-lg text-sm focus:ring-2 focus:ring-vsph-core-blue focus:border-vsph-core-blue"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          {canDelete && selectedRows.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleBulkDelete}
-              className="gap-2 font-semibold text-danger border border-rose-100 hover:bg-rose-50"
-            >
-              <Trash2 size={16} /> Delete selected ({selectedRows.length})
-            </Button>
-          )}
-          <div className="relative">
-            <select
-              value={stageFilter}
-              onChange={(e) => setStageFilter(e.target.value)}
-              className="px-3 py-2 border border-border rounded-lg text-sm bg-surface focus:ring-2 focus:ring-vsph-core-blue"
-            >
-              <option value="All stages">All stages</option>
-              <option value="PITCH_DONE">Pitch done</option>
-              <option value="FOLLOW_UP">Follow up</option>
-              <option value="CONTRACT_OUT">Contract out</option>
-              <option value="CLOSED_WON">Closed won</option>
-              <option value="CLOSED_LOST">Closed lost</option>
-            </select>
-            <div className="absolute inset-y-0 right-2.5 flex items-center pointer-events-none">
-              <Filter size={16} className="text-slate-400" />
-            </div>
-          </div>
-        </div>
+  if(viewId)return <div className="ol-detail-host"><button type="button" className="cl-button ol-back" onClick={()=>{closeOpportunity();refresh();}}><ChevronLeft size={16} aria-hidden="true"/> Back to opportunities</button><OppDetailView key={viewId} isOpen opportunityId={viewId} onClose={()=>{closeOpportunity();refresh();}} onEdit={record=>{closeOpportunity();editOpportunity(record);}}/></div>;
+  const columns=6+Number(showRelated)+Number(canSelect);
+  return <section className="cl-page ol-page" aria-labelledby="ol-heading">
+    <header className="cl-header">
+      <div className="cl-heading-line"><h1 id="ol-heading">Opportunities</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
+      <div className="cl-header-actions">
+        {canView&&<ContactExport resource="opportunities" rows={opportunitiesForExport(rows,selected)} selectedCount={selected.length} page={page} columns={exportColumns} disabled={loading||Boolean(error)||!rows.length||busy}/>}
+        {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newOpportunity}><Plus size={18} aria-hidden="true"/> New opportunity</button>}
       </div>
-      <div className="flex-1 p-8 overflow-hidden flex flex-col">
-        <div className="card flex-1 flex flex-col overflow-hidden">
-          <div className="overflow-auto flex-1">
-            <div className="table-container">
-              <table className="table-modern" style={{ tableLayout: "fixed" }}>
-                <thead className="sticky top-0 z-10">
-                  <tr>
-                    <th className="w-10 min-w-[44px] max-w-[44px] text-center z-10">
-                      {canDelete && (
-                        <input
-                          type="checkbox"
-                          className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                          checked={selectAll}
-                          onChange={toggleSelectAll}
-                        />
-                      )}
-                    </th>
-                    <th className="w-80 min-w-[240px]">Opportunity Name</th>
-                    <th className="w-48 min-w-[144px]">Stage</th>
-                    <th className="w-48 min-w-[144px]">Close Date</th>
-                    <th className="w-48 min-w-[144px]">Owner</th>
-                    <th className="w-48 min-w-[144px]">Account</th>
-                    <th className="w-24 min-w-[96px] text-center sticky right-0 shadow-[-1px_0_0_rgba(0,0,0,0.05)] z-10">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-surface">
-                  {loading ? (
-                    <tr>
-                      <td colSpan="7" className="py-24 text-center text-secondary">
-                        <div className="flex flex-col items-center justify-center gap-3">
-                          <Loader2 className="animate-spin text-vsph-core-blue" size={28} />
-                          <p className="text-sm font-medium">Loading opportunities&hellip;</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : opportunitiesData.length === 0 ? (
-                    <tr>
-                      <td colSpan="7" className="py-24 text-center text-secondary font-medium">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <TrendingUp size={48} className="text-slate-200 mx-auto" />
-                          <p>No opportunities found.</p>
-                          {canCreate && (
-                            <button
-                              onClick={() => setIsAddModalOpen(true)}
-                              className="mt-3 text-xs font-semibold text-vsph-core-blue hover:underline"
-                            >
-                              Add your first opportunity
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    opportunitiesData.map((opp) => (
-                      <tr
-                        key={opp.opportunity_id}
-                        className={`hover:bg-vsph-light-blue/20 group cursor-pointer transition-colors ${selectedRows.includes(opp.opportunity_id) ? "bg-vsph-light-blue/30" : ""}`}
-                      >
-                        <td className="border-b border-border px-6 py-4 text-center">
-                          {canDelete && (
-                            <input
-                              type="checkbox"
-                              className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                              checked={selectedRows.includes(opp.opportunity_id)}
-                              onChange={(e) => { e.stopPropagation(); toggleRow(opp.opportunity_id); }}
-                            />
-                          )}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 font-medium text-sidebar hover:underline cursor-pointer truncate group-hover:text-vsph-core-blue"
-                          onClick={(e) => { e.stopPropagation(); setViewOpportunityId(opp.opportunity_id); }}
-                        >
-                          {opp.opportunity_name}
-                        </td>
-                        <td className="border-b border-border px-6 py-4">
-                          {opp.opportunity_stage ? (
-                            <span className={`px-2 py-1 rounded text-xs font-medium ${STAGE_COLORS[opp.opportunity_stage] || "bg-vsph-grey text-slate-600"}`}>
-                              {opp.opportunity_stage?.replace(/_/g, " ") || "-"}
-                            </span>
-                          ) : (
-                            "-"
-                          )}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {opp.opportunity_close_date ? new Date(opp.opportunity_close_date).toLocaleDateString() : "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {opp.opportunity_owner?.user_name || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {opp.opportunity_account?.account_name || "-"}
-                        </td>
-                        <td className={`px-6 py-4 text-center sticky right-0 group-hover:bg-vsph-light-blue/20 shadow-[-1px_0_0_rgba(0,0,0,0.05)] ${selectedRows.includes(opp.opportunity_id) ? "bg-vsph-light-blue/30" : "bg-surface"}`}>
-                          <div className="flex items-center justify-center gap-2 opacity-70 group-hover:opacity-100 transition-opacity">
-                            {canEdit && (
-                              <button
-                                className="btn-icon"
-                                title="Edit"
-                                onClick={(e) => { e.stopPropagation(); setOpportunityToEdit(opp); setIsAddModalOpen(true); }}
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                            )}
-                            {canDelete && (
-                              <button
-                                className="p-2 rounded text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                                title="Delete"
-                                onClick={(e) => { e.stopPropagation(); handleDelete(opp); }}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="px-8 py-4 border-t border-border surface flex items-center justify-between shrink-0">
-            <span className="text-xs text-secondary font-medium">
-              Showing {totalRecords === 0 ? 0 : (currentPage - 1) * limit + 1} to{" "}
-              {Math.min(currentPage * limit, totalRecords)} of {totalRecords} records
-            </span>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage * limit >= totalRecords}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <AddOpportunityModal
-        isOpen={isAddModalOpen}
-        onClose={() => { setIsAddModalOpen(false); setOpportunityToEdit(null); }}
-        onSuccess={fetchOpportunities}
-        opportunityToEdit={opportunityToEdit}
-      />
-      {viewOpportunityId && (
-        <OppDetailView
-          isOpen={!!viewOpportunityId}
-          onClose={() => setViewOpportunityId(null)}
-          opportunityId={viewOpportunityId}
-          onEdit={(opp) => { setViewOpportunityId(null); setOpportunityToEdit(opp); setIsAddModalOpen(true); }}
-        />
-      )}
+    </header>
+    <OpportunityListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} canViewAccounts={canViewAccounts} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search opportunities" placeholder="Search opportunities…" maxLength={200} value={searchTerm} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>}/>
+    {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteOpportunities(selected)}><Trash2 size={16} aria-hidden="true"/> Delete selected</button>}</div></div>}
+    <div className="cl-table-wrap" aria-busy={loading}>
+      <table className="cl-table ol-table" data-related={showRelated} data-selectable={canSelect} aria-label="Opportunities" role="table">
+        <colgroup>{canSelect&&<col className="ol-check-col"/>}<col className="ol-name-col"/><col className="ol-stage-col"/><col className="ol-value-col"/><col className="ol-date-col"/><col className="ol-owner-col"/>{showRelated&&<col className="ol-account-col"/>}<col className="ol-actions-col"/></colgroup>
+        <thead role="rowgroup"><tr role="row">
+          {canSelect&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all opportunities on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.opportunity_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
+          {["Opportunity","Stage","Deal value","Close date","Owner",...(showRelated?["Related records"]:[])].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading opportunities" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
+          error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25} aria-hidden="true"/><strong>Unable to load opportunities</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr>:
+          !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><TrendingUp size={28} aria-hidden="true"/><strong>{query||filtered?"No matching opportunities":"No opportunities yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create an opportunity to start tracking a potential deal."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");setFilters(EMPTY_FILTERS);setFilterLabels({});}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newOpportunity}>New opportunity</button>}</div></td></tr>:
+          rows.map(opportunity=>{
+            const id=opportunity.opportunity_id,name=opportunity.opportunity_name||"Unnamed opportunity",checked=selected.includes(id);
+            const closeContext=opportunityCloseContext(opportunity.opportunity_close_date,opportunity.opportunity_stage);
+            return <tr key={id} role="row" data-selected={checked}>
+              {canSelect&&<td role="cell" className="cl-select-cell"><SelectionCheckbox label={"Select "+name} checked={checked} disabled={busy} onChange={()=>setSelection(previous=>checked?previous.filter(value=>value!==id):[...previous,id])}/></td>}
+              <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar ol-avatar" aria-hidden="true"><TrendingUp size={17}/></span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate ol-name" title={name} disabled={busy} onClick={()=>openOpportunity(id)}>{name}</button>{opportunity.opportunity_next_step&&<span className="cl-meta cl-truncate ol-next-step" title={opportunity.opportunity_next_step}>Next: {opportunity.opportunity_next_step}</span>}</div></div></td>
+              <Cell label="Stage"><span className="cl-stage ol-stage" data-stage={opportunity.opportunity_stage||"UNSET"}><i aria-hidden="true"/>{stageLabel(opportunity.opportunity_stage)}</span></Cell>
+              <Cell label="Deal value"><span className="ol-value">{opportunityAmountLabel(opportunity.opportunity_value,opportunity.opportunity_currency)}</span></Cell>
+              <Cell label="Close date"><span className="ol-date">{closeDateLabel(opportunity.opportunity_close_date)}</span>{closeContext&&<span className="cl-meta ol-close-context" data-kind={closeContext.kind}>{closeContext.label}</span>}</Cell>
+              <Cell label="Owner">{opportunity.opportunity_owner?.user_name||"Not set"}</Cell>
+              {showRelated&&<Cell label="Related records"><div className="ol-relations">{canViewAccounts&&<div><span className="ol-relation-kind">Account</span><OpportunityRelation record={opportunity} kind="account"/></div>}{canViewContacts&&<div><span className="ol-relation-kind">Contact</span><OpportunityRelation record={opportunity} kind="contact"/></div>}</div></Cell>}
+              <td role="cell" className="cl-actions-cell"><RowActions opportunity={opportunity} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>openOpportunity(id)} onEdit={()=>editOpportunity(opportunity)} onDelete={()=>deleteOpportunities([id])}/></td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
     </div>
-  );
-};
-
-export default Opportunities;
+    <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading opportunities…":error?"Opportunities unavailable":`Showing ${range.first}–${range.last} of ${total} opportunities`}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||Boolean(error)||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18} aria-hidden="true"/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||Boolean(error)||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18} aria-hidden="true"/></button></div></footer>
+    <AddOpportunityModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setOpportunityToEdit(null);}} onSuccess={refresh} opportunityToEdit={opportunityToEdit}/>
+  </section>;
+}

@@ -22,14 +22,13 @@ export const getActivity = async (req, res) => {
     }
     const callsAllowed=canDoAction(req.user,"CONTACTS","VIEW");
     const tasksAllowed=canDoAction(req.user,"TASKS","VIEW");
-    if(!callsAllowed&&!tasksAllowed){
-      return res.status(403).json({success:false,code:"ACTION_ACCESS_DENIED",message:"You do not have access to related activity."});
-    }
     const parent=await prisma[entity].findFirst({
       where:{...getTenantFilter(req),[spec.key]:id,...(spec.deleted?{[spec.deleted]:null}:{})},
       select:{tenant_fk:true,...(entity==="opportunity"?{opportunity_contact_fk:true}:{})}
     });
     if(!parent)return res.status(404).json({success:false,message:"Record not found"});
+    // Preserve Opportunities' existing stricter contact VIEW requirement.
+    if((entity==="opportunity"&&!callsAllowed)||(!callsAllowed&&!tasksAllowed))return res.status(403).json({success:false,code:"ACTION_ACCESS_DENIED",message:"You do not have access to related activity."});
     if(entity==="opportunity"&&!parent.opportunity_contact_fk)return res.status(200).json({success:true,data:[]});
     // Even platform administrators must stay within this parent's tenant.
     // Relation filters avoid an unbounded intermediate list of contact IDs.
