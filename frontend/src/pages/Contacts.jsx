@@ -9,7 +9,7 @@ import AddContactModal from "../components/modals/AddContactModal";
 import ConDetailView from "../components/ConDetailView";
 import { canDoAction } from "../utils/modules";
 import { contactName, humanize } from "../components/contact/contactWorkspaceUtils.js";
-import { contactInitials, pageRange, visibleSelection, relationshipLabel } from "../components/contact/contactListUtils.js";
+import { contactInitials, pageRange, visibleSelection, relationshipLabel, safeSpreadsheetValue, contactsForExport, deleteContactIds } from "../components/contact/contactListUtils.js";
 import toast from "react-hot-toast";
 import ContactListFilters from "../components/contact/ContactListFilters.jsx";
 import "./contactsList.css";
@@ -24,7 +24,7 @@ const exportColumns = [
   { label: "Account", value: row => row.account?.account_name },
   { label: "Email", value: contactEmail },
   { label: "Owner", value: row => row.contact_owner?.user_name },
-];
+].map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))}));
 
 function OutreachSummary({outreach,showTasks}) {
   const dateLabel=value=>{
@@ -132,6 +132,7 @@ export default function Contacts() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [contactToEdit, setContactToEdit] = useState(null);
   const [busy, setBusy] = useState(false);
+  const deleteLock=useRef(false);
   const [searchParams] = useSearchParams();
   const navigate=useNavigate();
   const {contactCode}=useParams();
@@ -142,6 +143,7 @@ export default function Contacts() {
   const canCreate = canDoAction("CONTACTS", "CREATE");
   const canEdit = canDoAction("CONTACTS", "EDIT");
   const canDelete = canDoAction("CONTACTS", "DELETE");
+  const canSelect = canDoAction("CONTACTS", "VIEW");
   const canViewTasks=canDoAction("TASKS","VIEW");
   const query = searchTerm.trim();
   const requestParams=new URLSearchParams({page:String(currentPage),limit:String(LIMIT),outreach:"1"});
@@ -161,7 +163,7 @@ export default function Contacts() {
   const resolvedContact=lookupError?null:listedContact||(resolution?.lookup===lookup?resolution.contact:null);
   const viewContactId=resolvedContact?.contact_id;
   const totalRecords = current?.total || 0;
-  const selected = visibleSelection(selection, contactsData);
+  const selected = canSelect ? visibleSelection(selection, contactsData) : [];
   const range = pageRange(currentPage, LIMIT, totalRecords);
   const allSelected = contactsData.length > 0 && selected.length === contactsData.length;
   const refresh = useCallback(() => { setSelection([]); setRevision(value => value + 1); }, []);
@@ -175,7 +177,7 @@ export default function Contacts() {
         if (!response?.success || !Array.isArray(response.data) || !Number.isInteger(response.pagination?.totalRecords) || response.pagination.totalRecords < 0) throw new Error("Invalid contacts response");
         const total = response.pagination.totalRecords;
         const lastPage = Math.max(1, Math.ceil(total / LIMIT));
-        if (currentPage > lastPage) { setCurrentPage(lastPage); return; }
+        if (currentPage > lastPage) { setSelection([]); setCurrentPage(lastPage); return; }
         setResult({ key, data: response.data, total });
       } catch {
         if (active) setResult({ key, error: "Could not load contacts. Check your connection and try again." });
@@ -225,20 +227,21 @@ export default function Contacts() {
     finally { setBusy(false); }
   };
   const deleteContacts = async ids => {
-    if (!canDelete || busy || !ids.length) return;
-    if (!window.confirm(ids.length === 1 ? "Delete this contact?" : "Delete " + ids.length + " selected contacts?")) return;
-    setBusy(true);
-    let failures = 0;
-    try {
-      // Bound the request concurrency; each server-side mutation retains its existing authorization.
-      for (const id of ids) {
-        try { const response = await api.delete("/api/contacts/" + encodeURIComponent(id)); if (!response?.success) failures++; }
-        catch { failures++; }
-      }
-      if (failures) toast.error((ids.length - failures) + " deleted; " + failures + " could not be deleted");
-      else toast.success(ids.length === 1 ? "Contact deleted" : "Contacts deleted");
-      refresh();
-    } finally { setBusy(false); }
+    const targets=visibleSelection(ids,contactsData);
+    if(!canDelete||busy||deleteLock.current||!targets.length)return;
+    const message=targets.length===1
+      ?"Delete "+contactName(contactsData.find(c=>c.contact_id===targets[0]))+"?"
+      :"Delete "+targets.length+" selected contacts on this page?";
+    if(!window.confirm(message))return;
+    deleteLock.current=true;setBusy(true);
+    try{
+      const {deleted,failed}=await deleteContactIds(targets,id=>api.delete("/api/contacts/"+encodeURIComponent(id)));
+      // Keep failed selections on the current page for an explicit retry.
+      setSelection(previous=>visibleSelection(previous,contactsData).filter(id=>!deleted.includes(id)));
+      setRevision(value=>value+1);
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be deleted");
+      else toast.success(deleted.length===1?"Contact deleted":"Contacts deleted");
+    }finally{deleteLock.current=false;setBusy(false);}
   };
 
   if(legacyId&&!contactCode&&resolvedContact?.contact_code){
@@ -255,28 +258,28 @@ export default function Contacts() {
     return <ConDetailView key={viewContactId} isOpen onClose={() => setViewContactId(null)} contactId={viewContactId} onChanged={refresh} neighbors={neighbors} onNavigate={setViewContactId}/>;
   }
 
-  const columns = canDelete ? 9 : 8;
+  const columns = canSelect ? 9 : 8;
   return <section className="cl-page" aria-labelledby="cl-heading">
     <header className="cl-header">
       <div><div className="cl-heading-line"><h1 id="cl-heading">Contacts</h1>{!loading && !error && <span className="cl-count">{totalRecords.toLocaleString()}</span>}</div></div>
       <div className="cl-header-actions">
-        <button type="button" className="cl-button" disabled={loading || Boolean(error) || !contactsData.length || busy} onClick={() => exportCsv("contacts.csv", contactsData, exportColumns)} title="Export the current page"><Download size={17} aria-hidden="true"/> Export page</button>
+        {canSelect&&<button type="button" className="cl-button" disabled={loading || Boolean(error) || !contactsData.length || busy} onClick={() => exportCsv(selected.length?"contacts-selected.csv":"contacts-page-"+currentPage+".csv", contactsForExport(contactsData,selected), exportColumns)} title={selected.length?"Export "+selected.length+" selected contacts from this page":"Export the current page only"}><Download size={17} aria-hidden="true"/> {selected.length?"Export selected":"Export page"}</button>}
         {canCreate && <button type="button" className="cl-button cl-primary" disabled={busy} onClick={newContact}><Plus size={18} aria-hidden="true"/> New contact</button>}
       </div>
     </header>
     <div className="cl-panel">
       <ContactListFilters canViewTasks={canViewTasks} filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy}/>
       <div className="cl-toolbar">
-        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" maxLength={200} aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" onClick={() => changeSearch("")}><X size={16}/></button>}</div>
+        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" maxLength={200} disabled={busy} aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={() => changeSearch("")}><X size={16}/></button>}</div>
         <div className="cl-toolbar-right">
-          {canDelete && <SelectionCheckbox label="Select all contacts on this page" checked={allSelected} mixed={selected.length > 0 && !allSelected} disabled={loading || busy || !contactsData.length} onChange={() => setSelection(allSelected ? [] : contactsData.map(c => c.contact_id))}/>}
-          {selected.length > 0 ? <><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" onClick={() => setSelection([])} disabled={busy}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={() => deleteContacts(selected)}><Trash2 size={16}/> Delete selected</button></> : null}
+          {canSelect && <SelectionCheckbox label="Select all contacts on this page" checked={allSelected} mixed={selected.length > 0 && !allSelected} disabled={loading || busy || !contactsData.length} onChange={() => setSelection(allSelected ? [] : contactsData.map(c => c.contact_id))}/>}
+          {selected.length > 0 ? <><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" onClick={() => setSelection([])} disabled={busy}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={() => deleteContacts(selected)}><Trash2 size={16}/> Delete selected</button>}</> : null}
         </div>
       </div>
       <div className="cl-table-wrap" aria-busy={loading}>
         <table className="cl-table" role="table" aria-label="Contacts">
-          <colgroup>{canDelete && <col className="cl-col-check"/>}<col className="cl-col-name"/><col className="cl-col-account"/><col className="cl-col-email"/><col className="cl-col-stage"/><col className="cl-col-owner"/><col className="cl-col-call"/><col className="cl-col-outreach"/><col className="cl-col-actions"/></colgroup>
-          <thead role="rowgroup"><tr role="row">{canDelete && <th scope="col" role="columnheader" className="cl-check-heading"><span className="cl-sr">Select contact</span></th>}<th scope="col" role="columnheader">Contact</th><th scope="col" role="columnheader">Account</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Relationship</th><th scope="col" role="columnheader">Owner</th><th scope="col" role="columnheader">Call status</th><th scope="col" role="columnheader">Outreach</th><th scope="col" role="columnheader" className="cl-actions-heading">Actions</th></tr></thead>
+          <colgroup>{canSelect && <col className="cl-col-check"/>}<col className="cl-col-name"/><col className="cl-col-account"/><col className="cl-col-email"/><col className="cl-col-stage"/><col className="cl-col-owner"/><col className="cl-col-call"/><col className="cl-col-outreach"/><col className="cl-col-actions"/></colgroup>
+          <thead role="rowgroup"><tr role="row">{canSelect && <th scope="col" role="columnheader" className="cl-check-heading"><span className="cl-sr">Select contact</span></th>}<th scope="col" role="columnheader">Contact</th><th scope="col" role="columnheader">Account</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Relationship</th><th scope="col" role="columnheader">Owner</th><th scope="col" role="columnheader">Call status</th><th scope="col" role="columnheader">Outreach</th><th scope="col" role="columnheader" className="cl-actions-heading">Actions</th></tr></thead>
           <tbody role="rowgroup">
             {loading ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-skeleton" role="status"><span className="cl-sr">Loading contacts…</span>{Array.from({ length: 5 }, (_, i) => <div key={i} className="cl-skeleton-line" aria-hidden="true"><i/><span/><span/><span/></div>)}</div></td></tr> :
               error ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-state" role="alert"><AlertCircle size={25}/><strong>Unable to load contacts</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr> :
@@ -285,7 +288,7 @@ export default function Contacts() {
                 const id = contact.contact_id, name = contactName(contact), stage = relationshipLabel(contact.contact_relationship_stage);
                 const isSelected = selected.includes(id);
                 return <tr role="row" key={id} data-selected={isSelected}>
-                  {canDelete && <td role="cell" className="cl-select-cell"><SelectionCheckbox checked={isSelected} label={"Select " + name} disabled={busy} onChange={() => setSelection(isSelected ? selected.filter(value => value !== id) : [...selected, id])}/></td>}
+                  {canSelect && <td role="cell" className="cl-select-cell"><SelectionCheckbox checked={isSelected} label={"Select " + name} disabled={busy} onChange={() => setSelection(isSelected ? selected.filter(value => value !== id) : [...selected, id])}/></td>}
                   <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar" aria-hidden="true">{contactInitials(contact)}</span><div className="cl-identity-text"><Link className="cl-name cl-truncate" to={contactDestination(id)} title={name} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{name}</Link><span className="cl-meta cl-truncate" title={contact.contact_designation || contact.contact_code}>{[contact.contact_designation, contact.contact_code].filter(Boolean).join(" · ") || "Not provided"}</span></div></div></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Account</span>{contact.account?.account_name && contact.contact_account_fk ? <Link className="cl-truncate cl-link" title={contact.account.account_name} to={"/v2/accounts?account_id=" + encodeURIComponent(contact.contact_account_fk)}>{contact.account.account_name}</Link> : <span className="cl-muted">{contact.account?.account_name || "Not linked"}</span>}</td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Email</span><EmailCell email={contactEmail(contact)}/></td>

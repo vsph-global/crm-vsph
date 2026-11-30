@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 const url = "/dev/contact-preview";
 const pageErrors=new WeakMap();
@@ -749,4 +750,50 @@ test("populated listing uses canonical readable contact links",async({page})=>{
   await link.click();
   await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000100");
   await expect(page.getByRole("heading",{name:/Aisha Verma/})).toBeVisible();
+});
+
+
+test("page and selected CSV downloads have explicit scope; pagination clears selection",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  let download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export page",exact:true}).click();
+  let csv=await download;
+  expect(csv.suggestedFilename()).toBe("contacts-page-1.csv");
+  expect((await readFile(await csv.path(),"utf8")).split("\r\n")).toHaveLength(21);
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  await row.getByRole("checkbox").check();
+  download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export selected",exact:true}).click();
+  csv=await download;
+  expect(csv.suggestedFilename()).toBe("contacts-selected.csv");
+  const text=await readFile(await csv.path(),"utf8");
+  expect(text.split("\r\n")).toHaveLength(2);
+  expect(text).toContain('"Aisha","Verma"');
+  await page.getByRole("button",{name:"Next page",exact:true}).click();
+  await expect(page.getByText("Showing 21–28 of 28 contacts",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Export page",exact:true})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+});
+
+test("bulk delete cancellation and partial failure retain only failed selected records",async({page})=>{
+  await page.goto("/dev/contacts-preview");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const a=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  const b=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Kabir Sethi",exact:true})});
+  await a.getByRole("checkbox").check();await b.getByRole("checkbox").check();
+  const remove=page.getByRole("button",{name:"Delete selected",exact:true});
+  page.once("dialog",dialog=>dialog.dismiss());
+  await remove.click();
+  await expect(page.getByText("2 selected",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  page.once("dialog",dialog=>dialog.accept());
+  await remove.click();
+  await expect(page.getByText("Showing 1–20 of 27 contacts",{exact:true})).toBeVisible();
+  await expect(a.getByRole("checkbox")).toBeChecked();
+  await expect(b).toHaveCount(0);
+  await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Search contacts"}).fill("Aisha");
+  await expect(page.getByText("Showing 1–1 of 1 contacts",{exact:true})).toBeVisible();
+  await expect(a.getByRole("checkbox")).not.toBeChecked();
 });

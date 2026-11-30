@@ -1,9 +1,9 @@
 # CRM-008 — Selection and export workflow
 
-- Status: READY
+- Status: IN_PROGRESS
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
 - Blocked by: None (CRM-005 accepted)
-- Owner/session: Unassigned
+- Owner/session: Contacts redesign implementation session
 - Branch/base revision: feat/contacts-redesign / ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Risk: standard
 
@@ -36,11 +36,11 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 ## Evidence and review
 - Baseline: ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Checks: NOT RUN — remote connector only; local git cannot resolve github.com in this environment.
-- Acceptance evidence: Pending
+- Acceptance evidence: Implemented page-local deduplicated selection, VIEW-permitted selected/current-page export with scoped spreadsheet formula neutralization, per-record permission-preserving sequential deletion with explicit confirmation and failed selection retention, busy search lock and page reset. Added unit, browser download/partial failure and denied-delete HTTP regressions. No schema or new dependencies.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: CRM-005 accepted; implementation not started. Coordinate with active CRM-006 to avoid shared listing conflicts.
-- Next authorized action: Claim after upstream integration and outreach verification; user authorized continuation.
+- Remaining work/blockers: CRM-005 foundation accepted; CRM-007 user approved visually, integration validation running. Selection slice implemented separately on synchronized branch; combined CI and independent review pending.
+- Next authorized action: Verify combined CI, resolve any regressions, inspect preview and review before PR.
 - Updated: 2026-11-30

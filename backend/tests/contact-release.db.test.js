@@ -56,6 +56,7 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal((await list(employee,"owner=me&owner="+other.user_id)).status,400);
     assert.equal((await list(employee,"sort=bad")).status,400);
     assert.equal((await list(noView,"owner=me")).status,403);
+    assert.equal((await request(restricted,"DELETE","/api/contacts/"+ca.contact_id)).status,403);
     const owners=await request(restricted,"GET","/api/contacts/filter-options?kind=owner");
     assert.equal(owners.status,200);
     assert.deepEqual(new Set(owners.body.data.map(x=>x.id)),new Set([employee.user_id,admin.user_id]));
