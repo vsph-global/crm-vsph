@@ -88,7 +88,21 @@ test("opportunities HTTP discovery respects tenant and module boundaries", {skip
     assert.equal(corruptDetail.body.data.opportunity_contact_fk,null);
     assert.equal((await request(foreign,detailPath)).status,404);
     assert.equal((await request(denied,detailPath)).status,403);
+    const activityPath="/api/activity?entity=opportunity&id="+first.opportunity_id;
+    const activityReader=await user(a,"activity-reader","OPPORTUNITIES:VIEW|CONTACTS:VIEW|TASKS:VIEW");
+    const createOnly=await user(a,"create-only","OPPORTUNITIES:CREATE|CONTACTS:VIEW");
+    await prisma.call.create({data:{tenant_fk:a.tenant_id,call_contact_fk:contact.contact_id,call_user_fk:reader.user_id,call_subject:"Visible call"}});
+    await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:contact.contact_id,task_user_fk:activityReader.user_id,task_subject:"Own task"}});
+    await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:contact.contact_id,task_user_fk:second.user_id,task_subject:"Other employee task"}});
+    assert.equal((await request(restricted,activityPath)).status,403);
+    assert.equal((await request(createOnly,activityPath)).status,403);
+    assert.equal((await request(foreign,activityPath)).status,404);
+    const noTasks=await request(full,activityPath);assert.equal(noTasks.status,200,JSON.stringify(noTasks.body));assert.deepEqual(noTasks.body.data.map(x=>x.title),["Visible call"]);
+    const ownTasks=await request(activityReader,activityPath);assert.equal(ownTasks.status,200,JSON.stringify(ownTasks.body));assert.deepEqual(new Set(ownTasks.body.data.map(x=>x.title)),new Set(["Visible call","Own task"]));
+    const corruptActivity=await request(full,"/api/activity?entity=opportunity&id="+secondRow.opportunity_id);
+    assert.deepEqual(corruptActivity.body.data,[]);
     await prisma.contact.update({where:{contact_id:contact.contact_id},data:{contact_deleted_at:new Date()}});
+    assert.deepEqual((await request(activityReader,activityPath)).body.data,[]);
     assert.equal((await request(full,detailPath)).body.data.opportunity_contact,null);
     await prisma.account.update({where:{account_id:alpha.account_id},data:{account_deleted_at:new Date()}});
     assert.equal((await request(full,detailPath)).body.data.opportunity_account,null);
@@ -108,7 +122,7 @@ test("opportunities HTTP discovery respects tenant and module boundaries", {skip
     if(server)await new Promise(resolve=>server.close(resolve));
     if(tenants.length){
       const where={tenant_fk:{in:tenants}};
-      await prisma.opportunity.deleteMany({where});await prisma.contact.deleteMany({where});await prisma.account.deleteMany({where});
+      await prisma.task.deleteMany({where});await prisma.call.deleteMany({where});await prisma.opportunity.deleteMany({where});await prisma.contact.deleteMany({where});await prisma.account.deleteMany({where});
       await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});
     }
     await prisma.$disconnect();

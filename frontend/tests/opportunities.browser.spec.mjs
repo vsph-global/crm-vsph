@@ -85,6 +85,7 @@ test("commercial context, permission-safe links, deep link and return",async({pa
   await expect(page.getByRole("heading",{name:"Enterprise partnership",exact:true})).toBeVisible();
   await expect(page.getByRole("link",{name:"Meridian Technologies",exact:true})).toHaveCount(0);
   await expect(page.getByRole("link",{name:"Riya Sharma",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Activity",exact:true})).toHaveCount(0);
   await page.getByRole("button",{name:"Back to opportunities"}).click();
   await expect(page.getByRole("columnheader",{name:"Related records"})).toHaveCount(0);
   await page.goto(path+"&opportunity_id=missing");
@@ -141,4 +142,21 @@ test("lost delete response is not counted as success or retried automatically",a
  await expect(page.getByText(/0 deleted; 1 could not be confirmed/)).toBeVisible();
  await expect(page.getByRole("button",{name:"Enterprise partnership",exact:true})).toHaveCount(0);
  await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+});
+
+test("detail deletion uses confirmed count and handles unknown responses",async({page})=>{
+ await page.goto(path+"&opportunity_id=preview-opportunity-1");
+ const trigger=page.getByRole("button",{name:"Opportunity actions",exact:true});
+ await trigger.click();await page.keyboard.press("Escape");await expect(trigger).toBeFocused();
+ await trigger.click();page.once("dialog",dialog=>dialog.dismiss());
+ await page.getByRole("button",{name:"Delete Opportunity",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Enterprise partnership",exact:true})).toBeVisible();
+ await trigger.click();page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Delete Opportunity",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 27 opportunities")).toBeVisible();
+ await page.goto(path+"&opportunity_id=preview-opportunity-1&unknownDelete=1");
+ await trigger.click();page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Delete Opportunity",exact:true}).click();
+ await expect(page.getByText("Opportunity not found.",{exact:true})).toBeVisible();
+ await expect(page.getByText("Deletion could not be confirmed. Refreshing opportunity.",{exact:true})).toBeVisible();
 });

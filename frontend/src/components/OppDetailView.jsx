@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useId } from "react";
 import { api } from "../utils/api";
+import toast from "react-hot-toast";
 import { Users, Briefcase, MoreHorizontal } from "lucide-react";
 import Button from "./ui/Button";
 import AddContactModal from "./modals/AddContactModal";
@@ -31,6 +32,30 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
   const [activeTab, setActiveTab] = useState("Details");
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [deleting,setDeleting]=useState(false);
+  const deleteLock=useRef(false),menuRoot=useRef(null),menuTrigger=useRef(null),menuId=useId();
+  useEffect(()=>{
+    if(!moreMenuOpen)return;
+    menuRoot.current?.querySelector("[data-detail-action]")?.focus();
+    const outside=event=>{if(!menuRoot.current?.contains(event.target))setMoreMenuOpen(false);};
+    const escape=event=>{if(event.key==="Escape"){setMoreMenuOpen(false);menuTrigger.current?.focus();}};
+    document.addEventListener("pointerdown",outside);document.addEventListener("keydown",escape);
+    return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);};
+  },[moreMenuOpen]);
+  const remove=async()=>{
+    if(!canDelete||deleteLock.current||!oppData)return;
+    setMoreMenuOpen(false);menuTrigger.current?.focus();
+    if(!window.confirm("Permanently delete "+oppData.opportunity_name+"? This cannot be undone."))return;
+    deleteLock.current=true;setDeleting(true);
+    try{
+      const response=await api.delete("/api/opportunities/"+encodeURIComponent(opportunityId));
+      if(response?.success!==true||response.deletedCount!==1)throw Error("Unconfirmed deletion");
+      toast.success("Opportunity deleted");onClose?.();
+    }catch{
+      toast.error("Deletion could not be confirmed. Refreshing opportunity.");
+      setOppData(null);setFailure(false);setLoading(true);setRetry(value=>value+1);
+    }finally{deleteLock.current=false;setDeleting(false);}
+  };
 
   useEffect(() => {
     if (!opportunityId) return;
@@ -56,7 +81,7 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
           <div className="w-full mx-auto p-4 md:p-6 space-y-4">
             {/* Header Section */}
             <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-4 pb-0">
-              <div className="flex justify-between items-start mb-4">
+              <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
                 <div>
                   <Breadcrumbs
                     items={[
@@ -76,50 +101,21 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={deleting}
                       onClick={() => { setAddContactOpen(true); }}
                       className="gap-2 font-semibold bg-blue-600 hover:bg-blue-700"
                     >
                       <Users size={16} /> New Contact
                     </Button>
                   )}
-                  {(canEdit || canDelete) && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => { setMoreMenuOpen(true); }}
-                    className="border-slate-300 px-2 relative"
-                  >
-                    <MoreHorizontal size={16} className="text-slate-600" />
-                    {moreMenuOpen && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
-                        {canEdit && (
-                          <button
-                            onClick={() => { setMoreMenuOpen(false); onEdit?.(oppData); }}
-                            className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600"
-                          >
-                            Edit Opportunity
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            onClick={() => {
-                              if (window.confirm(`Delete opportunity "${oppData.opportunity_name}"?`)) {
-                                api.delete(`/api/opportunities/${opportunityId}`).then((res) => {
-                                  if (res.success) {
-                                    onClose();
-                                  }
-                                });
-                              }
-                            }}
-                            className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                          >
-                            Delete Opportunity
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </Button>
-                  )}
+                  {(canEdit||canDelete)&&<div ref={menuRoot} className="relative" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
+                    <button ref={menuTrigger} type="button" className="cl-button" disabled={deleting} aria-label="Opportunity actions" aria-expanded={moreMenuOpen} aria-controls={moreMenuOpen?menuId:undefined} onClick={()=>setMoreMenuOpen(value=>!value)}><MoreHorizontal size={16} aria-hidden="true"/></button>
+                    {moreMenuOpen&&<div id={menuId} role="group" aria-label="Opportunity actions" className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
+                      {canEdit&&<button data-detail-action type="button" className="w-full text-left px-4 py-3 text-sm hover:bg-slate-50" onClick={()=>{setMoreMenuOpen(false);onEdit?.(oppData);}}>Edit Opportunity</button>}
+                      {canDelete&&<button data-detail-action type="button" className="w-full text-left px-4 py-3 text-sm text-rose-600 hover:bg-rose-50" onClick={remove}>Delete Opportunity</button>}
+                    </div>}
+                  </div>}
+
                 </div>
               </div>
 
@@ -155,7 +151,7 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
                   <div className="flex border-b border-slate-200 px-4 overflow-x-auto custom-scrollbar">
                     {[
                       { id: "Details", label: "Details" },
-                      { id: "Activity", label: "Activity" },
+                      ...(canViewContacts?[{ id: "Activity", label: "Activity" }]:[]),
                     ].map((tab) => (
                       <button
                         key={tab.id}
@@ -213,7 +209,7 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
                       </div>
                     </div>
                   )}
-                  {activeTab === "Activity" && <ActivityFeed entity="opportunity" id={opportunityId} />}
+                  {activeTab === "Activity" && canViewContacts && <ActivityFeed entity="opportunity" id={opportunityId} />}
                 </div>
               </div>
 

@@ -1,6 +1,6 @@
 # CRM-029 — Opportunity selection, export and bulk operations
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Opportunities listing](../opportunities-list-redesign.md)
 - Blocked by: None — preceding three CI gates passed; progression authorized
 - Owner/session: Opportunities redesign session
@@ -42,10 +42,10 @@ Node 22; focused Node tests, scoped ESLint, frontend build, Chromium at 360/768/
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: NOT RUN locally; scoped frontend, workbook, browser and isolated database regression tests authored; fresh CI pending.
+- Checks: NOT RUN locally; scoped frontend, workbook, browser and isolated database regression tests authored; CI [46426863574](https://github.com/ThunderKhan/crm-vsph/actions/runs/46426863574) SUCCESS at 1a41046; user authorized final audit. Additional detail deletion and activity access regressions authored, fresh CI pending.
 - Acceptance and independent review: Pending.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Verify exact commit CI; perform final integration audit, independent review, and visual acceptance before PR.
+- Next authorized action: Verify audit commit CI; independent review and maintainer visual acceptance before PR.
 - Updated: 2026-11-30

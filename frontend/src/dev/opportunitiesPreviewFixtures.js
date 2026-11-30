@@ -45,6 +45,7 @@ export function createOpportunitiesPreviewStore({empty=false,failFirst=false,rea
       return {...ok(unique.slice(0,50)),hasMore:unique.length>50};
     }
     if(method==="GET"&&url.pathname==="/api/search")return ok([]);
+    if(method==="GET"&&url.pathname==="/api/activity"&&!readOnly&&url.searchParams.get("entity")==="opportunity")return ok([]);
     const id=/^\/api\/opportunities\/([^/]+)$/.exec(url.pathname)?.[1];
     if(id&&method==="GET"){const row=records.find(item=>item.opportunity_id===id);if(!row){const error=Error("Opportunity not found");error.status=404;throw error;}return ok(project(row));}
     if(id&&method==="DELETE"&&!readOnly){

@@ -127,7 +127,7 @@ export default function Opportunities(){
         if(!active)return;
         const total=response.pagination.totalRecords;
         const last=Math.max(1,Math.ceil(total/LIMIT));
-        if(page>last){setPage(last);return;}
+        if(page>last){setSelection([]);setPage(last);return;}
         setResult({key,data:response.data,total});
       }catch{if(active)setResult({key,error:"Could not load opportunities. Please try again."});}
     },300);
@@ -158,7 +158,7 @@ export default function Opportunities(){
       const {deleted,failed}=await deleteOpportunityIds(targets,id=>api.delete("/api/opportunities/"+encodeURIComponent(id)));
       setSelection(failed);
       setRevision(value=>value+1);
-      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed. List refreshed; retry remaining selected records.");
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed. Refreshing list; retry remaining selected records.");
       else toast.success(deleted.length===1?"Opportunity deleted":deleted.length+" opportunities deleted");
     }finally{deleteLock.current=false;setBusy(false);}
   };

@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
-import { canAccessModule } from "../lib/modules.js";
+import { isEmployee } from "../lib/roles.js";
+import { canAccessModule, canDoAction } from "../lib/modules.js";
 import { getTenantFilter } from "./../middleware/auth.middleware.js";
 
 const ENTITY_MODULES = {
@@ -71,14 +72,14 @@ const entityExists = async (entity, id, tenantFilter) => {
 export const getActivity = async (req, res) => {
   try {
     const { entity, id } = req.query;
-    const moduleCode = ENTITY_MODULES[entity];
-    if (!moduleCode || !id) {
+    const moduleCode = typeof entity==="string"&&Object.hasOwn(ENTITY_MODULES,entity)?ENTITY_MODULES[entity]:null;
+    if (!moduleCode || typeof id!=="string" || !id.trim() || id.length>191) {
       return res.status(400).json({
         success: false,
         message: "Provide a valid entity and id.",
       });
     }
-    if (!canAccessModule(req.user, moduleCode)) {
+    if (!(entity==="opportunity"?canDoAction(req.user,moduleCode,"VIEW"):canAccessModule(req.user,moduleCode))) {
       return res.status(403).json({
         success: false,
         code: "MODULE_ACCESS_DENIED",
@@ -86,12 +87,20 @@ export const getActivity = async (req, res) => {
       });
     }
 
-    const tenantFilter = getTenantFilter(req);
-    if (!(await entityExists(entity, id, tenantFilter))) {
+    let tenantFilter = getTenantFilter(req);
+    let contactIds;
+    if(entity==="opportunity"){
+      const row=await prisma.opportunity.findFirst({where:{opportunity_id:id,...tenantFilter},select:{tenant_fk:true,opportunity_contact_fk:true}});
+      if(!row)return res.status(404).json({success:false,message:"Record not found"});
+      if(!canDoAction(req.user,"CONTACTS","VIEW"))return res.status(403).json({success:false,message:"Contact view access required."});
+      tenantFilter={tenant_fk:row.tenant_fk};
+      const linked=row.opportunity_contact_fk?await prisma.contact.findFirst({where:{contact_id:row.opportunity_contact_fk,...tenantFilter,contact_deleted_at:null},select:{contact_id:true}}):null;
+      contactIds=linked?[linked.contact_id]:[];
+    }else if (!(await entityExists(entity, id, tenantFilter))) {
       return res.status(404).json({ success: false, message: "Record not found" });
     }
 
-    const contactIds = await contactIdsFor(entity, id, tenantFilter);
+    if(!contactIds)contactIds=await contactIdsFor(entity, id, tenantFilter);
     if (!contactIds.length) {
       return res.status(200).json({ success: true, data: [] });
     }
@@ -110,15 +119,16 @@ export const getActivity = async (req, res) => {
           call_subject: true,
           call_description: true,
           call_created_at: true,
-          user: { select: { user_name: true } },
+          user: { select: { user_name: true, tenant_fk:true } },
           contact: { select: { contact_firstname: true, contact_lastname: true } },
         },
       }),
-      prisma.task.findMany({
+      entity==="opportunity"&&!canDoAction(req.user,"TASKS","VIEW")?Promise.resolve([]):prisma.task.findMany({
         where: {
           task_contact_fk: { in: contactIds },
           task_deleted_at: null,
           ...tenantFilter,
+          ...(entity==="opportunity"&&isEmployee(req.user)?{task_user_fk:req.user.id}:{}),
         },
         orderBy: { task_created_at: "desc" },
         take: 50,
@@ -128,7 +138,7 @@ export const getActivity = async (req, res) => {
           task_status: true,
           task_progress: true,
           task_created_at: true,
-          user: { select: { user_name: true } },
+          user: { select: { user_name: true, tenant_fk:true } },
           contact: { select: { contact_firstname: true, contact_lastname: true } },
         },
       }),
@@ -143,7 +153,7 @@ export const getActivity = async (req, res) => {
         status: null,
         progress: null,
         created_at: call.call_created_at,
-        user: call.user?.user_name || null,
+        user: entity==="opportunity"&&call.user?.tenant_fk!==tenantFilter.tenant_fk?null:call.user?.user_name||null,
         contact: [call.contact?.contact_firstname, call.contact?.contact_lastname]
           .filter(Boolean)
           .join(" "),
@@ -156,7 +166,7 @@ export const getActivity = async (req, res) => {
         status: task.task_status,
         progress: task.task_progress,
         created_at: task.task_created_at,
-        user: task.user?.user_name || null,
+        user: entity==="opportunity"&&task.user?.tenant_fk!==tenantFilter.tenant_fk?null:task.user?.user_name||null,
         contact: [task.contact?.contact_firstname, task.contact?.contact_lastname]
           .filter(Boolean)
           .join(" "),
@@ -168,6 +178,6 @@ export const getActivity = async (req, res) => {
     res.status(200).json({ success: true, data: items });
   } catch (error) {
     console.error("Error fetching activity:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to load activity" });
   }
 };
