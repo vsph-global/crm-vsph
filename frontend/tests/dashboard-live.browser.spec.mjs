@@ -42,3 +42,37 @@ test('production dashboard route redirects when no session is present',async({pa
   await page.goto('/v2/dashboard');
   await expect(page).toHaveURL(/\/v2\/login$/);
 });
+
+for(const viewport of [{width:1680,height:806},{width:390,height:720}]){
+  test('dashboard has one bounded vertical scroll area at '+viewport.width,async({page})=>{
+    await page.setViewportSize(viewport);
+    const sample={...makeDashboardFixture('admin'),userName:'Scroll Tester',access:dashboardAccess(()=>true,()=>true,()=>true),target:null};
+    await page.addInitScript(()=>{
+      localStorage.setItem('vsph_auth_token','mock-token');
+      localStorage.setItem('vsph_user_role','ADMIN');
+      localStorage.setItem('vsph_org_role','ORG_ADMIN');
+      localStorage.setItem('vsph_user_name','Scroll Tester');
+    });
+    await page.route('**/api/**',route=>route.fulfill({status:404,json:{success:false,message:'Unmocked API route'}}));
+    await page.route('**/api/dashboard/overview',route=>route.fulfill({json:{success:true,data:sample}}));
+    await page.goto('/v2/dashboard');
+    const main=page.locator('.db-shell-main');
+    await expect(page.locator('.db-kpi')).toHaveCount(4);
+    await expect(main).toHaveCSS('overscroll-behavior-y','contain');
+    await expect(main.locator('..')).toHaveCSS('overflow-y','hidden');
+    // Scrollable content must stay accessible, with the outer document stationary.
+    expect(await main.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(0);
+    await main.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    await expect.poll(()=>main.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThanOrEqual(2);
+    const bounds=await main.boundingBox();
+    await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+    await page.mouse.wheel(0,2000);
+    await expect.poll(()=>page.evaluate(()=>Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)-innerHeight)).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(()=>window.scrollY)).toBeLessThanOrEqual(1);
+    const gap=await main.evaluate(el=>el.getBoundingClientRect().bottom-el.querySelector('.db-root').getBoundingClientRect().bottom);
+    expect(gap).toBeGreaterThanOrEqual(-2);
+    expect(gap).toBeLessThanOrEqual(48);
+    await expect(page.getByRole('heading',{name:'Recent activity'})).toBeAttached();
+    await expect(page.getByRole('navigation',{name:'Navigation'})).toBeInViewport();
+  });
+}
