@@ -594,6 +594,7 @@ test("contact listing selection stays compact with an accessible hit target and 
       await expect(checkbox.locator("..")).toHaveCSS("height","44px");
     }
     await expect(page.locator(".cl-toolbar").getByText("Select page",{exact:true})).toHaveCount(0);
+    await expect(page.locator(".cl-check-heading").getByRole("checkbox")).toBeVisible();
     await expect(page.locator(".cl-toolbar").getByText("All contacts",{exact:true})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
     await first.focus();
@@ -821,4 +822,41 @@ test("contacts listing uses the native shell background with no extra container 
     await expect(page.locator(".cl-filter-panel")).toHaveCSS("padding-left","0px");
     await expect(page.getByRole("combobox",{name:"Filter by relationship",exact:true})).toBeVisible();
   }
+});
+
+
+test("flat discovery toolbar groups independent views, filters and aligned selection",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const all=page.getByRole("checkbox",{name:"Select all contacts on this page",exact:true});
+  const first=page.locator(".cl-table tbody").getByRole("checkbox").first();
+  expect(Math.abs((await all.boundingBox()).x-(await first.boundingBox()).x)).toBeLessThan(2);
+  await expect(page.locator(".cl-toolbar").getByRole("searchbox",{name:"Search contacts"})).toBeVisible();
+  await expect(page.locator(".cl-toolbar").getByRole("combobox",{name:"Sort contacts"})).toBeVisible();
+  await page.getByRole("button",{name:"My contacts",exact:true}).click();
+  await page.getByRole("button",{name:"Follow-up due",exact:true}).click();
+  await expect(page.getByRole("button",{name:"My contacts",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("button",{name:"Follow-up due",exact:true})).toHaveAttribute("aria-pressed","true");
+  const filter=page.getByRole("button",{name:"Filter",exact:true});
+  await filter.click();
+  const stage=page.getByRole("combobox",{name:"Filter by relationship"});
+  await stage.selectOption("QUALIFIED");
+  await page.getByRole("button",{name:"Remove Relationship filter"}).click();
+  await expect(page.getByRole("button",{name:"Remove Relationship filter"})).toHaveCount(0);
+  await stage.focus();await page.keyboard.press("Escape");
+  await expect(filter).toBeFocused();await expect(filter).toHaveAttribute("aria-expanded","false");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(page.locator(".cl-filter-reveal")).toHaveCSS("transition-duration","0s");
+});
+
+test("listing exposes full truncated values and outreach timestamps on keyboard focus",async({page})=>{
+  await page.goto("/dev/contact-preview?view=list&clean=1");
+  await expect(page.getByText("Showing 1–4 of 4 contacts",{exact:true})).toBeVisible();
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:/Priya Anjali Kapoor/})});
+  const name=row.getByRole("link",{name:/Priya Anjali Kapoor/});await name.focus();
+  await expect(page.getByRole("tooltip")).toContainText("Priya Anjali Kapoor");await page.keyboard.press("Escape");
+  const email=row.getByRole("button",{name:/Copy email for/});await email.focus();
+  await expect(page.getByRole("tooltip")).toContainText("@");await page.keyboard.press("Escape");
+  await row.locator(".cl-outreach").focus();await expect(page.getByRole("tooltip")).toContainText("Next:");
+  await expect(row.locator(".cl-outreach-next")).toContainText(/Overdue|Due/);
 });

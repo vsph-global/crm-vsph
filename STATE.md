@@ -35,6 +35,8 @@ Final listing implementation CI [46362155129](https://github.com/ThunderKhan/crm
 
 Stakeholder requested final flat listing before merge: remove white panel and listing-specific outer/horizontal inset, use native shell background, preserve shared shell gutters, readable table-cell spacing and control hit targets. CSS-only runtime change plus responsive computed-style browser regression. Fresh CI and stakeholder visual confirmation pending; no PR, merge or deployment.
 
+User approved final visual refinement: consolidated discovery toolbar, independent due toggle, aligned page selection, prioritized column widths and next follow-up, accessible full-value tooltips, stronger contrast and restrained reduced-motion-aware feedback. One scoped implementation commit plus browser regressions; prior flat-layout CI 46366866716 green; new CI pending. No API, database, shell or deployment changes.
+
 ## Contact links and email attachments (merged upstream in PR #10)
 
 - [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_REVIEW; canonical contact-code route, UUID compatibility and tenant-scoped lookup.

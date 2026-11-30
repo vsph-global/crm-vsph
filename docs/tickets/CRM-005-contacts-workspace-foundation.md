@@ -52,3 +52,6 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 
 ## Final stakeholder layout adjustment (2026-11-30)
 User requested the Contacts listing use the existing shell background, without the extra padded white panel. Removed listing-only outer padding, panel fill/border/radius, header fill and horizontal toolbar/filter/footer inset; retained shared shell gutters, control and table-cell hit areas, row dividers and semantic hover/selection feedback. Added computed-style browser regression at 1440/768/360 CSS px. No changes to detail layout, routing, API, permission policy or dependencies. Fresh CI and stakeholder visual recheck pending; prior acceptance applies to pre-adjustment implementation.
+
+## Approved visual refinement
+Consolidated search/filter/sort, underline views with independently combinable due control, desktop select-all aligned to row checkboxes and single visible mobile equivalent, redistributed fixed-width data columns, next-first outreach with local short dates and full timestamp tooltips, keyboard-accessible full name/account/email tooltips, stronger control/text contrast, reduced-motion-aware filter expansion, chip exit and result reveal. No API, authorization, selection scope, shell or detail behavior changes. Fresh runtime CI and visual recheck pending. Prior flat-layout CI 46366866716 passed.

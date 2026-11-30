@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Filter, ArrowDownUp, X } from "lucide-react";
 import { api } from "../../utils/api";
 import { humanize } from "./contactWorkspaceUtils.js";
@@ -50,10 +50,20 @@ function EnumFilter({field,value,onChange,values}) {
   </select></label>;
 }
 
-export default function ContactListFilters({filters,labels,sort,onFilter,onSort,onReset,disabled,canViewTasks}) {
+export default function ContactListFilters({filters,labels,sort,onFilter,onSort,onReset,disabled,canViewTasks,searchControl}) {
   const [open,setOpen]=useState(false);
+  const [visited,setVisited]=useState(false);
+  const [leaving,setLeaving]=useState({});
+  const timers=useRef({}),filterButton=useRef(null);
+  useEffect(()=>{const pending=timers.current;return()=>Object.values(pending).forEach(clearTimeout);},[]);
   const active=Object.entries(filters).filter(([key,value])=>value&&!((key==="owner"&&value==="me")||key==="followup"));
   const mine=filters.owner==="me";
+  const remove=(key,value)=>{
+    clearTimeout(timers.current[key]);
+    setLeaving(prev=>({...prev,[key]:{value,label:label(key,value)}}));
+    onFilter(key,"");filterButton.current?.focus();
+    timers.current[key]=setTimeout(()=>setLeaving(prev=>{const next={...prev};delete next[key];return next;}),140);
+  };
   const label=(key,value)=>value==="unset"?(key==="owner"?"Unassigned":key==="account"?"Not linked":"Not set"):labels[key]||humanize(value);
   return <div className="cl-discovery">
     <div className="cl-discovery-bar">
@@ -62,22 +72,28 @@ export default function ContactListFilters({filters,labels,sort,onFilter,onSort,
         <button type="button" aria-pressed={!mine} disabled={disabled} onClick={()=>onFilter("owner","")}>All contacts</button>
         <button type="button" aria-pressed={mine} disabled={disabled} onClick={()=>onFilter("owner","me")}>My contacts</button>
       </div>
+        {canViewTasks&&<button type="button" className="cl-due-filter" aria-pressed={filters.followup==="due"} disabled={disabled} title="Open assigned or visible tasks due at or before now" onClick={()=>onFilter("followup",filters.followup==="due"?"":"due")}>Follow-up due</button>}
+    </div>
+    <div className="cl-toolbar">
+      {searchControl}
       <div className="cl-discovery-actions">
-        {canViewTasks&&<button type="button" className="cl-button cl-due-filter" aria-pressed={filters.followup==="due"} disabled={disabled} title="Open assigned or visible tasks due at or before now" onClick={()=>onFilter("followup",filters.followup==="due"?"":"due")}>Follow-up due</button>}
-        <button type="button" className="cl-button" aria-expanded={open} aria-controls="cl-filter-panel" disabled={disabled} onClick={()=>setOpen(v=>!v)}><Filter size={16} aria-hidden="true"/> Filter{active.length>0&&<span className="cl-filter-count">{active.length}</span>}</button>
+        <button ref={filterButton} type="button" className="cl-button" aria-expanded={open} aria-controls="cl-filter-panel" disabled={disabled} onClick={()=>{setVisited(true);setOpen(v=>!v);}}><Filter size={16} aria-hidden="true"/> Filter{active.length>0&&<span className="cl-filter-count">{active.length}</span>}</button>
         <div className="cl-sort"><ArrowDownUp size={16} aria-hidden="true"/><select aria-label="Sort contacts" disabled={disabled} value={sort} onChange={e=>onSort(e.target.value)}>{sorts.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></div>
       </div>
     </div>
-    {open&&<fieldset id="cl-filter-panel" className="cl-filter-panel" disabled={disabled} onKeyDown={event=>{if(event.key==="Escape"){setOpen(false);document.querySelector('[aria-controls="cl-filter-panel"]')?.focus();}}}>
+    <div id="cl-filter-panel" className="cl-filter-reveal" data-open={open} inert={!open}><div className="cl-filter-inner">{visited&&<fieldset className="cl-filter-panel" disabled={disabled||!open} onKeyDown={event=>{if(event.key==="Escape"){setOpen(false);filterButton.current?.focus();}}}>
       <legend className="cl-sr">Contact filters</legend>
       <EnumFilter field="relationshipStage" value={filters.relationshipStage} values={stages} onChange={v=>onFilter("relationshipStage",v)}/>
       <EnumFilter field="callStatus" value={filters.callStatus} values={calls} onChange={v=>onFilter("callStatus",v)}/>
       <LinkedFilter kind="owner" value={filters.owner} label={labels.owner} onChange={(v,l)=>onFilter("owner",v,l)}/>
       <LinkedFilter kind="account" value={filters.account} label={labels.account} onChange={(v,l)=>onFilter("account",v,l)}/>
-    </fieldset>}
-    {active.length>0&&<div className="cl-active-filters" aria-label="Active filters">
-      {active.map(([key,value])=><button key={key} type="button" className="cl-filter-chip" disabled={disabled} aria-label={"Remove "+fields[key]+" filter"} onClick={()=>onFilter(key,"")}>{fields[key]}: {label(key,value)}<X size={14} aria-hidden="true"/></button>)}
-      <button type="button" className="cl-filter-retry" disabled={disabled} onClick={onReset}>Clear filters</button>
+    </fieldset>}</div></div>
+    {(active.length>0||Object.keys(leaving).length>0)&&<div className="cl-active-filters" aria-label="Active filters">
+      {Object.keys(fields).filter(key=>active.some(([k])=>k===key)||leaving[key]).map(key=>{
+        const item=active.find(([k])=>k===key), exiting=!item;
+        return <span key={key} className="cl-filter-chip-wrap" data-leaving={exiting} aria-hidden={exiting||undefined}><button type="button" className="cl-filter-chip" disabled={disabled||exiting} aria-label={"Remove "+fields[key]+" filter"} onClick={()=>remove(key,item[1])}>{fields[key]}: {item?label(key,item[1]):leaving[key].label}<X size={14} aria-hidden="true"/></button></span>;
+      })}
+      {active.length>0&&<button type="button" className="cl-filter-retry" disabled={disabled} onClick={()=>{for(const [key,value] of active)remove(key,value);onReset();filterButton.current?.focus();}}>Clear filters</button>}
     </div>}
   </div>;
 }

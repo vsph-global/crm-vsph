@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ContactSkeleton } from "../components/contact/ContactMotion.jsx";
+import { ContactSkeleton, Tooltip } from "../components/contact/ContactMotion.jsx";
 import { createPortal } from "react-dom";
-import { Plus, Search, Eye, Edit2, Trash2, Users, Download, MoreHorizontal, Copy, Check, ChevronLeft, ChevronRight, X, AlertCircle } from "lucide-react";
+import { Plus, Search, Eye, Edit2, Trash2, Users, Download, MoreHorizontal, Copy, Check, ChevronLeft, ChevronRight, X, AlertCircle, Clock } from "lucide-react";
 import { api } from "../utils/api";
 import { exportCsv } from "../utils/csv";
 import AddContactModal from "../components/modals/AddContactModal";
@@ -27,17 +27,24 @@ const exportColumns = [
 ].map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))}));
 
 function OutreachSummary({outreach,showTasks}) {
-  const dateLabel=value=>{
+  const parse=value=>{
     const date=value?new Date(value):null;
-    return date&&Number.isFinite(date.getTime())?date.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}):null;
+    return date&&Number.isFinite(date.getTime())?date:null;
   };
-  const last=outreach?.status==="available"?dateLabel(outreach.lastInteractionAt):null;
+  const today=new Date();
+  const short=date=>new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",...(date.getFullYear()!==today.getFullYear()?{year:"numeric"}:{})}).format(date);
+  const last=outreach?.status==="available"?parse(outreach.lastInteractionAt):null;
   const follow=outreach?.followup;
-  const next=follow?.status==="available"?dateLabel(follow.dueAt):null;
-  return <div className="cl-outreach">
-    <div><span className="cl-outreach-label">Last</span><span className="cl-outreach-value" title={last?new Date(outreach.lastInteractionAt).toLocaleString():undefined}>{last|| (outreach?.status==="available"?"Not recorded":"Unavailable")}</span></div>
-    {showTasks&&<div><span className="cl-outreach-label">Next</span><span className="cl-outreach-value" data-due={next&&follow.due?"true":undefined} title={next?new Date(follow.dueAt).toLocaleString():undefined}>{next?(follow.due?"Due · ":"")+next:follow?.status==="available"?"Not scheduled":"Unavailable"}</span></div>}
+  const next=follow?.status==="available"?parse(follow.dueAt):null;
+  const overdue=next&&follow.due&&new Date(next.getFullYear(),next.getMonth(),next.getDate())<new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  const full=[showTasks&&next?"Next: "+next.toLocaleString():null,last?"Last contact: "+last.toLocaleString():null].filter(Boolean).join(" · ");
+  const content=<div className="cl-outreach" tabIndex={full?0:undefined}>
+    {showTasks&&<div className="cl-outreach-next"><span className="cl-outreach-value" data-due={next&&follow.due?"true":undefined}>
+      {next?<>{follow.due&&<Clock size={12} aria-hidden="true"/>}{overdue?"Overdue · ":follow.due?"Due · ":"Next · "}<time dateTime={next.toISOString()}>{short(next)}</time></>:<span className="cl-outreach-label">{follow?.status==="available"?"No follow-up scheduled":"Follow-up unavailable"}</span>}
+    </span></div>}
+    <div className="cl-outreach-history"><span className="cl-outreach-label">Last contact:</span><span className="cl-outreach-value">{last?<time dateTime={last.toISOString()}>{short(last)}</time>:outreach?.status==="available"?"Not recorded":"Unavailable"}</span></div>
   </div>;
+  return full?<Tooltip text={full}>{content}</Tooltip>:content;
 }
 
 function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
@@ -117,7 +124,7 @@ function EmailCell({ email }) {
       toast.success("Email copied");
     } catch { toast.error("Could not copy email"); }
   };
-  return <div className="cl-email"><span className="cl-truncate" title={email}>{email}</span><button type="button" className="cl-icon cl-copy" data-copied={copied} onClick={copy} aria-label={copied ? "Email copied" : "Copy email for " + email}><span className="cl-copy-stack"><Copy size={15} className="cl-copy-original"/><Check size={15} className="cl-copy-check"/></span></button></div>;
+  return <div className="cl-email"><span className="cl-truncate">{email}</span><Tooltip text={email}><button type="button" className="cl-icon cl-copy" data-copied={copied} onClick={copy} aria-label={copied ? "Email copied" : "Copy email for " + email}><span className="cl-copy-stack"><Copy size={15} className="cl-copy-original"/><Check size={15} className="cl-copy-check"/></span></button></Tooltip></div>;
 }
 
 export default function Contacts() {
@@ -268,19 +275,13 @@ export default function Contacts() {
       </div>
     </header>
     <div className="cl-panel">
-      <ContactListFilters canViewTasks={canViewTasks} filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy}/>
-      <div className="cl-toolbar">
-        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" maxLength={200} disabled={busy} aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={() => changeSearch("")}><X size={16}/></button>}</div>
-        <div className="cl-toolbar-right">
-          {canSelect && <SelectionCheckbox label="Select all contacts on this page" checked={allSelected} mixed={selected.length > 0 && !allSelected} disabled={loading || busy || !contactsData.length} onChange={() => setSelection(allSelected ? [] : contactsData.map(c => c.contact_id))}/>}
-          {selected.length > 0 ? <><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" onClick={() => setSelection([])} disabled={busy}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={() => deleteContacts(selected)}><Trash2 size={16}/> Delete selected</button>}</> : null}
-        </div>
-      </div>
+      <ContactListFilters canViewTasks={canViewTasks} filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" maxLength={200} disabled={busy} aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={() => changeSearch("")}><X size={16}/></button>}</div>}/>
+      {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right">{selected.length > 0 ? <><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" onClick={() => setSelection([])} disabled={busy}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={() => deleteContacts(selected)}><Trash2 size={16}/> Delete selected</button>}</> : null}</div></div>}
       <div className="cl-table-wrap" aria-busy={loading}>
-        <table className="cl-table" role="table" aria-label="Contacts">
+        <table className="cl-table" data-selectable={canSelect} role="table" aria-label="Contacts">
           <colgroup>{canSelect && <col className="cl-col-check"/>}<col className="cl-col-name"/><col className="cl-col-account"/><col className="cl-col-email"/><col className="cl-col-stage"/><col className="cl-col-owner"/><col className="cl-col-call"/><col className="cl-col-outreach"/><col className="cl-col-actions"/></colgroup>
-          <thead role="rowgroup"><tr role="row">{canSelect && <th scope="col" role="columnheader" className="cl-check-heading"><span className="cl-sr">Select contact</span></th>}<th scope="col" role="columnheader">Contact</th><th scope="col" role="columnheader">Account</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Relationship</th><th scope="col" role="columnheader">Owner</th><th scope="col" role="columnheader">Call status</th><th scope="col" role="columnheader">Outreach</th><th scope="col" role="columnheader" className="cl-actions-heading">Actions</th></tr></thead>
-          <tbody role="rowgroup">
+          <thead role="rowgroup"><tr role="row">{canSelect && <th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all contacts on this page" checked={allSelected} mixed={selected.length > 0 && !allSelected} disabled={loading || busy || !contactsData.length} onChange={() => setSelection(allSelected ? [] : contactsData.map(c => c.contact_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}<th scope="col" role="columnheader">Contact</th><th scope="col" role="columnheader">Account</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Relationship</th><th scope="col" role="columnheader">Owner</th><th scope="col" role="columnheader">Call status</th><th scope="col" role="columnheader">Outreach</th><th scope="col" role="columnheader" className="cl-actions-heading">Actions</th></tr></thead>
+          <tbody role="rowgroup" className={!loading&&!error?"cl-results-ready":undefined}>
             {loading ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-skeleton" role="status"><span className="cl-sr">Loading contacts…</span>{Array.from({ length: 5 }, (_, i) => <div key={i} className="cl-skeleton-line" aria-hidden="true"><i/><span/><span/><span/></div>)}</div></td></tr> :
               error ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-state" role="alert"><AlertCircle size={25}/><strong>Unable to load contacts</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr> :
               !contactsData.length ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-state"><Users size={28}/><strong>{query || filtered ? "No matching contacts" : "No contacts yet"}</strong><p>{query || filtered ? "Try another search or clear your filters." : "Create a contact to start managing customer relationships."}</p>{query || filtered ? <button type="button" className="cl-button" onClick={() => {changeSearch("");resetFilters();}}>Clear search and filters</button> : canCreate && <button type="button" className="cl-button cl-primary" onClick={newContact}><Plus size={16}/> New contact</button>}</div></td></tr> :
@@ -289,8 +290,8 @@ export default function Contacts() {
                 const isSelected = selected.includes(id);
                 return <tr role="row" key={id} data-selected={isSelected}>
                   {canSelect && <td role="cell" className="cl-select-cell"><SelectionCheckbox checked={isSelected} label={"Select " + name} disabled={busy} onChange={() => setSelection(isSelected ? selected.filter(value => value !== id) : [...selected, id])}/></td>}
-                  <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar" aria-hidden="true">{contactInitials(contact)}</span><div className="cl-identity-text"><Link className="cl-name cl-truncate" to={contactDestination(id)} title={name} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{name}</Link><span className="cl-meta cl-truncate" title={contact.contact_designation || contact.contact_code}>{[contact.contact_designation, contact.contact_code].filter(Boolean).join(" · ") || "Not provided"}</span></div></div></td>
-                  <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Account</span>{contact.account?.account_name && contact.contact_account_fk ? <Link className="cl-truncate cl-link" title={contact.account.account_name} to={"/v2/accounts?account_id=" + encodeURIComponent(contact.contact_account_fk)}>{contact.account.account_name}</Link> : <span className="cl-muted">{contact.account?.account_name || "Not linked"}</span>}</td>
+                  <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar" aria-hidden="true">{contactInitials(contact)}</span><div className="cl-identity-text"><Tooltip text={name}><Link className="cl-name cl-truncate" to={contactDestination(id)} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{name}</Link></Tooltip><span className="cl-meta cl-truncate" title={contact.contact_designation || contact.contact_code}>{[contact.contact_designation, contact.contact_code].filter(Boolean).join(" · ") || "Not provided"}</span></div></div></td>
+                  <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Account</span>{contact.account?.account_name && contact.contact_account_fk ? <Tooltip text={contact.account.account_name}><Link className="cl-truncate cl-link" to={"/v2/accounts?account_id=" + encodeURIComponent(contact.contact_account_fk)}>{contact.account.account_name}</Link></Tooltip> : <span className="cl-muted">{contact.account?.account_name || "Not linked"}</span>}</td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Email</span><EmailCell email={contactEmail(contact)}/></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Relationship</span><span className="cl-stage" data-stage={contact.contact_relationship_stage || "unset"}><i aria-hidden="true"/>{stage}</span></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Owner</span><span className="cl-truncate" title={contact.contact_owner?.user_name}>{contact.contact_owner?.user_name || "Unassigned"}</span></td>
