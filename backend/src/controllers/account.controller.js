@@ -329,11 +329,11 @@ export const updateAccount = async (req, res) => {
     }
 
     if (account_employees_size !== undefined) {
-      dataToUpdate.account_employees_size = account_employees_size ? Number(account_employees_size) : null;
+      dataToUpdate.account_employees_size = account_employees_size === "" || account_employees_size == null ? null : Number(account_employees_size);
     }
     
     if (account_annual_revenue !== undefined) {
-      dataToUpdate.account_annual_revenue = account_annual_revenue ? parseFloat(account_annual_revenue) : null;
+      dataToUpdate.account_annual_revenue = account_annual_revenue === "" || account_annual_revenue == null ? null : parseFloat(account_annual_revenue);
     }
 
     if (account_city !== undefined || billing_city !== undefined) {

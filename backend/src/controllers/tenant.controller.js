@@ -326,41 +326,45 @@ export const updateTenantUser = async (req, res) => {
     const { id, userId } = req.params;
     const { user_name, user_email, user_password, user_role, user_department, user_status } = req.body;
 
+    if (user_password) {
+      const passwordError = validateNewPassword(user_password);
+      if (passwordError) return res.status(400).json({ success: false, message: passwordError });
+    }
+    const passwordHash = user_password ? await hashPassword(user_password) : undefined;
     const user = await withMembership(prisma, id, async tx => {
-    const target = await tx.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
-    if (!target) {
-      throw membershipError(404, "User not found for this client");
-    }
-
-    const protectedError = protectedEmployeeError(target, req.body);
-    if (protectedError) throw membershipError(400, protectedError);
-    if (user_status !== undefined && typeof user_status !== "boolean") throw membershipError(400, "Invalid status");
-    if (user_password) { const passwordError = validateNewPassword(user_password); if (passwordError) throw membershipError(400, passwordError); }
-    if (user_email !== undefined && !isEmail(user_email)) throw membershipError(400, "Invalid email address");
-    if (user_role !== undefined && !CLIENT_ROLES.includes(user_role)) {
-      throw membershipError(400, "Invalid role for a client user");
-    }
-
-    if (user_email && user_email !== target.user_email) {
-      const existing = await tx.user.findUnique({ where: { user_email } });
-      if (existing) {
-        throw membershipError(409, "A user with this email already exists");
+      const target = await tx.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
+      if (!target) {
+        throw membershipError(404, "User not found for this client");
       }
-    }
 
-    const data = {};
-    if (user_name !== undefined) data.user_name = user_name;
-    if (user_email !== undefined) data.user_email = user_email;
-    if (user_role !== undefined) data.user_role = user_role;
-    if (user_department !== undefined) data.user_department = user_department;
-    if (user_status !== undefined) data.user_status = Boolean(user_status);
-    if (user_password) data.user_password = await hashPassword(user_password);
+      const protectedError = protectedEmployeeError(target, req.body);
+      if (protectedError) throw membershipError(400, protectedError);
+      if (user_status !== undefined && typeof user_status !== "boolean") throw membershipError(400, "Invalid status");
+      if (user_email !== undefined && !isEmail(user_email)) throw membershipError(400, "Invalid email address");
+      if (user_role !== undefined && !CLIENT_ROLES.includes(user_role)) {
+        throw membershipError(400, "Invalid role for a client user");
+      }
 
-    const changed = await tx.user.update({ where: { user_id: userId, tenant_fk: id }, data, select: clientUserSelect });
-    if (user_status === false || user_password || (user_role !== undefined && user_role !== target.user_role) || (user_email !== undefined && user_email !== target.user_email)) {
-      await revokePendingInvitations(tx, id, target.user_email);
-    }
-    return changed;
+      if (user_email && user_email !== target.user_email) {
+        const existing = await tx.user.findUnique({ where: { user_email } });
+        if (existing) {
+          throw membershipError(409, "A user with this email already exists");
+        }
+      }
+
+      const data = {};
+      if (user_name !== undefined) data.user_name = user_name;
+      if (user_email !== undefined) data.user_email = user_email;
+      if (user_role !== undefined) data.user_role = user_role;
+      if (user_department !== undefined) data.user_department = user_department;
+      if (user_status !== undefined) data.user_status = Boolean(user_status);
+      if (passwordHash) data.user_password = passwordHash;
+
+      const changed = await tx.user.update({ where: { user_id: userId, tenant_fk: id }, data, select: clientUserSelect });
+      if (user_status === false || user_password || (user_role !== undefined && user_role !== target.user_role) || (user_email !== undefined && user_email !== target.user_email)) {
+        await revokePendingInvitations(tx, id, target.user_email);
+      }
+      return changed;
     });
 
     res.status(200).json({ success: true, message: "User updated successfully", data: user });
@@ -376,15 +380,15 @@ export const deleteTenantUser = async (req, res) => {
     const { id, userId } = req.params;
 
     await withMembership(prisma, id, async tx => {
-    const target = await tx.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
-    if (!target) {
-      throw membershipError(404, "User not found for this client");
-    }
+      const target = await tx.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
+      if (!target) {
+        throw membershipError(404, "User not found for this client");
+      }
 
-    const protectedError = protectedEmployeeError(target, {}, true);
-    if (protectedError) throw membershipError(400, protectedError);
-    await tx.user.delete({ where: { user_id: userId, tenant_fk: id } });
-    await revokePendingInvitations(tx, id, target.user_email);
+      const protectedError = protectedEmployeeError(target, {}, true);
+      if (protectedError) throw membershipError(400, protectedError);
+      await tx.user.delete({ where: { user_id: userId, tenant_fk: id } });
+      await revokePendingInvitations(tx, id, target.user_email);
     });
 
     res.status(200).json({ success: true, message: "User deleted successfully" });

@@ -10,7 +10,8 @@ export function projectErrors(draft){
   if(draft.project_date&&!Number.isFinite(new Date(draft.project_date).getTime()))errors.project_date="Enter a valid date.";
   return errors;
 }
-export function projectPayload(draft){
-  return {...draft,project_date:draft.project_date?new Date(draft.project_date).toISOString():null,
+export function projectPayload(draft,originalDraft){
+  const values={...draft,project_date:draft.project_date?new Date(draft.project_date).toISOString():null,
     project_type:draft.project_type||null,project_is_active:draft.project_is_active||null};
+  return originalDraft?Object.fromEntries(Object.entries(values).filter(([key])=>draft[key]!==originalDraft[key])):values;
 }

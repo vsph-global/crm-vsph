@@ -7,7 +7,7 @@ test("account draft preserves existing editable fields and nested addresses",()=
   assert.equal(draft.billing_city,"Delhi");
   assert.equal(draft.shipping_zip,"001");
   assert.equal(accountTypeLabel(draft.account_type),"Competitor");
-  assert.equal(accountPayload(draft,"current",true).account_owner_fk,undefined);
+  assert.equal(accountPayload(draft,"current",draft).account_owner_fk,undefined);
   assert.equal(accountPayload(accountDraft(),"current",false).account_owner_fk,"current");
 });
 test("validation preserves optional type and existing email and phone rules",()=>{
@@ -21,4 +21,12 @@ test("billing copy replaces only shipping fields, including empty fields",()=>{
   assert.equal(next.shipping_zip,"");
   assert.equal(next.account_name,"Company");
   assert.equal(draft.shipping_city,"Mumbai");
+});
+
+test("account edits omit untouched nullable and numeric fields and replace only the changed address group",()=>{
+  const initial=accountDraft({account_name:"Original",account_account_status:null,account_employees_size:0,account_annual_revenue:"0.00",account_billing_address:[{billing_city:"Delhi",billing_street:"Original street"}],account_shipping_address:[{shipping_zip:"001"}]});
+  assert.deepEqual(accountPayload({...initial,account_name:"Renamed"},"actor",initial),{account_name:"Renamed"});
+  assert.deepEqual(accountPayload(initial,"actor",initial),{});
+  assert.deepEqual(accountPayload({...initial,billing_city:"Pune"},"actor",initial),{billing_street:"Original street",billing_city:"Pune",billing_state:"",billing_zip:"",billing_country:"",account_city:"",account_country:""});
+  assert.deepEqual(accountPayload({...initial,account_annual_revenue:"0"},"actor",initial),{account_annual_revenue:"0"});
 });

@@ -275,49 +275,49 @@ export const updateEmployee = async (req, res) => {
 
   try {
     const updated = await withMembership(prisma, req.user.tenantFk, async tx => {
-    const issuer = await requireInvitationIssuer(tx, req.user.tenantFk, req.user.id, user_role);
-    const actorIsOwner = issuer.user_is_tenant_owner;
-    const target = await tx.user.findFirst({
-      where: { user_id: userId, tenant_fk: req.user.tenantFk },
-    });
-    if (!target) {
-      throw membershipError(404, "Employee not found.");
-    }
-    if (target.user_is_tenant_owner && !actorIsOwner) {
-      throw membershipError(403, "Only the organization Super Admin can manage the owner account.");
-    }
-    if (target.user_role === "ADMIN" && !target.user_is_tenant_owner && !actorIsOwner) {
-      throw membershipError(403, "Admins cannot manage other admin accounts.");
-    }
-    if (target.user_id === req.user.id && user_status === false) {
-      throw membershipError(400, "You cannot deactivate your own account.");
-    }
-    if (target.user_id === req.user.id && user_role && user_role !== target.user_role) {
-      throw membershipError(400, "You cannot change your own role.");
-    }
-    if (target.user_is_tenant_owner && user_role && user_role !== "ADMIN") {
-      throw membershipError(400, "The organization owner must remain an administrator.");
-    }
-    if (target.user_is_tenant_owner && user_status === false) {
-      throw membershipError(400, "The organization owner cannot be deactivated.");
-    }
+      const issuer = await requireInvitationIssuer(tx, req.user.tenantFk, req.user.id, user_role);
+      const actorIsOwner = issuer.user_is_tenant_owner;
+      const target = await tx.user.findFirst({
+        where: { user_id: userId, tenant_fk: req.user.tenantFk },
+      });
+      if (!target) {
+        throw membershipError(404, "Employee not found.");
+      }
+      if (target.user_is_tenant_owner && !actorIsOwner) {
+        throw membershipError(403, "Only the organization Super Admin can manage the owner account.");
+      }
+      if (target.user_role === "ADMIN" && !target.user_is_tenant_owner && !actorIsOwner) {
+        throw membershipError(403, "Admins cannot manage other admin accounts.");
+      }
+      if (target.user_id === req.user.id && user_status === false) {
+        throw membershipError(400, "You cannot deactivate your own account.");
+      }
+      if (target.user_id === req.user.id && user_role && user_role !== target.user_role) {
+        throw membershipError(400, "You cannot change your own role.");
+      }
+      if (target.user_is_tenant_owner && user_role && user_role !== "ADMIN") {
+        throw membershipError(400, "The organization owner must remain an administrator.");
+      }
+      if (target.user_is_tenant_owner && user_status === false) {
+        throw membershipError(400, "The organization owner cannot be deactivated.");
+      }
 
-    if (user_status !== undefined && typeof user_status !== "boolean") throw membershipError(400, "Invalid status.");
-    const data = {};
-    if (user_name !== undefined) data.user_name = user_name;
-    if (user_role !== undefined) data.user_role = user_role;
-    if (user_department !== undefined) data.user_department = user_department;
-    if (user_status !== undefined) data.user_status = Boolean(user_status);
-    // The owner always keeps full module access.
-    if (modules !== undefined && !target.user_is_tenant_owner) {
-      data.user_module_access = serializeModuleGrants(grantCheck.modules, grantCheck.permissions);
-    }
+      if (user_status !== undefined && typeof user_status !== "boolean") throw membershipError(400, "Invalid status.");
+      const data = {};
+      if (user_name !== undefined) data.user_name = user_name;
+      if (user_role !== undefined) data.user_role = user_role;
+      if (user_department !== undefined) data.user_department = user_department;
+      if (user_status !== undefined) data.user_status = Boolean(user_status);
+      // The owner always keeps full module access.
+      if (modules !== undefined && !target.user_is_tenant_owner) {
+        data.user_module_access = serializeModuleGrants(grantCheck.modules, grantCheck.permissions);
+      }
 
-    const changed = await tx.user.update({ where: { user_id: userId, tenant_fk: req.user.tenantFk }, data });
-    if (user_status === false || (user_role !== undefined && user_role !== target.user_role)) {
-      await revokePendingInvitations(tx, req.user.tenantFk, target.user_email);
-    }
-    return changed;
+      const changed = await tx.user.update({ where: { user_id: userId, tenant_fk: req.user.tenantFk }, data });
+      if (user_status === false || (user_role !== undefined && user_role !== target.user_role)) {
+        await revokePendingInvitations(tx, req.user.tenantFk, target.user_email);
+      }
+      return changed;
     });
 
     const updatedGrants = parseModuleGrants(updated.user_module_access);

@@ -43,7 +43,8 @@ function ProjectForm({isOpen,onClose,onSuccess,projectToEdit}){
     }
     lock.current=true;setBusy(true);
     try{
-      const payload=projectPayload(draft);
+      const payload=projectPayload(draft,projectToEdit?JSON.parse(initial.current):null);
+      if(projectToEdit&&!Object.keys(payload).length){onClose();return;}
       const result=projectToEdit?await api.put("/api/projects/"+projectToEdit.project_id,payload):await api.post("/api/projects",payload);
       if(!result.success){setError(result.message||"Could not save project.");return;}
       toast.success(projectToEdit?"Project updated successfully!":"Project created successfully!");

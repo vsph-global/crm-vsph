@@ -23,3 +23,12 @@ test("relation search keeps exact IDs and missing contextual records",()=>{
  assert.deepEqual(relationOptions(records,"b","other").map(x=>x.id),["b"]);
  assert.deepEqual(relationOptions(records,"context","other").map(x=>x.id),["context"]);
 });
+
+test("opportunity edits preserve untouched precise dates, relationship IDs and commercial values",()=>{
+  const initial=opportunityDraft({opportunity_name:"Original",opportunity_owner_fk:"owner",opportunity_close_date:"2027-01-01T12:34:56.789Z",opportunity_pitched_at:"2026-12-15T19:21:00Z",opportunity_value:"5.25",opportunity_currency:"INR",opportunity_account_fk:"hidden-account"});
+  assert.deepEqual(opportunityPayload({...initial,opportunity_name:"Renamed"},initial),{opportunity_name:"Renamed"});
+  assert.deepEqual(opportunityPayload(initial,initial),{});
+  assert.deepEqual(opportunityPayload({...initial,opportunity_account_fk:""},initial),{opportunity_account_fk:""});
+  assert.deepEqual(opportunityPayload({...initial,opportunity_value:""},initial),{opportunity_value:"",opportunity_currency:""});
+  assert.deepEqual(opportunityPayload({...initial,opportunity_value:"0"},initial),{opportunity_value:"0",opportunity_currency:"INR"});
+});

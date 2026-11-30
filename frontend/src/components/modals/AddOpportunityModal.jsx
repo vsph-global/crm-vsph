@@ -67,7 +67,8 @@ function OpportunityForm({isOpen,onClose,onSuccess,opportunityToEdit,defaultAcco
     }
     lock.current=true;setBusy(true);
     try{
-      const payload=opportunityPayload(draft);
+      const payload=opportunityPayload(draft,opportunityToEdit?JSON.parse(initial.current):null);
+      if(opportunityToEdit&&!Object.keys(payload).length){onClose();return;}
       const response=opportunityToEdit?await api.put("/api/opportunities/"+opportunityToEdit.opportunity_id,payload):await api.post("/api/opportunities",payload);
       if(!response.success){setError(response.message||"Could not save opportunity.");return;}
       toast.success(opportunityToEdit?"Opportunity updated!":"Opportunity created!");

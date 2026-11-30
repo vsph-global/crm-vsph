@@ -32,7 +32,19 @@ export function accountTypeLabel(value) {
   const normalized=String(value||"").trim().toUpperCase();
   return normalized==="COMPETITER"?"Competitor":normalized?normalized[0]+normalized.slice(1).toLowerCase():"";
 }
-export function accountPayload(draft,ownerId,editing) {
-  // An edit is not an ownership or hierarchy reassignment.
-  return {...draft,...(!editing?{account_owner_fk:ownerId}:{})};
+export function accountPayload(draft,ownerId,originalDraft) {
+  if (!originalDraft) return {...draft,account_owner_fk:ownerId};
+  // The API replaces whole address groups. Send one group only when changed.
+  const payload=Object.fromEntries(Object.entries(draft).filter(([key,value])=>!key.startsWith("billing_")&&!key.startsWith("shipping_")&&value!==originalDraft[key]));
+  for(const prefix of ["billing","shipping"]){
+    const keys=addressFields.map(field=>prefix+"_"+field);
+    if(keys.some(key=>draft[key]!==originalDraft[key])){
+      for(const key of keys)payload[key]=draft[key];
+      if(prefix==="billing"){
+        payload.account_city=draft.account_city;
+        payload.account_country=draft.account_country;
+      }
+    }
+  }
+  return payload;
 }

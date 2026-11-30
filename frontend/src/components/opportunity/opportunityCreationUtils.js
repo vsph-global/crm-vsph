@@ -29,8 +29,16 @@ export function opportunityErrors(draft){
   }
   return errors;
 }
-export function opportunityPayload(draft){
-  return {...draft,opportunity_currency:draft.opportunity_value===""?"":draft.opportunity_currency.toUpperCase()};
+export function opportunityPayload(draft,originalDraft){
+  const values={...draft,opportunity_currency:draft.opportunity_value===""?"":draft.opportunity_currency.toUpperCase()};
+  if(!originalDraft)return values;
+  const payload=Object.fromEntries(Object.entries(values).filter(([key])=>draft[key]!==originalDraft[key]));
+  // Amount and currency are one commercial value.
+  if(Object.hasOwn(payload,"opportunity_value")||Object.hasOwn(payload,"opportunity_currency")){
+    payload.opportunity_value=values.opportunity_value;
+    payload.opportunity_currency=values.opportunity_currency;
+  }
+  return payload;
 }
 export function relationOptions(records,selected,query=""){
   const matches=records.filter(record=>record.id===selected||record.name.toLowerCase().includes(query.trim().toLowerCase()));

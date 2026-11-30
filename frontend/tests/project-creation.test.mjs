@@ -19,3 +19,10 @@ test("whitespace-only location and invalid date are rejected; empty date stays n
   assert.deepEqual(Object.keys(projectErrors({...projectDraft(),project_location:" ",project_date:"invalid"})),["project_location","project_date"]);
   assert.equal(projectPayload(projectDraft()).project_date,null);
 });
+
+test("project edits do not rewrite untouched timestamps or nullable fields",()=>{
+  const initial=projectDraft({project_location:"Pune",project_date:"2027-01-15T12:34:56Z",project_type:null,project_is_active:null});
+  assert.deepEqual(projectPayload({...initial,project_location:"Delhi"},initial),{project_location:"Delhi"});
+  assert.deepEqual(projectPayload(initial,initial),{});
+  assert.deepEqual(projectPayload({...initial,project_date:""},initial),{project_date:null});
+});

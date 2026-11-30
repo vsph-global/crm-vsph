@@ -181,6 +181,10 @@ test("login, spoofing, expiry, revocation, tenant isolation and role boundaries"
       assert.equal((await write("PUT", `/api/tenants/${tenantA.tenant_id}/users/${adminA.user_id}`, headers)).status, 403);
     }
     const platformAuth = { Authorization: `Bearer ${platformToken}` };
+    const pendingBefore=await prisma.invitation.findFirst({where:{tenant_fk:tenantA.tenant_id,invitation_email:invitedEmail,invitation_status:"PENDING"}});
+    assert.ok(pendingBefore);
+    assert.equal((await write("PATCH",`/api/organization/employees/${invited.user_id}`,auth,{user_role:"SALES"})).status,200);
+    assert.equal((await prisma.invitation.findUnique({where:{invitation_id:pendingBefore.invitation_id}})).invitation_status,"REVOKED");
     assert.equal((await write("PUT", `/api/tenants/${tenantA.tenant_id}/users/${userB.user_id}`, platformAuth)).status, 404);
     assert.equal((await write("PUT", `/api/tenants/${tenantA.tenant_id}/users/${adminA.user_id}`, platformAuth, { user_role: "SUPER_ADMIN" })).status, 400);
     assert.equal((await prisma.user.findUnique({ where: { user_id: adminA.user_id } })).user_role, "ADMIN");
@@ -228,6 +232,14 @@ test("login, spoofing, expiry, revocation, tenant isolation and role boundaries"
       assert.equal(notifications.length,1);
       assert.equal(notifications[0].url,"https://api.resend.com/emails");
       assert.equal(notifications[0].body.includes(syntheticPassword),false);
+      const directPath=`/api/tenants/${tenantB.tenant_id}/users`;
+      const directAdmin=(name,status=true)=>({user_name:"Synthetic "+name,user_email:email(name),user_password:syntheticPassword,user_role:"ADMIN",user_status:status});
+      assert.equal((await write("POST",directPath,platformAuth,directAdmin("inactive-owner",false))).status,400);
+      assert.equal(await prisma.user.count({where:{tenant_fk:tenantB.tenant_id,user_role:"ADMIN"}}),0);
+      const admins=await Promise.all([write("POST",directPath,platformAuth,directAdmin("first-admin")),write("POST",directPath,platformAuth,directAdmin("second-admin"))]);
+      assert.deepEqual(admins.map(r=>r.status),[201,201]);
+      assert.equal(await prisma.user.count({where:{tenant_fk:tenantB.tenant_id,user_is_tenant_owner:true,user_status:true}}),1);
+      assert.equal(notifications.length,3);
     }finally{
       globalThis.fetch=savedFetch;
       if(savedResendKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=savedResendKey;

@@ -5,6 +5,7 @@ import {
   sanitizeTenantCode,
 } from "../lib/onboarding.logic.js";
 import { createInvitation, inviteUrlFor } from "./invitation.service.js";
+import { withMembership } from "../lib/membershipWrites.js";
 import { sendInvitationEmail } from "./email.service.js";
 import { upsertCrmEntitlement } from "./entitlement.service.js";
 
@@ -38,8 +39,8 @@ const uniqueTenantCode = async (preferredCode, externalId) => {
   return `${base}-${Date.now().toString(36).toUpperCase()}`;
 };
 
-const findOwner = (tenantId) =>
-  prisma.user.findFirst({
+const findOwner = (tx, tenantId) =>
+  tx.user.findFirst({
     where: {
       tenant_fk: tenantId,
       OR: [{ user_is_tenant_owner: true }, { user_role: "ADMIN" }],
@@ -134,114 +135,56 @@ export const provisionOrganization = async (payload) => {
     });
   }
 
-  let admin = null;
   let devInviteUrl;
-
-  const existingOwner = await findOwner(tenant.tenant_id);
-  if (existingOwner) {
-    admin = {
-      userId: existingOwner.user_id,
-      email: existingOwner.user_email,
-      status: existingOwner.user_password ? "ACTIVE" : "PENDING",
-    };
-
-    // A retry after a failed delivery or expiry must still leave a usable link.
-    if (!existingOwner.user_password) {
-      const { invitation, token, reused } = await createInvitation({
-        tenantFk: tenant.tenant_id,
-        email: existingOwner.user_email,
-        role: "ADMIN",
-        source: "central_provisioning",
-        invitedBy: "apps.vsph.in",
-        reusePending: true,
-      });
-      admin.invitationStatus = invitation.invitation_status;
-      admin.invitationReused = reused;
-      if (token) {
-        const inviteUrl = inviteUrlFor(token);
-        try {
-          const delivery = await sendInvitationEmail({
-            to: existingOwner.user_email,
-            name: existingOwner.user_name,
-            organizationName: tenant.tenant_name,
-            inviteUrl,
-          });
-          if (!isProduction() && delivery.devInviteUrl) devInviteUrl = delivery.devInviteUrl;
-        } catch (error) {
-          warnings.push(`Invitation email could not be delivered: ${error.message}`);
-          if (!isProduction()) devInviteUrl = inviteUrl;
-        }
+  // Central provisioning and direct support share the first-administrator lock.
+  const membership = await withMembership(prisma, tenant.tenant_id, async tx => {
+    let user = await findOwner(tx, tenant.tenant_id);
+    if (!user) {
+      if (!value.primaryAdminEmail) {
+        warnings.push("No primaryAdminEmail supplied; no client super admin was provisioned.");
+        return { admin: null };
       }
-    }
-  } else if (!value.primaryAdminEmail) {
-    warnings.push("No primaryAdminEmail supplied; no client super admin was provisioned.");
-  } else {
-    let user = await prisma.user.findUnique({
-      where: { user_email: value.primaryAdminEmail },
-    });
-
-    if (user && user.user_role === "SUPER_ADMIN") {
-      warnings.push("Primary admin email belongs to an internal account; it was not linked.");
-      admin = { email: value.primaryAdminEmail, status: "CONFLICT" };
-    } else if (user && user.tenant_fk && user.tenant_fk !== tenant.tenant_id) {
-      warnings.push("Primary admin email is already linked to another organization.");
-      admin = { email: value.primaryAdminEmail, status: "CONFLICT" };
-    } else {
+      user = await tx.user.findUnique({ where: { user_email: value.primaryAdminEmail } });
+      if (user && (user.user_role === "SUPER_ADMIN" || (user.tenant_fk && user.tenant_fk !== tenant.tenant_id))) {
+        warnings.push(user.user_role === "SUPER_ADMIN"
+          ? "Primary admin email belongs to an internal account; it was not linked."
+          : "Primary admin email is already linked to another organization.");
+        return { admin: { email: value.primaryAdminEmail, status: "CONFLICT" } };
+      }
       if (user) {
-        user = await prisma.user.update({
-          where: { user_id: user.user_id },
-          data: {
-            tenant_fk: tenant.tenant_id,
-            user_role: "ADMIN",
-            user_is_tenant_owner: true,
-          },
+        user = await tx.user.update({
+          where: { user_id: user.user_id, tenant_fk: user.tenant_fk, user_role: user.user_role },
+          data: { tenant_fk: tenant.tenant_id, user_role: "ADMIN", user_is_tenant_owner: true },
         });
       } else {
-        user = await prisma.user.create({
+        user = await tx.user.create({
           data: {
             user_name: value.primaryAdminName || value.primaryAdminEmail.split("@")[0],
-            user_email: value.primaryAdminEmail,
-            user_password: null,
-            user_status: false,
-            user_role: "ADMIN",
-            user_is_tenant_owner: true,
-            tenant_fk: tenant.tenant_id,
+            user_email: value.primaryAdminEmail, user_password: null, user_status: false,
+            user_role: "ADMIN", user_is_tenant_owner: true, tenant_fk: tenant.tenant_id,
           },
         });
       }
-
-      const { invitation, token, reused } = await createInvitation({
-        tenantFk: tenant.tenant_id,
-        email: value.primaryAdminEmail,
-        role: "ADMIN",
-        source: "central_provisioning",
-        invitedBy: "apps.vsph.in",
-        reusePending: true,
+    }
+    const admin = { userId: user.user_id, email: user.user_email, status: user.user_password ? "ACTIVE" : "PENDING" };
+    if (user.user_password) return { admin };
+    const { invitation, token, reused } = await createInvitation({
+      tenantFk: tenant.tenant_id, email: user.user_email, role: "ADMIN",
+      source: "central_provisioning", invitedBy: "apps.vsph.in", reusePending: true, tx,
+    });
+    return { admin: { ...admin, invitationStatus: invitation.invitation_status, invitationReused: reused }, token, name: user.user_name };
+  });
+  const { admin } = membership;
+  if (membership.token) {
+    const inviteUrl = inviteUrlFor(membership.token);
+    try {
+      const delivery = await sendInvitationEmail({
+        to: admin.email, name: membership.name, organizationName: tenant.tenant_name, inviteUrl,
       });
-
-      admin = {
-        userId: user.user_id,
-        email: user.user_email,
-        status: user.user_password ? "ACTIVE" : "PENDING",
-        invitationStatus: invitation.invitation_status,
-        invitationReused: reused,
-      };
-
-      if (token) {
-        const inviteUrl = inviteUrlFor(token);
-        try {
-          const delivery = await sendInvitationEmail({
-            to: value.primaryAdminEmail,
-            name: value.primaryAdminName,
-            organizationName: tenant.tenant_name,
-            inviteUrl,
-          });
-          if (!isProduction() && delivery.devInviteUrl) devInviteUrl = delivery.devInviteUrl;
-        } catch (error) {
-          warnings.push(`Invitation email could not be delivered: ${error.message}`);
-          if (!isProduction()) devInviteUrl = inviteUrl;
-        }
-      }
+      if (!isProduction() && delivery.devInviteUrl) devInviteUrl = delivery.devInviteUrl;
+    } catch (error) {
+      warnings.push(`Invitation email could not be delivered: ${error.message}`);
+      if (!isProduction()) devInviteUrl = inviteUrl;
     }
   }
 

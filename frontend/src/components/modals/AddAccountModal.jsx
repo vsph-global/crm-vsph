@@ -53,7 +53,8 @@ function AccountForm({isOpen,onClose,onSuccess,accountToEdit}) {
     lock.current=true;
     setLoading(true);
     try {
-      const payload=accountPayload(draft,ownerId,Boolean(accountToEdit));
+      const payload=accountPayload(draft,ownerId,accountToEdit?JSON.parse(initial.current):null);
+      if(accountToEdit&&!Object.keys(payload).length){onClose();return;}
       const result=accountToEdit ? await api.put("/api/accounts/"+accountToEdit.account_id,payload) : await api.post("/api/accounts",payload);
       if(!result.success){setError(result.message||"Could not save account.");return;}
       toast.success(accountToEdit?"Account updated successfully!":"Account created successfully!");
