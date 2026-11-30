@@ -145,7 +145,7 @@ export default function Projects() {
       if(!response?.success)throw Error("Delete request rejected");
       // Legacy API does not report affected rows. Do not assert a deletion count.
       setSelection([]);setRevision(value=>value+1);
-      toast.success("Delete request completed. Project list refreshed.");
+      toast.success("Delete request accepted. Refreshing project list.");
     }catch{
       setRevision(value=>value+1);
       toast.error("Could not confirm deletion. Check the refreshed list.");
@@ -161,7 +161,7 @@ export default function Projects() {
         {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newProject}><Plus size={18} aria-hidden="true"/> New project</button>}
       </div>
     </header>
-    <div className="cl-toolbar"><div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search projects" placeholder="Search projects…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)</div>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16}/></button>}</div>}/>
+    <div className="cl-toolbar"><div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search projects" placeholder="Search projects…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div></div>
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteProjects(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
       <table className="cl-table pl-table" data-selectable={canSelect} aria-label="Projects" role="table">
