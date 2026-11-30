@@ -18,11 +18,11 @@ export function makeDashboardFixture(role="bde",scenario="populated") {
     {id:"opp-3",title:"Operations consulting",account:"Oakline Systems",stage:"PITCH_DONE",close:"Dec 9",urgent:false},
   ];
   const activity=empty?[]:[
-    {id:"event-1",type:"call",title:"Discovery call logged",detail:"Meridian Hospitality",time:"10:42 AM"},
-    {id:"event-2",type:"opportunity",title:"Opportunity created",detail:"Northstar Technologies",time:"10:15 AM"},
-    {id:"event-3",type:"task",title:"Task completed",detail:"Cedar Analytics",time:"9:48 AM"},
-    {id:"event-4",type:"contact",title:"Contact added",detail:"Oakline Systems",time:"9:20 AM"},
+    {id:"event-1",type:"call",title:"Discovery call logged",detail:"Meridian Hospitality",occurredAt:"2026-11-30T05:12:00Z"},
+    {id:"event-2",type:"opportunity",title:"Opportunity created",detail:"Northstar Technologies",occurredAt:"2026-11-30T04:45:00Z"},
+    {id:"event-3",type:"task",title:"Task completed",detail:"Cedar Analytics",occurredAt:"2026-11-30T04:18:00Z"},
+    {id:"event-4",type:"contact",title:"Contact added",detail:"Oakline Systems",occurredAt:"2026-11-29T03:50:00Z"},
   ];
   const restricted=scenario==="restricted";
-  return {daily,tasks:restricted?null:tasks,pipeline:restricted?null:pipeline,opportunities:restricted?null:opportunities,activity,role,restricted,asOf:"30 November 2026"};
+  return {daily,tasks:restricted?null:tasks,pipeline:restricted?null:pipeline,opportunities:restricted?null:opportunities,activity,activityClock:"2026-11-30T05:30:00Z",role,restricted,asOf:"30 November 2026"};
 }

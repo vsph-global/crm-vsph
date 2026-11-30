@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDashboardFixture } from "../src/dev/dashboardPreviewFixtures.js";
-import { dashboardPeriod, filterDashboardTasks, completeDashboardTask, undoDashboardTask } from "../src/components/dashboard/dashboardModel.js";
+import { dashboardPeriod, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints } from "../src/components/dashboard/dashboardModel.js";
 
 test("each period reconciles plotted totals and previous period",()=>{
   for(const role of ["bde","admin"])for(const days of [7,30,90]){
@@ -40,4 +40,24 @@ test("all tasks retain completed rows; undo restores the exact synthetic state",
   assert.deepEqual(undone,original);
   assert.equal(undoDashboardTask(undone,"task-1"),undone);
   assert.deepEqual(undoDashboardTask(completeDashboardTask(undone,"task-1"),"task-1"),original);
+});
+
+test("KPI trends reconcile every metric and period; chart geometry is bounded",()=>{
+  for(const role of ["bde","admin"])for(const days of [7,30,90]){
+    const {metrics,series}=dashboardPeriod(makeDashboardFixture(role).daily,days);
+    for(const metric of Object.values(metrics)){
+      assert.equal(metric.trend.length,series.length);
+      assert.equal(metric.trend.reduce((a,b)=>a+b,0),metric.value);
+      assert.ok(sparklinePoints(metric.trend).every(([x,y])=>x>=2&&x<=98&&y>=3&&y<=29));
+    }
+  }
+  assert.equal(smoothLine([[0,4],[10,2]]),"M0 4 C5 4 5 2 10 2");
+  assert.equal(smoothLine([]),"");
+});
+test("completion records supplied synthetic timestamp and undo removes it",()=>{
+  const original=makeDashboardFixture();
+  const stamp="2026-11-30T05:31:20Z";
+  const next=completeDashboardTask(original,"task-1",stamp);
+  assert.equal(next.activity[0].occurredAt,stamp);
+  assert.deepEqual(undoDashboardTask(next,"task-1"),original);
 });

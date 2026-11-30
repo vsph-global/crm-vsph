@@ -18,7 +18,7 @@ test('real shell, all panels, date range, pipeline and task actions',async({page
   await page.getByRole('button',{name:'Clear filter'}).click();
   await page.getByRole('button',{name:'Overdue',exact:true}).click();
   await page.getByRole('checkbox',{name:'Complete task: Follow up on discovery call'}).click();
-  await expect(page.getByText('No tasks in this view.')).toBeVisible();
+  await expect(page.getByText('No overdue tasks — you’re caught up.')).toBeVisible();
   await page.getByRole('button',{name:'Completed',exact:true}).click();
   await expect(page.locator('.db-task-list').getByText('Follow up on discovery call',{exact:true})).toBeVisible();
   expect(backendRequests).toEqual([]);
@@ -29,6 +29,7 @@ for(const width of [1920,1440,768,390])test('responsive '+width,async({page})=>{
   await page.goto('/dev/dashboard-preview');
   await expect(page.getByRole('heading',{name:'Sales dashboard'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(await page.locator('.db-shell-main').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await expect(page.locator('.db-root')).toBeVisible();
 });
 test('scenario states and role',async({page})=>{
@@ -67,7 +68,7 @@ for(const reducedMotion of ['no-preference','reduce'])test('task motion, selecti
   await page.getByRole('button',{name:'Overdue',exact:true}).click();
   await check.click();
   await expect(page.getByRole('button',{name:'Overdue',exact:true})).toBeFocused();
-  await expect(page.getByText('No tasks in this view.')).toBeVisible();
+  await expect(page.getByText('No overdue tasks — you’re caught up.')).toBeVisible();
   if(reducedMotion==='reduce')await expect(page.locator('.db-period .db-selection-indicator')).toHaveCSS('transition-duration','0s');
 });
 test('chart readout remains dismissible and targets do not overlap',async({page})=>{
@@ -84,5 +85,33 @@ test('chart readout remains dismissible and targets do not overlap',async({page}
   await page.getByRole('button',{name:'Next chart date'}).click();
   await expect(page.locator('.db-chart-tooltip')).toBeVisible();
   await page.getByRole('button',{name:'Clear chart selection'}).click();
+  await expect(page.locator('.db-chart-tooltip')).toHaveCount(0);
+});
+
+test('compact KPI trends, exact values, progress, undo and timeline',async({page})=>{
+  await page.goto('/dev/dashboard-preview');
+  await expect(page.locator('.db-sparkline')).toHaveCount(4);
+  await expect(page.locator('.db-kpi-value').first()).toHaveText('145');
+  const path=await page.locator('.db-sparkline path').first().getAttribute('d');
+  await page.getByRole('button',{name:'30D',exact:true}).click();
+  await expect(page.locator('.db-sparkline path').first()).not.toHaveAttribute('d',path);
+  await page.getByRole('button',{name:'7D',exact:true}).click();
+  await expect(page.locator('.db-kpi-value').first()).toHaveText('145');
+  const check=page.getByRole('checkbox',{name:'Complete task: Follow up on discovery call'});
+  await check.click();
+  await expect(page.getByRole('progressbar',{name:'Work queue completion'})).toHaveAttribute('value','1');
+  await expect(page.locator('.db-timeline time').first()).toHaveAttribute('datetime',/^2026-11-30T/);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(check).not.toBeChecked();
+  await expect(page.getByRole('progressbar',{name:'Work queue completion'})).toHaveAttribute('value','0');
+  await expect(page.getByRole('columnheader',{name:'Close date'})).toBeVisible();
+});
+
+test('range switching resets pinned chart selection without remounting the chart',async({page})=>{
+  await page.goto('/dev/dashboard-preview');
+  await page.getByRole('button',{name:'Next chart date'}).click();
+  await expect(page.locator('.db-chart-tooltip')).toBeVisible();
+  await page.getByRole('button',{name:'30D',exact:true}).click();
+  await page.getByRole('button',{name:'7D',exact:true}).click();
   await expect(page.locator('.db-chart-tooltip')).toHaveCount(0);
 });

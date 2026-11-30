@@ -2,16 +2,24 @@ import { useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { STAGES } from './dashboardStages.js';
+import { smoothLine } from './dashboardModel.js';
+import { useChangeMotion } from './useChangeMotion.js';
 const stageInfo = stage => STAGES[stage] || {label:stage.replaceAll('_',' '),color:'#64748B'};
 const fmt = value => new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z'));
 
 export function OutreachChart({series,days}) {
   const gradient=useId();
   const targets=useRef(null);
-  const [hover,setHover]=useState(null);
-  const [focused,setFocused]=useState(null);
-  const [pinned,setPinned]=useState(null);
+  const [selection,setSelection]=useState({days,hover:null,focused:null,pinned:null});
+  const visible=selection.days===days?selection:{days,hover:null,focused:null,pinned:null};
+  if(selection.days!==days)setSelection(visible);
+  const {hover,focused,pinned}=visible;
+  function setPart(key,value){setSelection(previous=>{const base=previous.days===days?previous:{days,hover:null,focused:null,pinned:null};return {...base,[key]:typeof value==='function'?value(base[key]):value};});}
+  const setHover=value=>setPart('hover',value);
+  const setFocused=value=>setPart('focused',value);
+  const setPinned=value=>setPart('pinned',value);
   const active=hover??focused??pinned;
+  const lineRef=useChangeMotion(days,'chart');
   const lastIndex=series.length-1;
   const readout=active===null?null:series[active];
   function dismiss(){setHover(null);setFocused(null);setPinned(null);}
@@ -21,22 +29,22 @@ export function OutreachChart({series,days}) {
   const ceiling=step*4;
   const x=i=>i*600/Math.max(1,series.length-1);
   const y=v=>200-190*v/ceiling;
-  const line=key=>series.map((row,i)=>(i?'L':'M')+x(i)+' '+y(row[key])).join(' ');
+  const line=key=>smoothLine(series.map((row,i)=>[x(i),y(row[key])]));
   const area=line('current')+' L600 200 L0 200 Z';
   const total=series.reduce((s,r)=>s+r.current,0);
   const prior=series.reduce((s,r)=>s+r.prior,0);
   const peak=series.reduce((a,b)=>b.current>a.current?b:a,series[0]);
   return <div className="db-chart-body">
-    <div className="db-chart-top"><div><strong className="db-chart-number">{total.toLocaleString('en-IN')}</strong><span className="db-muted"> calls logged</span></div><div className="db-chart-legend"><span><i style={{background:'var(--db-blue)'}}/>Current period</span><span><i style={{background:'var(--db-teal)'}}/>Previous period</span></div></div>
+    <div className="db-chart-top"><span className="db-chart-unit">{days===7?'Calls per day':days===30?'Calls per 3 days':'Calls per 10 days'}</span><div className="db-chart-legend"><span><i style={{background:'var(--db-blue)'}}/>Current period</span><span><i/>Previous period</span></div></div>
     <div className="db-chart-layout">
       <div className="db-axis" aria-hidden="true">{[4,3,2,1,0].map(n=><span key={n} style={{top:(y(n*step)/210*100)+'%'}}>{n*step}</span>)}</div>
       <div className="db-plot">
         <svg viewBox="0 0 600 210" preserveAspectRatio="none" role="img" aria-label={'Calls logged over '+days+' days: '+total+' current, '+prior+' previous'}>
-          <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--db-blue)" stopOpacity=".24"/><stop offset="100%" stopColor="var(--db-blue)" stopOpacity=".015"/></linearGradient></defs>
+          <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--db-blue)" stopOpacity=".17"/><stop offset="100%" stopColor="var(--db-blue)" stopOpacity=".025"/></linearGradient></defs>
           {[0,1,2,3,4].map(n=><line key={n} x1="0" x2="600" y1={y(n*step)} y2={y(n*step)} stroke="var(--db-gridline)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>)}
-          <path d={area} fill={'url(#'+gradient+')'}/>
+          <g ref={lineRef}><path d={area} fill={'url(#'+gradient+')'}/>
           <path d={line('prior')} stroke="var(--db-teal)" strokeWidth="1.7" strokeDasharray="5 5" fill="none" vectorEffect="non-scaling-stroke"/>
-          <path d={line('current')} stroke="var(--db-blue)" strokeWidth="2.5" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke"/>
+          <path d={line('current')} stroke="var(--db-blue)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke"/></g>
           {active!==null&&<line x1={x(active)} x2={x(active)} y1="0" y2="200" stroke="#64748B" strokeDasharray="3 4" vectorEffect="non-scaling-stroke"/>}
         </svg>
         <div ref={targets} className="db-chart-targets" onPointerLeave={()=>setHover(null)}>
@@ -45,15 +53,15 @@ export function OutreachChart({series,days}) {
             const left=i===0?0:(i-.5)/Math.max(1,last)*100;
             const width=last===0?100:(i===0||i===last ? .5:1)/last*100;
             return <button type="button" key={row.start} className="db-chart-target" style={{left:left+'%',width:width+'%'}} aria-label={fmt(row.start)+(row.end!==row.start?' to '+fmt(row.end):'')+': '+row.current+' calls, '+row.prior+' previous'} aria-pressed={pinned===i} onPointerEnter={e=>{if(e.pointerType!=='touch')setHover(i);}} onFocus={()=>setFocused(i)} onBlur={()=>setFocused(null)} onClick={()=>setPinned(p=>p===i?null:i)} onKeyDown={e=>{if(e.key==='Escape')dismiss();else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const next=Math.max(0,Math.min(lastIndex,i+(e.key==='ArrowRight'?1:-1)));targets.current?.querySelectorAll('button')[next]?.focus();}}}>
-              <span className="db-point" style={{left:i===0?'0%':i===last?'100%':'50%',top:(y(row.current)/210*100)+'%',opacity:active===i||i===last?1:0}}/>
+              <span className="db-point" data-active={active===i} style={{left:i===0?'0%':i===last?'100%':'50%',top:(y(row.current)/210*100)+'%',opacity:active===i||i===last?1:0}}/>
             </button>;
           })}
         </div>
-        <div className="db-x-axis" aria-hidden="true">{series.map((row,i)=><span key={row.start} className={i%2&&series.length>7?'db-mobile-hide':''}>{fmt(row.start)}</span>)}</div>
+        <div className="db-x-axis" aria-hidden="true">{series.map((row,i)=><span key={row.start} style={{left:(100*i/Math.max(1,lastIndex))+'%'}} data-edge={i===0?'start':i===lastIndex?'end':'middle'} className={i!==lastIndex&&i%2===1?'db-mobile-hide':''}>{fmt(row.start)}</span>)}</div>
       </div>
     </div>
     <div className="db-chart-readout"><div className="db-chart-readout-content" aria-live="polite">{readout?<div className="db-chart-tooltip"><strong>{fmt(readout.start)}{readout.end!==readout.start?' – '+fmt(readout.end):''}</strong><span>Current: <b>{readout.current}</b></span><span>Previous: <b>{readout.prior}</b></span></div>:<span className="db-muted">Select a date to compare activity.</span>}</div><div className="db-chart-nav" role="group" aria-label="Chart date navigation"><button type="button" onClick={()=>moveSelection(-1)} aria-label="Previous chart date" disabled={active===0}><ChevronLeft size={16} aria-hidden="true"/></button><button type="button" onClick={()=>moveSelection(1)} aria-label="Next chart date" disabled={active===lastIndex}><ChevronRight size={16} aria-hidden="true"/></button><button type="button" onClick={dismiss} aria-label="Clear chart selection" aria-disabled={active===null}>Clear</button></div></div>
-    <div className="db-chart-footer"><span>Previous: <b>{prior.toLocaleString('en-IN')}</b></span><span>Peak: <b>{peak.current} calls</b> · {fmt(peak.start)}{peak.end!==peak.start?' – '+fmt(peak.end):''}</span><details><summary>Chart data</summary><table><thead><tr><th>Period</th><th>Current</th><th>Previous</th></tr></thead><tbody>{series.map(row=><tr key={row.start}><td>{fmt(row.start)}{row.end!==row.start?' – '+fmt(row.end):''}</td><td>{row.current}</td><td>{row.prior}</td></tr>)}</tbody></table></details></div>
+    <div className="db-chart-footer"><span>Period total: <b>{total.toLocaleString('en-IN')}</b></span><span>Previous: <b>{prior.toLocaleString('en-IN')}</b></span><span>Peak: <b>{peak.current} calls</b> · {fmt(peak.start)}{peak.end!==peak.start?' – '+fmt(peak.end):''}</span><details><summary>Chart data</summary><table><thead><tr><th>Period</th><th>Current</th><th>Previous</th></tr></thead><tbody>{series.map(row=><tr key={row.start}><td>{fmt(row.start)}{row.end!==row.start?' – '+fmt(row.end):''}</td><td>{row.current}</td><td>{row.prior}</td></tr>)}</tbody></table></details></div>
   </div>;
 }
 
