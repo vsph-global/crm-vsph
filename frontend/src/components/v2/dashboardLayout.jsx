@@ -13,15 +13,15 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
   // Keep the existing shell contract for unrelated CRM routes.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-  }, [contactId]);
+  }, [contactId, compactDashboard]);
 
   return (
     <div className={contactId
       ? "flex min-h-dvh w-full flex-col bg-vsph-grey font-sans"
-      : compactDashboard ? "flex h-dvh w-full min-w-0 flex-col bg-vsph-grey font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
+      : compactDashboard ? "relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-vsph-grey font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
       <Navbar onPreviewExit={onPreviewExit} />
       {previewBanner}
-      <main className={contactId ? "flex-1 min-w-0" : compactDashboard ? "db-shell-main flex-1 min-w-0 min-h-0 overflow-y-auto" : "flex-1 min-h-0 overflow-y-auto"}>
+      <main className={contactId ? "flex-1 min-w-0" : compactDashboard ? "db-shell-main flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : "flex-1 min-h-0 overflow-y-auto"}>
         <div className={contactId
           ? "mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-7 py-4 pb-8"
           : compactDashboard ? "min-w-0 px-4 sm:px-6 lg:px-8 py-4 sm:py-5" : "px-6 sm:px-8 lg:px-12 py-6"}>
