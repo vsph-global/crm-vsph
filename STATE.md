@@ -10,9 +10,9 @@ User approved CRM-wide adaptive creation/data-entry modernization and requested 
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-010](docs/tickets/CRM-010-contact-quick-create.md) | IN_REVIEW | Maintainer local ba81053 build/lint, 29 unit + 47 browser PASS; account-linked check and independent review pending |
-| [CRM-011](docs/tickets/CRM-011-contact-advanced-create.md) | IN_PROGRESS | Local 2a8db89 build/lint PASS, 32 workspace + 20 fixture PASS, 49/50 browser; account-list selector corrected, rerun pending |
-| [CRM-012](docs/tickets/CRM-012-account-create-edit.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-010](docs/tickets/CRM-010-contact-quick-create.md) | IN_REVIEW | Maintainer local ba81053 build/lint, 29 unit + 47 browser PASS; account-linked focused rerun PASS at 30b3bc5; independent review pending |
+| [CRM-011](docs/tickets/CRM-011-contact-advanced-create.md) | IN_REVIEW | Local 32 workspace + 20 fixture PASS; browser 49/50 + corrected case 1/1 PASS; integrated rerun/review pending |
+| [CRM-012](docs/tickets/CRM-012-account-create-edit.md) | IN_PROGRESS | Account panel source checkpoint; verify create/edit, permissions and address round-trip |
 | [CRM-013](docs/tickets/CRM-013-opportunity-create-edit.md) | BLOCKED | Wait for CRM-010 |
 | [CRM-014](docs/tickets/CRM-014-project-create-edit.md) | BLOCKED | Wait for CRM-010 |
 | [CRM-015](docs/tickets/CRM-015-campaign-create-edit.md) | BLOCKED | Wait for CRM-010 |

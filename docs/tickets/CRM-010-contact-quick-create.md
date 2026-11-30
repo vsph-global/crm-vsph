@@ -29,7 +29,7 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 - [x] existing contact edit/campaign assignment unchanged.
 - [x] cancel confirms dirty drafts.
 - [x] failed save retains data and prevents duplicate in-flight submissions.
-- [ ] actual CRM list and account context refresh correctly.
+- [x] actual CRM list and account context refresh correctly in isolated preview.
 - [ ] Verify relevant success/failure, keyboard, responsive and restricted-role cases; record actual evidence and review.
 
 ## Verification plan
@@ -54,3 +54,5 @@ Account-linked regression added to development-only synthetic account context du
 
 ## Maintainer local verification — 2a8db89
 Build and strict contact lint PASS; contact workspace 32/32, preview 20/20, browser 49/50. Account-context browser test reached final list assertion after two successful creation interactions, but failed because the same contact name occurs in both the main contact list and related-record sidebar (Playwright strict mode). This is a locator ambiguity; final exact-once list assertions remain unverified. Added named Account contacts region and scoped assertions, without changing record creation or refresh logic. Focused rerun pending. Independent review pending.
+
+Maintainer reran corrected account-detail rapid-entry case at `30b3bc5`: 1/1 PASS (4.9s). The foundation is accepted for continuation; independent review and release gates remain pending. IN_REVIEW retained.

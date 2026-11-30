@@ -1,6 +1,6 @@
 # CRM-011 — Expanded contact workspace and rapid repeat entry
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) maintainer accepted automated checkpoint at ba81053; remaining review/account-linked check tracked in CRM-010
 - Owner/session: Creation experience implementation session
@@ -24,10 +24,10 @@ Refine expanded contact workspace into navigable groups, add live summary and sa
 Global shell, schema/stack migration, production deployment, new dependencies, unapproved role/default changes, unrelated redesigns and duplicate detection. Preserve established contracts and accepted behaviors.
 
 ## Acceptance criteria
-- [ ] Section navigation and field errors remain discoverable.
+- [x] Section navigation and field errors remain discoverable.
 - [ ] all legacy fields round-trip.
-- [ ] quick/expanded mode preserves values and prefills.
-- [ ] repeat entry resets only after successful POST.
+- [x] quick/expanded mode preserves values and prefills.
+- [x] repeat entry resets only after successful POST.
 - [ ] focus restoration and reduced-motion behavior verified.
 - [ ] Verify relevant success/failure, keyboard, responsive and restricted-role cases; record actual evidence and review.
 
@@ -50,3 +50,5 @@ Follow-up: helper/test blob SHA matches isolated tested source (`310d8a10e72006f
 
 ## Maintainer local verification — 2a8db89
 User-supplied PowerShell log: build PASS (856.68 kB chunk warning), strict contact lint PASS, workspace 32/32 PASS, preview fixture 20/20 PASS, browser 49/50 (3.6m). Advanced navigation/live preview and list repeat entry passed. Account-context test failed at final unscoped `getByText` strict-mode assertion; both main list and sidebar matched `Context One`. Added a named region to the existing account contacts tab and scoped exact-one visible assertions for each new contact. No save logic change. Corrected browser test NOT RUN; rerun required. CRM-011 remains IN_PROGRESS pending focused rerun and review; no release approval implied.
+
+Maintainer focused rerun at `30b3bc5`: `npx playwright test --config=playwright.config.mjs --grep "account detail rapid entry"` 1/1 PASS (4.9s). This resolves the sole reported failure from the prior 49/50 browser run; 50/50 across initial run and focused rerun, not a fresh full-suite pass. Source accepted for next slice; final review and integrated rerun remain pending.

@@ -79,3 +79,13 @@
   .creation-advanced-fields .grid-cols-4,.creation-advanced-fields .grid-cols-3,.creation-advanced-fields .grid-cols-2 {grid-template-columns:minmax(0,1fr);}
   .creation-footer .creation-repeat {flex-basis:100%;margin:0;}
 }
+
+/* Account panel: compact essentials with optional progressive sections. */
+.account-creation-fields {min-width:0;border:0;margin:0;}
+.account-creation-section {border-top:1px solid var(--color-border);min-width:0;}
+.account-creation-section summary {cursor:pointer;min-height:44px;padding:12px 0;color:var(--color-vsph-navy);font-weight:600;font-size:14px;}
+.account-address-fields {display:grid;gap:14px;padding:8px 0 16px;}
+.account-creation-fields textarea {width:100%;min-width:0;padding:10px 12px;border:1px solid var(--color-border);border-radius:6px;font-size:14px;resize:vertical;}
+.account-copy-address {color:var(--color-vsph-core-blue);font-size:13px;font-weight:500;min-height:44px;text-align:left;}
+.creation-account-error {margin:16px 24px 0;padding:12px;border:1px solid #fecdd3;border-radius:6px;color:#9f1239;background:#fff1f2;font-size:13px;}
+@media(max-width:420px){.account-creation-fields .creation-field-row {grid-template-columns:minmax(0,1fr);}}
