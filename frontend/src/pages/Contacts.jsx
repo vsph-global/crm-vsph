@@ -9,6 +9,7 @@ import { api } from "../utils/api";
 import { exportCsv } from "../utils/csv";
 import AddContactModal from "../components/modals/AddContactModal";
 import ConDetailView from "../components/ConDetailView";
+import { ContactSkeleton } from "../components/contact/ContactMotion";
 import { canDoAction } from "../utils/modules";
 import toast from "react-hot-toast";
 
@@ -43,7 +44,11 @@ const Contacts = () => {
     let active = true;
     const endpoint = contactCode ? "/api/contacts/by-code/" + encodeURIComponent(contactCode) : "/api/contacts/" + encodeURIComponent(legacyId);
     api.get(endpoint).then(result => {
-      if (!result.success || !result.data?.contact_id || !result.data?.contact_code) throw new Error("Contact not found.");
+      if (!result.success || !result.data?.contact_id || !result.data?.contact_code) {
+        const error = new Error("Contact not found.");
+        error.status = 404;
+        throw error;
+      }
       if (active) setResolution({lookup, contact: result.data});
     }).catch(error => {
       if (active) setResolution({lookup, error: error.status === 404 ? "Contact not found." : "Could not load contact."});
@@ -143,9 +148,9 @@ const Contacts = () => {
     return <Navigate replace to={{pathname:"/v2/contacts/"+encodeURIComponent(resolvedContact.contact_code),search:next.toString()}}/>;
   }
   if (lookup && !viewContactId) {
-    return <section className="p-6 text-vsph-navy">
+    return <section className="cw-workspace p-6 text-vsph-navy">
       <button type="button" className="text-vsph-core-blue underline" onClick={() => setViewContactId(null)}>Back to contacts</button>
-      {lookupError ? <div role="alert" className="mt-4">{lookupError} <button type="button" className="underline ml-2" onClick={() => {setResolution(null);setLookupAttempt(v=>v+1);}}>Retry</button></div> : <p role="status" className="mt-4">Loading contact…</p>}
+      {lookupError ? <div role="alert" className="mt-4">{lookupError} <button type="button" className="underline ml-2" onClick={() => {setResolution(null);setLookupAttempt(v=>v+1);}}>Retry</button></div> : <ContactSkeleton view={searchParams.get("contact_view")==="opportunities"?"opportunities":"activity"}/>}
     </section>;
   }
   if (viewContactId) {

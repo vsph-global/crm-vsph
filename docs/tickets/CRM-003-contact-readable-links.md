@@ -30,8 +30,10 @@ Frontend build, scoped lint, contact workspace/preview/motion/browser tests; iso
 
 ## Evidence and review
 - Baseline: b375a2974224c9e492bac54fbbd9f09ec0e6de2d
-- Checks: NOT RUN
+- Implementation: a4965b247c46763904cb2a8734597b9f0aa03661; source diff inspected.
+- Source implementation includes canonical path, UUID fallback, tenant/soft-delete lookup, preview fixture and DB regressions. 
+- Runtime frontend build/lint/browser and backend DB suite: NOT RUN — fresh git ls-remote failed with Could not resolve host: github.com; remote connector cannot execute the application. Independent review pending.
 - Independent review: Pending
 
 ## Handoff
-Next authorized action: implement and verify the route and scoped lookup. Updated: 2026-11-30.
+Next authorized action: fetch the branch locally and verify the route and scoped lookup. Remains IN_PROGRESS until initial runtime checks are recorded. Updated: 2026-11-30.

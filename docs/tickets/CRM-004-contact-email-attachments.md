@@ -30,8 +30,10 @@ Backend npm test with mocked fetch, no live delivery; frontend contact suites, s
 
 ## Evidence and review
 - Baseline: b375a2974224c9e492bac54fbbd9f09ec0e6de2d
-- Checks: NOT RUN
+- Implementation: c7cdc6716c64196f41d985857381436f1665314f; source diff inspected.
+- PASS: Node 22.16.0 `node --test backend/tests/email-attachments.test.js frontend/tests/contact-email-attachments.test.mjs` in isolated sandbox; all four copied source/test blob hashes matched the committed GitHub blobs, 5/5 tests passed. No provider requests or credentials used.
+- Mock transport test and Playwright picker/drop/retry regression authored but NOT RUN. Full build/lint/browser/backend suites NOT RUN — git ls-remote failed with Could not resolve host: github.com. Independent review pending.
 - Independent review: Pending
 
 ## Handoff
-Next authorized action: implement and verify composer-to-provider slice. Updated: 2026-11-30.
+Next authorized action: fetch the branch locally and execute full regression gates; review provider transport and UI. Remains IN_PROGRESS until initial integration checks are recorded. Updated: 2026-11-30.

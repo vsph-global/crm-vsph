@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:contact-workspace": "node --test tests/contact-workspace.test.mjs",
+    "test:contact-workspace": "node --test tests/contact-workspace.test.mjs tests/contact-email-attachments.test.mjs",
     "test:contact-preview": "node --test tests/contact-preview.test.mjs",
     "test:contact-motion": "node --test tests/contact-motion.test.mjs",
     "test:contact-browser": "playwright test --config=playwright.config.mjs",

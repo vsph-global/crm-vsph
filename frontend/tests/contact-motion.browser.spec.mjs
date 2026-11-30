@@ -559,3 +559,29 @@ test("CRM email template preview and simulated send retain drafts on failure",as
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Email sent.",{exact:true})).toBeVisible();
 });
+
+
+test("local file picker and drop target preserve attachments after a failed simulated send",async({page})=>{
+  await page.goto(url);
+  await expect(page.getByRole("heading",{name:/Priya Anjali Kapoor/})).toBeVisible();
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  await dialog.getByLabel("Subject",{exact:true}).fill("Proposal");
+  await dialog.getByLabel("Message",{exact:true}).fill("Synthetic attachment test.");
+  await dialog.locator('input[type="file"]').setInputFiles({name:"proposal.txt",mimeType:"text/plain",buffer:Buffer.from("sample")});
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toBeVisible();
+  const dataTransfer=await page.evaluateHandle(()=>{const data=new DataTransfer();data.items.add(new File(["synthetic"],"notes.txt",{type:"text/plain"}));return data;});
+  await dialog.getByRole("button",{name:/Choose files/}).dispatchEvent("drop",{dataTransfer});
+  await dataTransfer.dispose();
+  await expect(dialog.getByText("notes.txt",{exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Remove notes.txt",exact:true}).click();
+  await expect(dialog.getByText("notes.txt",{exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Send email",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Send email",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await openActivity(page,"Compose email");
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toHaveCount(0);
+});

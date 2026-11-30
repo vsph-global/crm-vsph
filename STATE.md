@@ -9,7 +9,8 @@ Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md)
 - [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_PROGRESS; canonical contact-code route, UUID compatibility and tenant-scoped lookup.
 - [CRM-004](docs/tickets/CRM-004-contact-email-attachments.md) — IN_PROGRESS; transient local attachments through existing Resend transport.
 - Base: upstream and fork main `b375a29` after fast-forward. User authorized both slices; no dependencies between them, shared feature branch requested.
-- Next action: implement, run applicable regression gates and record review evidence. No production email, DB write or deployment.
+- Application source implemented on the feature branch; 5/5 isolated attachment validation tests passed (four source/test blob hashes matched remote). Readable-route DB, mocked transport, full build/lint/browser suites and independent review pending. Checkout blocked in the sandbox by GitHub DNS resolution.
+- Next action: fetch feature branch locally, run applicable regression gates, inspect rendered behavior and record review evidence. No production email, DB write or deployment.
 
 ## Dashboard scroll hotfix (fix/dashboard-scroll-overflow)
 
