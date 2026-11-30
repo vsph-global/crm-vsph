@@ -1185,3 +1185,54 @@ test("contact quick create protects a dirty draft and fits mobile", async ({page
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("contact create preserves account ID and focuses mode controls", async ({page}) => {
+  await page.goto("/dev/contacts-preview?clean=1");
+  const trigger=page.getByRole("button",{name:"New contact",exact:true}).first();
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"New contact",exact:true});
+  await expect(dialog.getByLabel("First name *",{exact:true})).toBeFocused();
+  const account=dialog.getByLabel("Linked account",{exact:true});
+  await account.selectOption("preview-account-meridian");
+  await dialog.getByLabel("Find account",{exact:true}).fill("No match");
+  await expect(account).toHaveValue("preview-account-meridian");
+  await dialog.getByRole("button",{name:"Additional details",exact:true}).click();
+  await expect(dialog.getByRole("button",{name:"Quick view",exact:true})).toBeFocused();
+  await expect(dialog.getByLabel("Linked account",{exact:true})).toHaveValue("preview-account-meridian");
+  await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
+  await expect(dialog.getByText("Enter a first name.",{exact:true})).toBeVisible();
+  await expect(dialog.getByLabel("First name *",{exact:true})).toBeFocused();
+  await dialog.getByRole("button",{name:"Quick view",exact:true}).click();
+  await expect(dialog.getByRole("button",{name:"Additional details",exact:true})).toBeFocused();
+  await expect(account).toHaveValue("preview-account-meridian");
+  page.once("dialog",prompt=>prompt.accept());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("contact create retains a failed draft and retries exactly once", async ({page}) => {
+  await page.goto("/dev/contacts-preview");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("checkbox",{name:"Slow requests"}).check();
+  await page.getByRole("button",{name:"New contact",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New contact",exact:true});
+  await dialog.getByLabel("First name *",{exact:true}).fill("Retry");
+  await dialog.getByLabel("Last name *",{exact:true}).fill("Creation");
+  await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
+  await expect(dialog.getByRole("button",{name:"Saving...",exact:true})).toBeDisabled();
+  await expect(dialog.getByRole("button",{name:"Close",exact:true})).toBeDisabled();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("First name *",{exact:true})).toHaveValue("Retry");
+  await expect(dialog.getByLabel("Last name *",{exact:true})).toHaveValue("Creation");
+  await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Retry Creation",exact:true})).toHaveCount(1);
+});
+
+test("view-only contact preview does not expose the create action", async ({page}) => {
+  await page.goto("/dev/contacts-preview?clean=1&contactAccess=view");
+  await expect(page.getByRole("heading",{name:"Contacts",exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Aisha Verma",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"New contact",exact:true})).toHaveCount(0);
+});

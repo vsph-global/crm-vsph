@@ -37,12 +37,12 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Evidence and review
 - Baseline/implementation revision: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: NOT RUN; container git ls-remote failed DNS resolution. Browser regression authored against existing synthetic preview; red/green runtime not executable in this checkout.
-- Acceptance evidence: Source implementation checkpoint: creation-only native side panel and quick/expanded view reuse existing ContactForm state and submit path; new browser cases authored. Runtime acceptance, all entry-point audit and validation parity still pending.
+- Checks: Node 22.16.0 isolated account-option unit test: initial deliberately incomplete filtering implementation 0/3; corrected helper 3/3 PASS (local copy; full repo suite NOT RUN). Browser regression authored against existing synthetic preview; runtime not executable in this checkout. Fresh git ls-remote failed DNS resolution.
+- Acceptance evidence: Source implementation checkpoint: creation-only native side panel and quick/expanded view reuse existing ContactForm state and submit path; new browser cases authored. Follow-up adds ID-based filtered lookup shared across modes, explicit mode focus, expanded field errors, optional lookup recovery, disabled native controls while saving and view-only synthetic preview. Account detail caller preserves defaultAccountId and refreshes account via its existing success callback. Runtime acceptance, account-linked browser coverage and full build/lint remain pending.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Complete and verify first slice; full runtime checkout unavailable. Inspect expanded-mode keyboard focus/validation and account-linked entry; add failed-save and restricted-role coverage.
+- Remaining work/blockers: Complete and verify first slice; full runtime checkout unavailable. Execute authored expanded-focus, retry and restricted-role browser tests; verify account-linked entry against isolated account fixture or staging. Existing account query is limited to first 100; server search/pagination deferred. No independent review yet.
 - Next authorized action: Pull branch locally, run build/lint and browser regression, fix issues, then record actual evidence before review.
 - Updated: 2026-11-30

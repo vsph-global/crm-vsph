@@ -6,13 +6,19 @@ import "./creationSurface.css";
 export default function CreationSurface({isOpen,onClose,title,headerActions,footer,children,busy=false,expanded=false}) {
   const dialog=useRef(null);
   const titleId=useId();
+  const previousMode=useRef(expanded);
   useLayoutEffect(()=>{
     const node=dialog.current;
     if(!isOpen||!node)return;
-    node.showModal();
+    if(!node.open)node.showModal();
     node.querySelector("[data-creation-initial-focus]")?.focus();
     return ()=>{if(node.open)node.close();};
   },[isOpen]);
+  useLayoutEffect(()=>{
+    if(!isOpen||previousMode.current===expanded)return;
+    previousMode.current=expanded;
+    dialog.current?.querySelector("[data-creation-mode-focus]")?.focus();
+  },[expanded,isOpen]);
   if(!isOpen)return null;
   return <dialog ref={dialog} className="creation-surface" data-expanded={expanded} aria-labelledby={titleId} aria-busy={busy}
     onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>

@@ -17,7 +17,13 @@ const initial = listPreview || options.get("view")==="list" ? "/v2/contacts" :
   (options.get("legacy")==="1" ? "/v2/contacts?contact_id="+selected.id : contactPath(options.get("contact_code")||selected.code))+
   (options.get("contact_view")==="opportunities"?(options.get("legacy")==="1"?"&":"?")+"contact_view=opportunities":"");
 const clean = options.get("clean")==="1";
-configurePreviewIdentity(PREVIEW_SESSION);
+configurePreviewIdentity(options.get("contactAccess")==="view" ? {
+  ...PREVIEW_SESSION,
+  vsph_user_role:"USER",
+  vsph_org_role:"EMPLOYEE",
+  vsph_user_modules:JSON.stringify(["CONTACTS"]),
+  vsph_user_actions:JSON.stringify({CONTACTS:["VIEW"]}),
+} : PREVIEW_SESSION);
 configurePreviewApi(store.request);
 
 function PreviewControls({ reset }) {

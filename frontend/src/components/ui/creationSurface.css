@@ -32,3 +32,8 @@
 @keyframes creation-enter {from{transform:translateX(24px);opacity:.6;}to{transform:translateX(0);opacity:1;}}
 @media(max-width:600px){.creation-header,.creation-footer,.creation-quick-fields{padding:16px;}.creation-surface .grid-cols-4,.creation-surface .grid-cols-3,.creation-surface .grid-cols-2 {grid-template-columns:minmax(0,1fr);}}
 @media(prefers-reduced-motion:reduce){.creation-surface{animation:none;}}
+
+.creation-help {font-size:12px;color:var(--color-text-secondary);}
+.creation-lookup-error {font-size:12px;color:var(--color-text-secondary);display:grid;gap:4px;}
+.creation-lookup-error button {min-height:44px;justify-self:start;color:var(--color-vsph-core-blue);font-weight:500;}
+.creation-surface .cw-contact-field-error {font-size:12px;color:var(--color-danger);margin-top:4px;}
