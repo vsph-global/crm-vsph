@@ -6,6 +6,12 @@ on:
       - 'frontend/**'
       - 'backend/**'
       - '.github/workflows/projects-release-validation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/projects-release-validation.yml'
 permissions:
   contents: read
 concurrency:

@@ -34,7 +34,7 @@ test("projects HTTP discovery validates input and applies full tenant-scoped fil
     const contactsOnly=await user(a,"contacts-only","PROJECTS:VIEW|CONTACTS:VIEW");
     const opportunitiesOnly=await user(a,"opps-only","PROJECTS:VIEW|OPPORTUNITIES:VIEW");
     const contact=(org,name,extra={})=>prisma.contact.create({data:{tenant_fk:org.tenant_id,contact_code:"P"+stamp+name,contact_firstname:name,contact_project_fk:alpha.project_id,...extra}});
-    await contact(a,"Live");await contact(a,"Deleted",{contact_deleted_at:new Date()});await contact(b,"Foreign");
+    const liveContact=await contact(a,"Live"),deletedContact=await contact(a,"Deleted",{contact_deleted_at:new Date()}),foreignContact=await contact(b,"Foreign");
     const opp=(org,owner,name,stage)=>prisma.opportunity.create({data:{tenant_fk:org.tenant_id,opportunity_owner_fk:owner.user_id,opportunity_project_id:alpha.project_id,opportunity_name:name,opportunity_close_date:new Date("2027-01-01"),opportunity_stage:stage}});
     await opp(a,reader,"Open","FOLLOW_UP");await opp(a,reader,"Won","CLOSED_WON");await opp(a,reader,"Unset",null);await opp(b,foreign,"Foreign","PITCH_DONE");
     server=app.listen(0,"127.0.0.1");await new Promise((resolve,reject)=>{server.once("listening",resolve);server.once("error",reject);});
@@ -64,6 +64,26 @@ test("projects HTTP discovery validates input and applies full tenant-scoped fil
     assert.equal((await request(full,beta.project_id,"PUT")).status,200);
     assert.equal((await prisma.project.findUnique({where:{project_id:deleted.project_id}})).project_name,"Atlas Deleted");
     for(const bad of ["context=bad","context=1&context=1","sort=invalid","status=ACTIVE&status=INACTIVE","page=0","limit=1001","dateFrom=2026-02-30","dateFrom=2026-12-01&dateTo=2026-11-01"])assert.equal((await list(reader,bad)).status,400,bad);
+    const activityActor=await user(a,"activity","PROJECTS:VIEW|CONTACTS:VIEW|TASKS:VIEW");
+    const taskOnly=await user(a,"task-only","PROJECTS:VIEW|TASKS:VIEW");
+    const editOnly=await user(a,"edit-only","PROJECTS:EDIT|CONTACTS:VIEW|TASKS:VIEW");
+    const platform=await prisma.user.create({data:{tenant_fk:a.tenant_id,user_name:"Platform",user_email:stamp+".platform@example.test",user_password:await hashPassword("TestPassword123!"),user_role:"SUPER_ADMIN"}});
+    const call=async(org,linked,subject,extra={})=>prisma.call.create({data:{tenant_fk:org.tenant_id,call_contact_fk:linked.contact_id,call_subject:subject,call_user_fk:activityActor.user_id,...extra}});
+    const task=async(org,linked,assignee,subject,extra={})=>prisma.task.create({data:{tenant_fk:org.tenant_id,task_contact_fk:linked.contact_id,task_user_fk:assignee.user_id,task_subject:subject,...extra}});
+    await call(a,liveContact,"Visible call");await call(a,deletedContact,"Deleted contact call");await call(a,liveContact,"Deleted call",{call_deleted_at:new Date()});await call(b,liveContact,"Foreign record call");await call(b,foreignContact,"Foreign linked call");
+    await task(a,liveContact,activityActor,"Own task");await task(a,liveContact,taskOnly,"Task-only own");await task(a,liveContact,reader,"Other task");await task(a,liveContact,activityActor,"Deleted task",{task_deleted_at:new Date()});await task(a,deletedContact,activityActor,"Deleted contact task");await task(b,foreignContact,foreign,"Foreign task");
+    const activity=async(actor,id=alpha.project_id,entity="project",extra="")=>{const r=await fetch(base+"/api/activity?entity="+encodeURIComponent(entity)+"&id="+encodeURIComponent(id)+extra,{headers:{Authorization:"Bearer "+signSessionToken(actor)}});return {status:r.status,body:await r.json()};};
+    assert.equal((await activity(editOnly)).status,403);assert.equal((await activity(reader)).status,403);assert.equal((await activity(denied)).status,403);
+    assert.equal((await activity(activityActor,deleted.project_id)).status,404);assert.equal((await activity(activityActor,foreignProject.project_id)).status,404);
+    assert.equal((await activity(activityActor,alpha.project_id,"constructor")).status,400);assert.equal((await activity(activityActor,alpha.project_id,"project","&id=other")).status,400);
+    const both=await activity(activityActor);assert.equal(both.status,200,JSON.stringify(both.body));assert.deepEqual(both.body.data.map(x=>x.title).sort(),["Own task","Visible call"]);
+    const callsOnly=await activity(contactsOnly);assert.equal(callsOnly.status,200);assert.deepEqual(callsOnly.body.data.map(x=>x.title),["Visible call"]);
+    const tasksOnly=await activity(taskOnly);assert.equal(tasksOnly.status,200);assert.deepEqual(tasksOnly.body.data.map(x=>x.title),["Task-only own"]);assert.equal(tasksOnly.body.data[0].contact,"");
+    const platformActivity=await activity(platform);assert.equal(platformActivity.status,200,JSON.stringify(platformActivity.body));assert.deepEqual(platformActivity.body.data.map(x=>x.title).sort(),["Other task","Own task","Task-only own","Visible call"]);
+    const noAuth=await fetch(base+"/api/activity?entity=project&id="+alpha.project_id);assert.equal(noAuth.status,401);
+    await prisma.organization_app_entitlement.update({where:{tenant_fk_app_code:{tenant_fk:a.tenant_id,app_code:"CRM"}},data:{entitlement_status:"SUSPENDED"}});
+    assert.equal((await activity(activityActor)).status,403);
+    await prisma.organization_app_entitlement.update({where:{tenant_fk_app_code:{tenant_fk:a.tenant_id,app_code:"CRM"}},data:{entitlement_status:"ACTIVE"}});
     const writer=await user(a,"writer","PROJECTS:VIEW,DELETE");
     const remove=async(actor,ids)=>{const r=await fetch(base+"/api/projects/delete",{method:"POST",headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},body:JSON.stringify({ids})});return {status:r.status,body:await r.json()};};
     assert.equal((await remove(reader,[alpha.project_id])).status,403);
@@ -77,6 +97,7 @@ test("projects HTTP discovery validates input and applies full tenant-scoped fil
     if(server)await new Promise(resolve=>server.close(resolve));
     if(tenants.length){
       const where={tenant_fk:{in:tenants}};
+      await prisma.task.deleteMany({where});await prisma.call.deleteMany({where});
       await prisma.opportunity.deleteMany({where});await prisma.contact.deleteMany({where});
       await prisma.project.deleteMany({where});
       await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});

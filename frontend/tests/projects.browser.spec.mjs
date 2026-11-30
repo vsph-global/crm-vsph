@@ -108,3 +108,32 @@ test("partial project deletion retains failed visible selection and retries",asy
  page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete selected",exact:true}).click();
  await expect(page.getByText("Showing 1–20 of 26 projects")).toBeVisible();await expect(page.getByRole("button",{name:"Meridian",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
 });
+
+test("delayed earlier project search cannot replace a newer result",async({page})=>{
+ await page.goto(path+"&holdSearch=1");await expect(page.getByRole("button",{name:"Atlas",exact:true})).toBeVisible();
+ await page.evaluate(()=>{window.addEventListener("projects-preview-held",()=>{document.documentElement.dataset.projectHeld="yes";},{once:true});});
+ const search=page.getByRole("searchbox",{name:"Search projects"});
+ await search.fill("Atlas");await expect(page.locator("html")).toHaveAttribute("data-project-held","yes");
+ await search.fill("Meridian");await expect(page.getByRole("button",{name:"Meridian",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Atlas",exact:true})).toHaveCount(0);
+ await page.evaluate(async()=>{window.dispatchEvent(new Event("projects-preview-release"));await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+ await expect(page.getByRole("button",{name:"Meridian",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Atlas",exact:true})).toHaveCount(0);
+});
+test("detail actions are accessible, UTC dates consistent and restricted activity hidden",async({page})=>{
+ await page.goto(path+"&project_id=preview-project-1");
+ await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
+ await expect(page.getByText("28 Nov 2026",{exact:true}).first()).toBeVisible();
+ const trigger=page.getByRole("button",{name:"Project actions",exact:true});await trigger.click();
+ const edit=page.getByRole("button",{name:"Edit Project",exact:true});await expect(edit).toBeFocused();
+ expect(await edit.evaluate(node=>Boolean(node.parentElement.closest("button")))).toBe(false);
+ await page.keyboard.press("Escape");await expect(trigger).toBeFocused();await expect(trigger).toHaveAttribute("aria-expanded","false");
+ await trigger.click();await page.getByRole("heading",{name:"Atlas",exact:true}).click();await expect(trigger).toHaveAttribute("aria-expanded","false");
+ await page.getByRole("button",{name:"Activity",exact:true}).click();await expect(page.getByText("Synthetic call",{exact:true})).toBeVisible();
+ await page.goto(path+"&readonly=1&project_id=preview-project-1");await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Project actions",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Activity",exact:true})).toHaveCount(0);
+});
+test("detail delete confirms receipt and returns to refreshed list",async({page})=>{
+ await page.goto(path+"&project_id=preview-project-1");await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Project actions",exact:true}).click();
+ page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete Project",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 27 projects")).toBeVisible();await expect(page.getByRole("button",{name:"Atlas",exact:true})).toHaveCount(0);
+});

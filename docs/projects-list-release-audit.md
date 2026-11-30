@@ -45,3 +45,6 @@ Project endpoints require authenticated active entitled identity and explicit VI
 5. Open PR only when authorized; merge/deploy separately. Normal revert/redeploy by maintainer; no schema migration expected. Application revert does not restore user-deleted records; use approved recovery process, never production mutation as testing.
 
 Tickets remain IN_REVIEW pending independent review/integration. No release-ready claim.
+
+## Authorized remediation checkpoint
+User authorized P1/P2 hardening. Shared Activity now validates entity/id, requires parent VIEW, gates related calls/tasks independently, applies employee assignee visibility, scopes even platform queries to parent tenant, excludes deleted contacts/records, redacts contact names for task-only viewers and suppresses foreign/deleted author names. No raw error response. Project detail sibling menu supports focus/Escape/outside dismissal and receipt lock, UTC project date and restricted activity tab. Deterministic delayed-response preview regression and isolated HTTP denial/positive tests authored. PR workflow trigger added for main-targeted code changes; combined branch revision and maintainer visual/real CRUD smoke remain pending. Fresh CI needed. No branch merge, PR, migration or deployment.

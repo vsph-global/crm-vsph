@@ -1,6 +1,6 @@
 // Synthetic fixtures only; every unsupported request fails closed.
 export const PROJECT_PREVIEW_SESSION={vsph_user_id:"preview-project-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createProjectsPreviewStore({empty=false,failFirst=false,relationshipAccess="all",failDeleteId=""}={}){
+export function createProjectsPreviewStore({empty=false,failFirst=false,relationshipAccess="all",failDeleteId="",holdSearch=null}={}){
   let failed=failFirst,deleteFailure=failDeleteId;
   let rows=empty?[]:Array.from({length:28},(_,i)=>({project_id:"preview-project-"+(i+1),project_name:["Atlas","Meridian","Horizon","Vertex"][i]||"Example project "+(i+1),project_location:["Mumbai","Delhi","Pune","Bengaluru"][i%4],project_type:i===27?null:i%2?"OUTBOUND":"INBOUND",project_is_active:i===27?null:i%5===3?"INACTIVE":"ACTIVE",project_date:i===27?null:new Date(Date.UTC(2026,10,28-i)).toISOString(),project_updated_at:new Date(Date.UTC(2026,10,28-i)).toISOString(),project_created_at:new Date(Date.UTC(2026,10,28-i)).toISOString()}));
   const ok=data=>({success:true,data:structuredClone(data)});
@@ -27,7 +27,13 @@ export function createProjectsPreviewStore({empty=false,failFirst=false,relation
         const _count={...(contacts.status==="available"?{contacts:contacts.count}:{}),...(openOpportunities.status==="available"?{opportunities:n===1?3:0}:{})};
         return {...row,_count,...(q.get("context")==="1"?{relationshipContext:{contacts,openOpportunities}}:{})};
       });
-      return {...ok(data),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
+      const response={...ok(data),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
+      if(search==="atlas"&&holdSearch)await holdSearch();
+      return response;
+    }
+    if(method==="GET"&&url.pathname==="/api/activity"&&url.searchParams.get("entity")==="project"&&rows.some(row=>row.project_id===url.searchParams.get("id"))){
+      if(["none","opportunities"].includes(relationshipAccess))throw Error("Activity not permitted");
+      return ok([{type:"call",id:"preview-call",title:"Synthetic call",description:"",created_at:"2026-11-28T12:00:00Z",user:"Demo User",contact:"Demo Contact"}]);
     }
     if(method==="GET"&&url.pathname==="/api/projects/enums")return ok({types:["INBOUND","OUTBOUND"],statuses:["ACTIVE","INACTIVE"]});
     if(method==="GET"&&url.pathname.startsWith("/api/projects/")){
