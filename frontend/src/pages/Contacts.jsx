@@ -10,9 +10,11 @@ import { canDoAction } from "../utils/modules";
 import { contactName, humanize } from "../components/contact/contactWorkspaceUtils.js";
 import { contactInitials, pageRange, visibleSelection, relationshipLabel } from "../components/contact/contactListUtils.js";
 import toast from "react-hot-toast";
+import ContactListFilters from "../components/contact/ContactListFilters.jsx";
 import "./contactsList.css";
 
 const LIMIT = 20;
+const EMPTY_FILTERS = {owner:"",relationshipStage:"",callStatus:"",account:""};
 const contactEmail = contact => contact.contact_professional_email || contact.contact_personal_email;
 const exportColumns = [
   { label: "Code", value: row => row.contact_code },
@@ -105,6 +107,9 @@ function EmailCell({ email }) {
 
 export default function Contacts() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [filterLabels,setFilterLabels]=useState({});
+  const [sort,setSort]=useState("created_desc");
   const [currentPage, setCurrentPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
@@ -118,7 +123,13 @@ export default function Contacts() {
   const canEdit = canDoAction("CONTACTS", "EDIT");
   const canDelete = canDoAction("CONTACTS", "DELETE");
   const query = searchTerm.trim();
-  const key = JSON.stringify([query, currentPage, revision]);
+  const requestParams=new URLSearchParams({page:String(currentPage),limit:String(LIMIT)});
+  if(query)requestParams.set("search",query);
+  for(const [field,value] of Object.entries(filters))if(value)requestParams.set(field,value);
+  if(sort!=="created_desc")requestParams.set("sort",sort);
+  const requestQuery=requestParams.toString();
+  const filtered=Object.values(filters).some(Boolean);
+  const key = JSON.stringify([requestQuery, revision]);
   const current = result?.key === key ? result : null;
   const loading = !current;
   const error = current?.error;
@@ -133,9 +144,7 @@ export default function Contacts() {
     let active = true;
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ page: String(currentPage), limit: String(LIMIT) });
-        if (query) params.set("search", query);
-        const response = await api.get("/api/contacts?" + params);
+        const response = await api.get("/api/contacts?" + requestQuery);
         if (!active) return;
         if (!response?.success || !Array.isArray(response.data) || !Number.isInteger(response.pagination?.totalRecords) || response.pagination.totalRecords < 0) throw new Error("Invalid contacts response");
         const total = response.pagination.totalRecords;
@@ -147,7 +156,7 @@ export default function Contacts() {
       }
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [key, query, currentPage]);
+  }, [key, requestQuery, currentPage]);
 
   const contactParams = id => {
     const next = new URLSearchParams(searchParams);
@@ -158,6 +167,9 @@ export default function Contacts() {
   const setViewContactId = id => setSearchParams(contactParams(id), { replace: !id });
   const changeSearch = value => { setSelection([]); setCurrentPage(1); setSearchTerm(value); };
   const changePage = page => { setSelection([]); setCurrentPage(page); };
+  const changeFilter=(field,value,label="")=>{setSelection([]);setCurrentPage(1);setFilters(prev=>({...prev,[field]:value}));setFilterLabels(prev=>({...prev,[field]:label}));};
+  const changeSort=value=>{setSelection([]);setCurrentPage(1);setSort(value);};
+  const resetFilters=()=>{setSelection([]);setCurrentPage(1);setFilters(EMPTY_FILTERS);setFilterLabels({});};
   const newContact = () => { if (!canCreate || busy) return; setContactToEdit(null); setIsAddModalOpen(true); };
   const editContact = async contact => {
     if (!canEdit || busy) return;
@@ -203,8 +215,9 @@ export default function Contacts() {
       </div>
     </header>
     <div className="cl-panel">
+      <ContactListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy}/>
       <div className="cl-toolbar">
-        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" onClick={() => changeSearch("")}><X size={16}/></button>}</div>
+        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" maxLength={200} aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" onClick={() => changeSearch("")}><X size={16}/></button>}</div>
         <div className="cl-toolbar-right">
           {canDelete && <SelectionCheckbox label="Select all contacts on this page" checked={allSelected} mixed={selected.length > 0 && !allSelected} disabled={loading || busy || !contactsData.length} onChange={() => setSelection(allSelected ? [] : contactsData.map(c => c.contact_id))}/>}
           {selected.length > 0 ? <><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" onClick={() => setSelection([])} disabled={busy}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={() => deleteContacts(selected)}><Trash2 size={16}/> Delete selected</button></> : null}
@@ -217,7 +230,7 @@ export default function Contacts() {
           <tbody role="rowgroup">
             {loading ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-skeleton" role="status"><span className="cl-sr">Loading contacts…</span>{Array.from({ length: 5 }, (_, i) => <div key={i} className="cl-skeleton-line" aria-hidden="true"><i/><span/><span/><span/></div>)}</div></td></tr> :
               error ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-state" role="alert"><AlertCircle size={25}/><strong>Unable to load contacts</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr> :
-              !contactsData.length ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-state"><Users size={28}/><strong>{query ? "No matching contacts" : "No contacts yet"}</strong><p>{query ? "Try another name, email, account or contact code." : "Create a contact to start managing customer relationships."}</p>{query ? <button type="button" className="cl-button" onClick={() => changeSearch("")}>Clear search</button> : canCreate && <button type="button" className="cl-button cl-primary" onClick={newContact}><Plus size={16}/> New contact</button>}</div></td></tr> :
+              !contactsData.length ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-state"><Users size={28}/><strong>{query || filtered ? "No matching contacts" : "No contacts yet"}</strong><p>{query || filtered ? "Try another search or clear your filters." : "Create a contact to start managing customer relationships."}</p>{query || filtered ? <button type="button" className="cl-button" onClick={() => {changeSearch("");resetFilters();}}>Clear search and filters</button> : canCreate && <button type="button" className="cl-button cl-primary" onClick={newContact}><Plus size={16}/> New contact</button>}</div></td></tr> :
               contactsData.map(contact => {
                 const id = contact.contact_id, name = contactName(contact), stage = relationshipLabel(contact.contact_relationship_stage);
                 const isSelected = selected.includes(id);

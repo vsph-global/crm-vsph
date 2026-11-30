@@ -1,8 +1,8 @@
 # CRM-006 — Selection and export workflow
 
-- Status: BLOCKED
+- Status: READY
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
-- Blocked by: CRM-003
+- Blocked by: None (CRM-003 accepted)
 - Owner/session: Unassigned
 - Branch/base revision: feat/contacts-redesign / ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Risk: standard
@@ -39,6 +39,6 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Dependency evidence and implementation pending.
-- Next authorized action: Wait for dependency verification and review.
+- Remaining work/blockers: CRM-003 accepted; implementation not started. Coordinate with active CRM-004 to avoid shared listing conflicts.
+- Next authorized action: Claim after CRM-004 changes are verified.
 - Updated: 2026-11-30

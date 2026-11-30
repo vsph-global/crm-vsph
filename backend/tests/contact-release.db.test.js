@@ -35,6 +35,34 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
       const response=await fetch(base+path,{method,headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},...(data===undefined?{}:{body:JSON.stringify(data)})});
       return {status:response.status,body:await response.json()};
     };
+    // Discovery operates on the whole authorized dataset, including beyond the first page.
+    const discoveryAccount=await prisma.account.create({data:{tenant_fk:a.tenant_id,account_code:"R"+stamp+"AC",account_name:"Discovery account",account_owner_fk:admin.user_id}});
+    await prisma.contact.update({where:{contact_id:ca.contact_id},data:{contact_owner_fk:employee.user_id,contact_account_fk:discoveryAccount.account_id,contact_relationship_stage:"NEW"}});
+    await prisma.contact.update({where:{contact_id:cb.contact_id},data:{contact_owner_fk:other.user_id,contact_relationship_stage:"NEW"}});
+    const extra=await prisma.contact.create({data:{tenant_fk:a.tenant_id,contact_code:"R"+stamp+"DISC",contact_firstname:"Alpha",contact_lastname:"Discovery",contact_owner_fk:admin.user_id,contact_account_fk:discoveryAccount.account_id,contact_relationship_stage:"NEW",contact_call_status:"CONNECTED"}});
+    await prisma.contact.create({data:{tenant_fk:a.tenant_id,contact_code:"R"+stamp+"DEL",contact_firstname:"Deleted",contact_owner_fk:employee.user_id,contact_relationship_stage:"NEW",contact_deleted_at:new Date()}});
+    const noView=await user(a,"no-contact-view","SALES","TASKS:VIEW");
+    const list=async(actor,query)=>request(actor,"GET","/api/contacts?"+query);
+    const first=await list(employee,"limit=1&relationshipStage=NEW&sort=name_asc");
+    assert.equal(first.status,200,JSON.stringify(first.body));
+    assert.equal(first.body.pagination.totalRecords,2);
+    assert.equal(first.body.data[0].contact_id,extra.contact_id);
+    const second=await list(employee,"limit=1&page=2&relationshipStage=NEW&sort=name_asc");
+    assert.equal(second.body.data[0].contact_id,ca.contact_id);
+    assert.deepEqual((await list(employee,"owner=me&relationshipStage=NEW")).body.data.map(c=>c.contact_id),[ca.contact_id]);
+    assert.deepEqual((await list(restricted,"account="+discoveryAccount.account_id+"&callStatus=CONNECTED")).body.data.map(c=>c.contact_id),[extra.contact_id]);
+    assert.equal((await list(employee,"owner="+other.user_id)).body.pagination.totalRecords,0);
+    assert.equal((await list(employee,"callStatus=unset")).body.pagination.totalRecords,1);
+    assert.equal((await list(employee,"owner=me&owner="+other.user_id)).status,400);
+    assert.equal((await list(employee,"sort=bad")).status,400);
+    assert.equal((await list(noView,"owner=me")).status,403);
+    const owners=await request(restricted,"GET","/api/contacts/filter-options?kind=owner");
+    assert.equal(owners.status,200);
+    assert.deepEqual(new Set(owners.body.data.map(x=>x.id)),new Set([employee.user_id,admin.user_id]));
+    const accountOptions=await request(restricted,"GET","/api/contacts/filter-options?kind=account&search=Discovery");
+    assert.deepEqual(accountOptions.body.data,[{id:discoveryAccount.account_id,label:"Discovery account"}]);
+    assert.equal((await request(noView,"GET","/api/contacts/filter-options?kind=owner")).status,403);
+    assert.equal((await request(employee,"GET","/api/contacts/filter-options?kind=invalid")).status,400);
     const endpoint="/api/contacts/"+ca.contact_id;
     const call={call_contact_fk:ca.contact_id,call_subject:"Preference",call_description:"Do not call",call_outcome:"DNC"};
     const due=new Date(Date.now()+86400000).toISOString();
@@ -87,7 +115,7 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     if(server)await new Promise(resolve=>server.close(resolve));
     // The database is disposable; explicitly remove just our own fixtures.
     const where={tenant_fk:{in:tenants}};
-    for(const model of ["task_update","task","contact_activity_entry","call","opportunity","contact","email_template","organization_app_entitlement","user"])await prisma[model].deleteMany({where});
+    for(const model of ["task_update","task","contact_activity_entry","call","opportunity","contact","account","email_template","organization_app_entitlement","user"])await prisma[model].deleteMany({where});
     await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});
     await prisma.$disconnect();
   }

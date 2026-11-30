@@ -177,7 +177,33 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     if (method==="GET") {
       if(path==="/api/email-templates")return ok([{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_text:"Thank you, {{contact_firstname}}.",body_html:"<p>Thank you, {{contact_firstname}}.</p>"}]);
       if(entryRoute)return entryContact?paginate(entries.filter(e=>e.contact_fk===entryContact.contact_id&&!e.entry_deleted_at),params):fail("Contact not found");
-      if (path==="/api/contacts") return paginate(contacts.filter(c=>matches(c,query)),params);
+      if(path==="/api/contacts/filter-options"){
+        const owner=params.kind==="owner";
+        if(!owner&&params.kind!=="account")return fail("Invalid kind parameter.");
+        const options=new Map();
+        for(const c of contacts){
+          const id=owner?c.contact_owner_fk:c.contact_account_fk,label=owner?c.contact_owner?.user_name:c.account?.account_name;
+          if(id&&label&&label.toLowerCase().includes(query))options.set(id,{id,label});
+        }
+        const rows=[...options.values()].sort((a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id));
+        return {success:true,data:rows.slice(0,50),hasMore:rows.length>50};
+      }
+      if (path==="/api/contacts"){
+        const filters={owner:"contact_owner_fk",relationshipStage:"contact_relationship_stage",callStatus:"contact_call_status",account:"contact_account_fk"};
+        const values={relationshipStage:["NEW","CONTACTED","QUALIFIED","CUSTOMER","DISQUALIFIED","unset"],callStatus:["RINGING","PITCH_DONE","NOT_INTERESTED","NOT_RELEVANT","LEFT_ORGANIZATION","NOT_AVAILABLE","CONNECTED","NOT_CONNECTED","WRONG_NUMBER","DNC","unset"],sort:["created_desc","created_asc","name_asc","name_desc","updated_desc"]};
+        for(const [key,allowed] of Object.entries(values))if(params[key]&&!allowed.includes(params[key]))return fail("Invalid "+key+" parameter.");
+        const rows=contacts.filter(c=>matches(c,query)&&Object.entries(filters).every(([key,field])=>!params[key]||(params[key]==="unset"?c[field]==null:c[field]===(key==="owner"&&params[key]==="me"?PREVIEW_USER.user_id:params[key]))));
+        // Original detail-preview fixture retains its original default ordering.
+        if(params.sort&&params.sort!=="created_desc"){
+          const sort=params.sort,desc=sort.endsWith("_desc");
+          const compare=(a,b)=>String(a??"").localeCompare(String(b??""));
+          rows.sort((a,b)=>{
+            const result=sort.startsWith("name")?compare(a.contact_firstname,b.contact_firstname)||compare(a.contact_lastname,b.contact_lastname):sort==="updated_desc"?compare(a.contact_updated_at||a.contact_created_at,b.contact_updated_at||b.contact_created_at):compare(a.contact_created_at,b.contact_created_at);
+            return (desc?-result:result)||compare(a.contact_id,b.contact_id);
+          });
+        }
+        return paginate(rows,params);
+      }
       if (contactRoute) return contact ? ok(contact) : fail("Contact not found");
       if (path==="/api/calls") return calls.filter(c=>!params.contact_id||c.call_contact_fk===params.contact_id).sort((a,b)=>b.call_created_at.localeCompare(a.call_created_at));
       if (taskRoute) return task ? ok(task) : fail("Task not found");

@@ -186,3 +186,20 @@ test("populated list preview has 28 records, two pages and varied relationship s
   assert.equal((await s.request("GET","/api/contacts")).pagination.totalRecords,28);
   assert.equal((await make().request("GET","/api/contacts")).pagination.totalRecords,4);
 });
+
+
+test("listing preview filters full dataset and returns linked options and deterministic name sort",async()=>{
+  const s=createContactPreviewStore({populatedList:true});s.setDelay(0);
+  const all=(await s.request("GET","/api/contacts?limit=100")).data;
+  const expected=all.filter(c=>c.contact_relationship_stage==="NEW"&&c.contact_owner_fk===PREVIEW_SESSION.vsph_user_id);
+  const page=await s.request("GET","/api/contacts?owner=me&relationshipStage=NEW&limit=1");
+  assert.equal(page.pagination.totalRecords,expected.length);
+  assert.equal(page.data.length,1);
+  const owners=await s.request("GET","/api/contacts/filter-options?kind=owner&search=Maya");
+  assert.deepEqual(owners.data,[{id:"preview-user-2",label:"Maya Rao"}]);
+  const mine=await s.request("GET","/api/contacts?owner=preview-user-2&limit=100");
+  assert.ok(mine.data.every(c=>c.contact_owner_fk==="preview-user-2"));
+  const sorted=await s.request("GET","/api/contacts?sort=name_asc&limit=100");
+  assert.equal(sorted.data[0].contact_firstname,"Aditya");
+  assert.equal((await s.request("GET","/api/contacts?callStatus=invalid")).success,false);
+});
