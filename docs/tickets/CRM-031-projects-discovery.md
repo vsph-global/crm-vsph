@@ -1,6 +1,6 @@
 # CRM-031 — Project discovery
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Projects listing](../projects-list-redesign.md)
 - Blocked by: None — foundation CI 46420019573 SUCCESS; progression authorized
 - Owner/session: Projects redesign session
@@ -53,3 +53,6 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 ## Browser regression checkpoint
 - CI [46421993076](https://github.com/ThunderKhan/crm-vsph/actions/runs/46421993076) on 1739897: FAILURE. Projects Playwright 4/5 passed; compound discovery test timed out at line 25 locating Filter after Active was selected. Build, scoped and full lint regression, unit tests, Accounts and Contacts browser regressions, isolated MySQL HTTP project/account and full backend checks passed.
 - Source inspection: Filter text was immediately followed by a count with its own dynamic aria-label; the compound test combined a role locator with a text filter. Candidate fix explicitly names the button Filter and exposes the count through its accessible description (singular/plural), while retaining the visual count. Regression asserts stable accessible name, description, open state and all original compound filtering outcomes. No backend, CSS, timeout or skip changes. Exact browser accessibility tree unavailable; root-cause hypothesis requires fresh CI. Local browser execution unavailable; new CI pending.
+
+## Verification checkpoint
+CI [46423009463](https://github.com/ThunderKhan/crm-vsph/actions/runs/46423009463) on 3ba9b15: SUCCESS; frontend and backend jobs passed, including Projects/Accounts/Contacts browser tests. User authorized CRM-032. Independent review and visual acceptance remain pending.

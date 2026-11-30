@@ -15,3 +15,6 @@ Final integration gate: independent review, green branch CI, actual local applic
 
 ## CRM-031 discovery contract
 Server-side combined type/status/location/UTC date bounds, stable sorting and validated bounded pagination; preserve existing list response and picker limits. Nullable enum filters explicitly use `unset`. Active/Inactive views share the status predicate. Invalid date ranges suppress requests and display corrective feedback. Relationship counts remain legacy and undisplayed pending CRM-032.
+
+## CRM-032 relationship contract
+Opt-in permission-aware counts, direct same-tenant links, live contacts and open stages, explicit unavailable/restricted states; legacy total counts only when independently permitted and available. Live-only detail/update. Platform-wide context unavailable (Accounts parity).

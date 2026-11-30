@@ -25,11 +25,18 @@ test("projects HTTP discovery validates input and applies full tenant-scoped fil
     const create=(org,name,extra={})=>prisma.project.create({data:{tenant_fk:org.tenant_id,project_name:name,project_location:"Mumbai",project_type:"INBOUND",project_is_active:"ACTIVE",project_date:new Date("2026-11-30T23:59:59.999Z"),...extra}});
     const alpha=await create(a,"Atlas Alpha"),beta=await create(a,"Atlas Beta");
     const nullable=await create(a,"Unset",{project_type:null,project_is_active:null,project_date:null});
-    await create(a,"Atlas Deleted",{project_deleted_at:new Date()});
+    const deleted=await create(a,"Atlas Deleted",{project_deleted_at:new Date()});
     await create(a,"Atlas Inactive",{project_is_active:"INACTIVE"});
     await create(a,"Atlas Outside",{project_date:new Date("2026-12-01T00:00:00.000Z")});
     await create(a,"Atlas Other",{project_location:"Delhi"});
-    await create(b,"Atlas Foreign");
+    const foreignProject=await create(b,"Atlas Foreign");
+    const full=await user(a,"full","PROJECTS:VIEW,EDIT|CONTACTS:VIEW|OPPORTUNITIES:VIEW");
+    const contactsOnly=await user(a,"contacts-only","PROJECTS:VIEW|CONTACTS:VIEW");
+    const opportunitiesOnly=await user(a,"opps-only","PROJECTS:VIEW|OPPORTUNITIES:VIEW");
+    const contact=(org,name,extra={})=>prisma.contact.create({data:{tenant_fk:org.tenant_id,contact_code:"P"+stamp+name,contact_firstname:name,contact_project_fk:alpha.project_id,...extra}});
+    await contact(a,"Live");await contact(a,"Deleted",{contact_deleted_at:new Date()});await contact(b,"Foreign");
+    const opp=(org,owner,name,stage)=>prisma.opportunity.create({data:{tenant_fk:org.tenant_id,opportunity_owner_fk:owner.user_id,opportunity_project_id:alpha.project_id,opportunity_name:name,opportunity_close_date:new Date("2027-01-01"),opportunity_stage:stage}});
+    await opp(a,reader,"Open","FOLLOW_UP");await opp(a,reader,"Won","CLOSED_WON");await opp(a,reader,"Unset",null);await opp(b,foreign,"Foreign","PITCH_DONE");
     server=app.listen(0,"127.0.0.1");await new Promise((resolve,reject)=>{server.once("listening",resolve);server.once("error",reject);});
     const base="http://127.0.0.1:"+server.address().port;
     const list=async(actor,query="")=>{const r=await fetch(base+"/api/projects?"+query,{headers:{Authorization:"Bearer "+signSessionToken(actor)}});return {status:r.status,body:await r.json()};};
@@ -41,11 +48,27 @@ test("projects HTTP discovery validates input and applies full tenant-scoped fil
     assert.deepEqual((await list(reader,"type=unset&status=unset")).body.data.map(row=>row.project_id),[nullable.project_id]);
     assert.equal((await list(foreign,q)).body.pagination.totalRecords,1);
     assert.equal((await list(denied)).status,403);
-    for(const bad of ["sort=invalid","status=ACTIVE&status=INACTIVE","page=0","limit=1001","dateFrom=2026-02-30","dateFrom=2026-12-01&dateTo=2026-11-01"])assert.equal((await list(reader,bad)).status,400,bad);
+    const enriched=await list(full,"context=1&search=Atlas%20Alpha");
+    assert.equal(enriched.status,200,JSON.stringify(enriched.body));
+    assert.deepEqual(enriched.body.data[0].relationshipContext,{contacts:{status:"available",count:1},openOpportunities:{status:"available",count:1}});
+    assert.deepEqual(enriched.body.data[0]._count,{contacts:1,opportunities:3});
+    const zero=await list(full,"context=1&search=Atlas%20Beta");assert.deepEqual(zero.body.data[0].relationshipContext,{contacts:{status:"available",count:0},openOpportunities:{status:"available",count:0}});
+    const restricted=await list(reader,"context=1&search=Atlas%20Alpha");assert.deepEqual(restricted.body.data[0].relationshipContext,{contacts:{status:"restricted"},openOpportunities:{status:"restricted"}});assert.deepEqual(restricted.body.data[0]._count,{});
+    const partial=await list(contactsOnly,"context=1&search=Atlas%20Alpha");assert.deepEqual(partial.body.data[0]._count,{contacts:1});assert.equal(partial.body.data[0].relationshipContext.openOpportunities.status,"restricted");
+    const oppOnly=await list(opportunitiesOnly,"context=1&search=Atlas%20Alpha");assert.deepEqual(oppOnly.body.data[0]._count,{opportunities:3});assert.equal(oppOnly.body.data[0].relationshipContext.contacts.status,"restricted");
+    const plain=await list(full,"search=Atlas%20Alpha");assert.equal(plain.body.data[0].relationshipContext,undefined);assert.deepEqual(plain.body.data[0]._count,{contacts:1,opportunities:3});
+    assert.ok(legacy.body.data.every(row=>Object.keys(row._count).length===0));
+    const request=async(actor,id,method="GET")=>{const r=await fetch(base+"/api/projects/"+id,{method,headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},...(method==="PUT"?{body:JSON.stringify({project_name:"Updated"})}:{})});return {status:r.status,body:await r.json()};};
+    assert.equal((await request(full,alpha.project_id)).status,200);assert.equal((await request(full,deleted.project_id)).status,404);assert.equal((await request(full,foreignProject.project_id)).status,404);
+    assert.equal((await request(full,deleted.project_id,"PUT")).status,404);assert.equal((await request(full,foreignProject.project_id,"PUT")).status,404);assert.equal((await request(reader,alpha.project_id,"PUT")).status,403);
+    assert.equal((await request(full,beta.project_id,"PUT")).status,200);
+    assert.equal((await prisma.project.findUnique({where:{project_id:deleted.project_id}})).project_name,"Atlas Deleted");
+    for(const bad of ["context=bad","context=1&context=1","sort=invalid","status=ACTIVE&status=INACTIVE","page=0","limit=1001","dateFrom=2026-02-30","dateFrom=2026-12-01&dateTo=2026-11-01"])assert.equal((await list(reader,bad)).status,400,bad);
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));
     if(tenants.length){
       const where={tenant_fk:{in:tenants}};
+      await prisma.opportunity.deleteMany({where});await prisma.contact.deleteMany({where});
       await prisma.project.deleteMany({where});
       await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});
     }

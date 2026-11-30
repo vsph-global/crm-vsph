@@ -7,11 +7,11 @@ Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6
 | Ticket | Status | Evidence |
 | --- | --- | --- |
 | [CRM-030](docs/tickets/CRM-030-projects-workspace-foundation.md) | IN_REVIEW | CI 46420019573 SUCCESS; independent review and visual acceptance pending |
-| [CRM-031](docs/tickets/CRM-031-projects-discovery.md) | IN_PROGRESS | CI 46421993076: Projects browser 4/5; other gates passed; accessibility-name fix awaiting fresh CI |
-| [CRM-032](docs/tickets/CRM-032-projects-relationship-context.md) | BLOCKED | Dependency verification pending |
+| [CRM-031](docs/tickets/CRM-031-projects-discovery.md) | IN_REVIEW | CI 46423009463 SUCCESS; review and visual acceptance pending |
+| [CRM-032](docs/tickets/CRM-032-projects-relationship-context.md) | IN_PROGRESS | Relationship context and live detail/update checkpoint; CI pending |
 | [CRM-033](docs/tickets/CRM-033-projects-selection-export.md) | BLOCKED | Dependency verification pending |
 
-Local checkout blocked by GitHub DNS; isolated Node 22.16.0 helper/fixture tests 4/4 PASS (exact committed blob hashes matched); integrated runtime checks NOT RUN locally. Catalog inventory 219 skills; relevant excerpts reviewed: interface-design, React best practices, accessibility, TDD, verification-before-completion, writing-plans/to-tickets. Branch-specific CI includes project, contact and account browser suites, lint regression and isolated backend checks. Next: verify discovery CI and visual acceptance before relationship context. Foundation CI 46420019573 SUCCESS; user authorized progression. Local discovery helper tests 4/4 PASS, full integrated checks pending. No production changes or PR.
+Local checkout blocked by GitHub DNS; isolated Node 22.16.0 helper/fixture tests 4/4 PASS (exact committed blob hashes matched); integrated runtime checks NOT RUN locally. Catalog inventory 219 skills; relevant excerpts reviewed: interface-design, React best practices, accessibility, TDD, verification-before-completion, writing-plans/to-tickets. Branch-specific CI includes project, contact and account browser suites, lint regression and isolated backend checks. Next: verify CRM-032 CI before selection/export. Foundation CI 46420019573 SUCCESS; user authorized progression. Local discovery helper tests 4/4 PASS, full integrated checks pending. No production changes or PR.
 
 
 Last updated: 2026-11-30

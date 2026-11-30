@@ -54,3 +54,30 @@ test("filters fit narrow viewport and respect reduced motion; Escape restores fo
  expect(await page.locator(".pl-page").evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
  expect(await page.locator(".pl-views .cl-view-indicator").evaluate(node=>getComputedStyle(node).transitionDuration)).toBe("0s");
 });
+
+test("project relationship context respects independent grants and unavailable versus zero",async({page})=>{
+ await page.goto(path);
+ const row=page.getByRole("row").filter({has:page.getByRole("button",{name:"Atlas",exact:true})});
+ await expect(row.locator('[aria-label="Contacts: 2"]')).toBeVisible();
+ await expect(row.locator('[aria-label="Open opportunities: 1"]')).toBeVisible();
+ const zero=page.getByRole("row").filter({has:page.getByRole("button",{name:"Meridian",exact:true})});
+ await expect(zero.locator('[aria-label="Contacts: 0"]')).toBeVisible();
+ await expect(zero.locator('[aria-label="Open opportunities: 0"]')).toBeVisible();
+ await page.goto(path+"&relationships=contacts");
+ await expect(row.locator('[aria-label="Contacts: 2"]')).toBeVisible();
+ await expect(row.getByText("Open opportunities",{exact:true})).toHaveCount(0);
+ await page.goto(path+"&relationships=opportunities");
+ await expect(row.locator('[aria-label="Open opportunities: 1"]')).toBeVisible();
+ await expect(row.getByText("Contacts",{exact:true})).toHaveCount(0);
+ await page.goto(path+"&readonly=1");
+ await expect(row).toBeVisible();
+ await expect(page.getByRole("columnheader",{name:"Relationships",exact:true})).toHaveCount(0);
+ await page.goto(path+"&relationships=unavailable");
+ await expect(row.locator('[aria-label="Contacts: Unavailable"]')).toBeVisible();
+ await expect(row.locator('[aria-label="Open opportunities: Unavailable"]')).toBeVisible();
+ for(const width of [360,768,1440]){
+   await page.setViewportSize({width,height:900});
+   await expect(row.locator('[aria-label="Contacts: Unavailable"]')).toBeVisible();
+   expect(await page.locator(".pl-page").evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+ }
+});

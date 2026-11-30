@@ -2,6 +2,7 @@ import { prisma } from "../lib/prisma.js";
 import prismaClientPackage from "@prisma/client";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { buildProjectListQuery, ProjectQueryError } from "../lib/projectListQuery.js";
+import { loadProjectContext } from "../lib/projectContext.js";
 
 // Prisma's generated enums are CommonJS exports; a default import resolves them
 // reliably in ESM, named imports only work once the client has been generated.
@@ -26,7 +27,8 @@ export const getProjectEnums = async (req, res) => {
 // GET /api/projects
 export const getProjects = async (req, res) => {
   try {
-    const {page,limit:take,skip,where,orderBy}=buildProjectListQuery(req.query,getTenantFilter(req));
+    const tenantScope=getTenantFilter(req);
+    const {page,limit:take,skip,where,orderBy,context}=buildProjectListQuery(req.query,tenantScope);
 
     const [projects, totalRecords] = await Promise.all([
       prisma.project.findMany({
@@ -34,18 +36,13 @@ export const getProjects = async (req, res) => {
         skip,
         take,
         orderBy,
-        include: {
-          _count: {
-            select: { contacts: true, opportunities: true }
-          }
-        }
       }),
       prisma.project.count({ where }),
     ]);
 
     res.status(200).json({
       success: true,
-      data: projects,
+      data: await loadProjectContext(prisma,projects,req.user,tenantScope,{context}),
       pagination: {
         totalRecords,
         currentPage: Number(page),
@@ -104,7 +101,7 @@ export const getProjectById = async (req, res) => {
     const { id } = req.params;
 
     const project = await prisma.project.findUnique({
-      where: { project_id: id, ...getTenantFilter(req) },
+      where: { project_id: id, ...getTenantFilter(req), project_deleted_at:null },
     });
 
     if (!project) {
@@ -133,14 +130,15 @@ export const updateProject = async (req, res) => {
     if (project_date !== undefined) dataToSave.project_date = project_date ? new Date(project_date) : null;
 
     const updatedProject = await prisma.project.update({
-      where: { project_id: id, ...getTenantFilter(req) },
+      where: { project_id: id, ...getTenantFilter(req), project_deleted_at:null },
       data: dataToSave
     });
 
     res.status(200).json({ success: true, message: "Project updated", data: updatedProject });
   } catch (error) {
+    if(error?.code==="P2025")return res.status(404).json({success:false,message:"Project not found"});
     console.error("Error updating project:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to update project" });
   }
 };
 

@@ -87,6 +87,12 @@ function Cell({ label, children }) {
   return <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">{label}</span>{children}</td>;
 }
 
+function RelationshipCount({label,metric}){
+  if(metric?.status==="restricted")return null;
+  const count=metric?.status==="available"&&Number.isSafeInteger(metric.count)&&metric.count>=0?metric.count:null;
+  return <div className="pl-relationship"><span>{label}</span><strong aria-label={label+": "+(count===null?"Unavailable":String(count))}>{count===null?"—":count.toLocaleString()}</strong></div>;
+}
+
 export default function Projects() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filters,setFilters]=useState(EMPTY_FILTERS);
@@ -105,11 +111,14 @@ export default function Projects() {
   const canEdit = canDoAction("PROJECTS", "EDIT");
   const canDelete = canDoAction("PROJECTS", "DELETE");
   const canSelect=canDoAction("PROJECTS","VIEW");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW");
+  const showRelationships=canViewContacts||canViewOpportunities;
   const query = searchTerm.trim();
   const normalizedFilters=Object.fromEntries(Object.entries(filters).map(([key,value])=>[key,value.trim()]).filter(([,value])=>value));
   const filtered=Object.keys(normalizedFilters).length>0;
   const dateError=filters.dateFrom&&filters.dateTo&&filters.dateFrom>filters.dateTo?"Start date must be on or before end date.":"";
-  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{}),sort,...normalizedFilters}).toString();
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),context:"1",...(query?{search:query}:{}),sort,...normalizedFilters}).toString();
   const key = JSON.stringify([requestQuery,revision]);
   const current = result?.key === key ? result : null;
   const loading = !current&&!dateError;
@@ -163,7 +172,7 @@ export default function Projects() {
     }finally{deleteLock.current=false;setBusy(false);}
   };
   if(viewProjectId)return <div className="pl-detail-host"><ProjectDetailView key={viewProjectId} isOpen projectId={viewProjectId} onClose={()=>{closeProject();refresh();}} onEdit={project=>{closeProject();editProject(project);}}/></div>;
-  const columns=6+Number(canSelect);
+  const columns=6+Number(canSelect)+Number(showRelationships);
   return <section className="cl-page pl-page" aria-labelledby="pl-heading">
     <header className="cl-header">
       <div className="cl-heading-line"><h1 id="pl-heading">Projects</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
@@ -176,10 +185,10 @@ export default function Projects() {
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteProjects(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
       <table className="cl-table pl-table" data-selectable={canSelect} aria-label="Projects" role="table">
-        <colgroup>{canSelect&&<col className="pl-check-col"/>}<col className="pl-name-col"/><col/><col/><col/><col className="pl-status-col"/><col className="pl-actions-col"/></colgroup>
+        <colgroup>{canSelect&&<col className="pl-check-col"/>}<col className="pl-name-col"/><col/><col/><col/>{showRelationships&&<col className="pl-relationships-col"/>}<col className="pl-status-col"/><col className="pl-actions-col"/></colgroup>
         <thead role="rowgroup"><tr role="row">
           {canSelect&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all projects on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.project_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
-          {["Project","Type","Location","Date","Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+          {["Project","Type","Location","Date",...(showRelationships?["Relationships"]:[]),"Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
         </tr></thead>
         <tbody role="rowgroup">
           {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading projects" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
@@ -193,6 +202,7 @@ export default function Projects() {
                 <Cell label="Type">{projectLabel(project.project_type)}</Cell>
                 <Cell label="Location">{project.project_location||"Not set"}</Cell>
                 <Cell label="Date">{projectDateLabel(project.project_date)}</Cell>
+                {showRelationships&&<Cell label="Relationships"><div className="pl-relationships">{canViewContacts&&<RelationshipCount label="Contacts" metric={project.relationshipContext?.contacts}/>}{canViewOpportunities&&<RelationshipCount label="Open opportunities" metric={project.relationshipContext?.openOpportunities}/>}</div></Cell>}
                 <Cell label="Status"><span className="cl-stage pl-status" data-status={project.project_is_active}><i aria-hidden="true"/>{projectLabel(project.project_is_active)}</span></Cell>
                 <td role="cell" className="cl-actions-cell"><RowActions project={project} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>openProject(id)} onEdit={()=>editProject(project)} onDelete={()=>deleteProjects([id])}/></td>
               </tr>;

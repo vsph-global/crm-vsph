@@ -26,6 +26,8 @@ function dateBoundary(query,key,end=false){
 export function buildProjectListQuery(query,tenantScope){
   const page=positive(query,'page',1,1000000),limit=positive(query,'limit',20,1000),skip=(page-1)*limit;
   if(skip>1000000)invalid('page');
+  const context=scalar(query,'context');
+  if(context&&context!=='1')invalid('context');
   const search=scalar(query,'search'),location=scalar(query,'location');
   const type=scalar(query,'type'),status=scalar(query,'status'),sort=scalar(query,'sort')||'created_desc';
   if(type&&!['INBOUND','OUTBOUND','unset'].includes(type))invalid('type');
@@ -39,5 +41,5 @@ export function buildProjectListQuery(query,tenantScope){
   if(type)where.project_type=type==='unset'?null:type;
   if(status)where.project_is_active=status==='unset'?null:status;
   if(from||to)where.project_date={...(from?{gte:from}:{}),...(to?{lte:to}:{})};
-  return {page,limit,skip,where,orderBy:[sorts[sort],{project_id:'asc'}]};
+  return {page,limit,skip,where,orderBy:[sorts[sort],{project_id:'asc'}],context:context==='1'};
 }
