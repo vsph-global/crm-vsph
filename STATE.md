@@ -41,6 +41,8 @@ Four final refinements approved: plain fixed-table col percentages with identity
 
 User approved Excel extension to CRM-008 before PR: genuine styled XLSX alongside unchanged CSV scope and columns, accessible format chooser, bounded client-only stored-ZIP OOXML writer, typed literal text, brand palette, frozen header and autoFilter. Unit archive integrity/structure and browser download regressions added. Fresh CI, workbook-reader verification and user review pending. No data retrieval, dependency, API, schema or deployment changes.
 
+Initial Excel run 46369599875 model/build passed, strict contact lint failed. Replaced control-character regex with explicit code point validation and added invalid XML/Unicode coverage; no lint suppression. Fresh CI pending.
+
 ## Contact links and email attachments (merged upstream in PR #10)
 
 - [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_REVIEW; canonical contact-code route, UUID compatibility and tenant-scoped lookup.

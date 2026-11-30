@@ -111,3 +111,11 @@ test("Excel export is a styled OOXML workbook with exact selected scope and lite
   assert.throws(()=>buildContactExcel(Array(21).fill(records[0]),columns),/scope/);
   assert.throws(()=>buildContactExcel([["x".repeat(32768)]],columns),/cell limit/);
 });
+
+test("Excel cells preserve valid Unicode while replacing invalid XML characters",()=>{
+  const columns=Array.from({length:6},(_,i)=>({label:String(i),value:r=>r[i]}));
+  const sheet=unpackContactExcel(buildContactExcel([["a\u0000b","👋","x\uD800y","x\u000By","line\r\nbreak","x\uFFFEy"]],columns)).get("xl/worksheets/sheet1.xml");
+  assert.match(sheet,/a�b/);assert.match(sheet,/👋/);assert.match(sheet,/x�y/);
+  assert.match(sheet,/line&#13;\nbreak/);
+  assert.equal(sheet.includes("\u0000"),false);
+});
