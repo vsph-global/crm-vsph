@@ -470,9 +470,9 @@ export const updateAccount = async (req, res) => {
 // Deletes multiple accounts (useful when selecting rows via checkboxes and hitting a delete button)
 export const deleteAccounts = async (req, res) => {
   try {
-    const { ids } = req.body; // Expecting an array of account_ids from the frontend
+    const { ids } = req.body || {};
 
-    if (!Array.isArray(ids) || ids.length === 0) {
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || ids.some(id=>typeof id!=="string"||!id.trim()||id.length>191)) {
       return res.status(400).json({
         success: false,
         message: "Please provide an array of account IDs to delete",
@@ -480,10 +480,11 @@ export const deleteAccounts = async (req, res) => {
     }
 
     // Soft delete approach based on your schema having account_deleted_at
-    await prisma.account.updateMany({
+    const deleted=await prisma.account.updateMany({
       where: {
-        account_id: { in: ids },
+        account_id: { in: [...new Set(ids)] },
         ...getTenantFilter(req),
+        account_deleted_at:null,
       },
       data: {
         account_deleted_at: new Date(),
@@ -492,7 +493,8 @@ export const deleteAccounts = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: `${ids.length} accounts deleted successfully`,
+      deletedCount:deleted.count,
+      message: `${deleted.count} accounts deleted successfully`,
     });
   } catch (error) {
     console.error("Error deleting accounts:", error);

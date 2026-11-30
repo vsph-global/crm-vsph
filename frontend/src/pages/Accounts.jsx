@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { Search, Edit2, Trash2, Briefcase, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle, Download } from "lucide-react";
+import { Search, Edit2, Trash2, Briefcase, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle } from "lucide-react";
 import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv";
+import ContactExport from "../components/contact/ContactExport.jsx";
 import AddAccountModal from "../components/modals/AddAccountModal";
 import AccountDetailView from "../components/AccDetailView";
 import { canDoAction } from "../utils/modules";
-import { pageRange, safeSpreadsheetValue } from "../components/contact/contactListUtils.js";
-import { accountTypeLabel, accountStatusLabel, accountLocation, accountInitials } from "../components/account/accountListUtils.mjs";
+import { pageRange } from "../components/contact/contactListUtils.js";
+import { accountTypeLabel, accountStatusLabel, accountLocation, accountInitials, visibleAccountSelection, accountsForExport, deleteAccountIds } from "../components/account/accountListUtils.mjs";
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./accountsList.css";
@@ -17,12 +17,15 @@ import AccountListFilters from "../components/account/AccountListFilters.jsx";
 const LIMIT = 20;
 const EMPTY_FILTERS={status:"",type:"",industry:"",owner:""};
 const exportColumns = [
-  { label: "Code", value: row => row.account_code },
-  { label: "Name", value: row => row.account_name },
-  { label: "Employees", value: row => row.account_employees_size },
-  { label: "Industry", value: row => row.account_industry || row.industry?.industry_name },
-  { label: "City", value: row => row.account_city },
-  { label: "Status", value: row => row.account_account_status },
+  { label:"Code",value:row=>row.account_code },
+  { label:"Name",value:row=>row.account_name },
+  { label:"Type",value:row=>accountTypeLabel(row.account_type) },
+  { label:"Industry",value:row=>row.account_industry||row.industry?.industry_name },
+  { label:"City",value:row=>row.account_city },
+  { label:"Country",value:row=>row.account_country },
+  { label:"Owner",value:row=>row.relationshipContext?.ownerName },
+  { label:"Status",value:row=>row.account_account_status },
+  { label:"Employees",value:row=>row.account_employees_size },
 ];
 function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
   const ref = useRef(null);
@@ -103,6 +106,7 @@ export default function Accounts() {
   const [result, setResult] = useState(null);
   const [selection, setSelection] = useState([]);
   const [busy, setBusy] = useState(false);
+  const deleteLock=useRef(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [accountToEdit, setAccountToEdit] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -110,6 +114,7 @@ export default function Accounts() {
   const canCreate = canDoAction("ACCOUNTS", "CREATE");
   const canEdit = canDoAction("ACCOUNTS", "EDIT");
   const canDelete = canDoAction("ACCOUNTS", "DELETE");
+  const canSelect=canDoAction("ACCOUNTS","VIEW");
   const canViewContacts=canDoAction("CONTACTS","VIEW");
   const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW");
   const showRelationships=canViewContacts||canViewOpportunities;
@@ -122,8 +127,7 @@ export default function Accounts() {
   const error = current?.error;
   const rows = current?.data || [];
   const total = current?.total || 0;
-  const visible = new Set(rows.map(row=>row.account_id));
-  const selected = canDelete ? selection.filter(id=>visible.has(id)) : [];
+  const selected=canSelect?visibleAccountSelection(selection,rows):[];
   const allSelected = rows.length > 0 && selected.length === rows.length;
   const range = pageRange(page,LIMIT,total);
   const refresh = () => {setSelection([]);setRevision(value=>value+1);};
@@ -151,38 +155,37 @@ export default function Accounts() {
   const closeAccount = () => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("account_id");return next;});
   const newAccount = () => {if(canCreate&&!busy){setAccountToEdit(null);setIsAddModalOpen(true);}};
   const editAccount = account => {if(canEdit&&!busy){setAccountToEdit(account);setIsAddModalOpen(true);}};
-  const deleteAccounts = async ids => {
-    if(!canDelete||busy||!ids.length)return;
-    if(!window.confirm("Delete "+ids.length+" account(s)?"))return;
-    setBusy(true);
-    try {
-      const response=await api.delete("/api/accounts",{ids});
-      if(!response?.success)throw Error("Could not delete accounts");
-      toast.success("Delete request completed");
-      refresh();
-    }catch{toast.error("Could not delete accounts. Please try again.");}
-    finally{setBusy(false);}
+  const deleteAccounts=async ids=>{
+    const targets=visibleAccountSelection(ids,rows);
+    if(!canDelete||busy||deleteLock.current||!targets.length)return;
+    const message=targets.length===1?"Delete "+(rows.find(row=>row.account_id===targets[0])?.account_name||"account")+"?":"Delete "+targets.length+" selected accounts on this page?";
+    if(!window.confirm(message))return;
+    deleteLock.current=true;setBusy(true);
+    try{
+      const {deleted,failed}=await deleteAccountIds(targets,id=>api.delete("/api/accounts",{ids:[id]}));
+      // Keep failed selections visible after reloading; never count unconfirmed writes.
+      setSelection(previous=>visibleAccountSelection(previous,rows).filter(id=>!deleted.includes(id)));
+      setRevision(value=>value+1);
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed");
+      else toast.success(deleted.length===1?"Account deleted":deleted.length+" accounts deleted");
+    }finally{deleteLock.current=false;setBusy(false);}
   };
-  const download = () => {
-    try { exportCsv("accounts-page-"+page+".csv",rows,exportColumns.map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))}))); }
-    catch {toast.error("Could not export accounts.");}
-  };
-  const columns=(canDelete?7:6)+1+Number(showRelationships);
+  const columns=(canSelect?7:6)+1+Number(showRelationships);
   return <section className="cl-page al-page" aria-labelledby="al-heading">
     <header className="cl-header">
       <div className="cl-heading-line"><h1 id="al-heading">Accounts</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
       <div className="cl-header-actions">
-        <button type="button" className="cl-button" disabled={loading||Boolean(error)||!rows.length||busy} onClick={download}><Download size={17} aria-hidden="true"/> Export page</button>
+        {canSelect&&<ContactExport resource="accounts" rows={accountsForExport(rows,selected)} selectedCount={selected.length} page={page} columns={exportColumns} disabled={loading||Boolean(error)||!rows.length||busy}/>}
         {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newAccount}><Plus size={18} aria-hidden="true"/> New account</button>}
       </div>
     </header>
     <AccountListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search accounts" placeholder="Search accounts…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16}/></button>}</div>}/>
-    {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteAccounts(selected)}><Trash2 size={16}/> Delete selected</button></div></div>}
+    {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteAccounts(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
-      <table className="cl-table al-table" data-selectable={canDelete} aria-label="Accounts" role="table">
-        <colgroup>{canDelete&&<col className="al-check-col"/>}<col className="al-name-col"/><col/><col/><col/><col className="al-owner-col"/>{showRelationships&&<col className="al-relationships-col"/>}<col className="al-status-col"/><col className="al-actions-col"/></colgroup>
+      <table className="cl-table al-table" data-selectable={canSelect} aria-label="Accounts" role="table">
+        <colgroup>{canSelect&&<col className="al-check-col"/>}<col className="al-name-col"/><col/><col/><col/><col className="al-owner-col"/>{showRelationships&&<col className="al-relationships-col"/>}<col className="al-status-col"/><col className="al-actions-col"/></colgroup>
         <thead role="rowgroup"><tr role="row">
-          {canDelete&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all accounts on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.account_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
+          {canSelect&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all accounts on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.account_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
           {["Account","Industry","Type","Location","Owner",...(showRelationships?["Relationships"]:[]),"Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
         </tr></thead>
         <tbody role="rowgroup">
@@ -192,7 +195,7 @@ export default function Accounts() {
             rows.map(account=>{
               const id=account.account_id,name=account.account_name||"Unnamed account",checked=selected.includes(id);
               return <tr key={id} role="row" data-selected={checked}>
-                {canDelete&&<td role="cell" className="cl-select-cell"><SelectionCheckbox label={"Select "+name} checked={checked} disabled={busy} onChange={()=>setSelection(previous=>checked?previous.filter(value=>value!==id):[...previous,id])}/></td>}
+                {canSelect&&<td role="cell" className="cl-select-cell"><SelectionCheckbox label={"Select "+name} checked={checked} disabled={busy} onChange={()=>setSelection(previous=>checked?previous.filter(value=>value!==id):[...previous,id])}/></td>}
                 <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar al-avatar" aria-hidden="true">{accountInitials(name)}</span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate al-name" title={name} disabled={busy} onClick={()=>openAccount(id)}>{name}</button><span className="cl-meta cl-muted cl-truncate">{account.account_code||"—"}</span></div></div></td>
                 <Cell label="Industry">{account.account_industry||account.industry?.industry_name||"Not set"}</Cell>
                 <Cell label="Type">{accountTypeLabel(account.account_type)}</Cell>

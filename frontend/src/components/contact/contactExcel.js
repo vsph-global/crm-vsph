@@ -1,4 +1,4 @@
-// Narrow OOXML writer for the existing, bounded six-column contact export.
+// Narrow OOXML writer for bounded Contacts and Accounts list exports.
 // Stored ZIP entries keep this small workbook dependency-free. No formulas,
 // macros, external relationships, automatic hyperlinks or customer data fetches.
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -6,7 +6,8 @@ const NS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PKG="http://schemas.openxmlformats.org/package/2006/relationships";
 const MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const widths=[18,22,24,36,45,24];
+const contactWidths=[18,22,24,36,45,24];
+const accountWidths=[18,38,20,28,22,22,24,18,16];
 const encoder=new TextEncoder();
 const crcTable=Uint32Array.from({length:256},(_,index)=>{
   let c=index;
@@ -48,7 +49,7 @@ function storedZip(entries){
 }
 function cleanText(value){
   const text=String(value??"");
-  if(text.length>32767)throw new Error("A contact field exceeds Excel's cell limit.");
+  if(text.length>32767)throw new Error("A field exceeds Excel's cell limit.");
   // Replace XML-invalid characters; preserve valid Unicode and literal OOXML escape patterns.
   return Array.from(text,character=>{
     const code=character.codePointAt(0);
@@ -85,10 +86,12 @@ const styles=XML+'<styleSheet xmlns="'+NS+'">'+
   '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1" indent="1"/></xf>'+
   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
-export function buildContactExcel(rows,columns,{selected=false,page=1,now=new Date()}={}){
-  if(!Array.isArray(rows)||rows.length<1||rows.length>20||columns.length!==6)throw new Error("Invalid contact export scope.");
-  const scope=selected?"Selected contacts":"Current page "+page;
-  const metadata=scope+" | "+rows.length+" "+(rows.length===1?"contact":"contacts")+" | Exported "+now.toISOString().slice(0,10)+" UTC";
+function buildListExcel(rows,columns,{selected=false,page=1,now=new Date()}={},resource){
+  const accounts=resource==="Accounts",widths=accounts?accountWidths:contactWidths;
+  const noun=accounts?"account":"contact",lastCol=String.fromCharCode(64+widths.length);
+  if(!Array.isArray(rows)||rows.length<1||rows.length>20||!Array.isArray(columns)||columns.length!==widths.length)throw new Error("Invalid list export scope.");
+  const scope=selected?"Selected "+noun+"s":"Current page "+page;
+  const metadata=scope+" | "+rows.length+" "+(rows.length===1?noun:noun+"s")+" | Exported "+now.toISOString().slice(0,10)+" UTC";
   const letter=i=>String.fromCharCode(65+i);
   const row=(number,values,style,height)=>'<row r="'+number+'" ht="'+height+'" customHeight="1">'+values.map((value,i)=>cell(letter(i)+number,value,style)).join("")+'</row>';
   const data=rows.map((record,index)=>{
@@ -97,24 +100,28 @@ export function buildContactExcel(rows,columns,{selected=false,page=1,now=new Da
     return row(index+5,values,4,Math.min(300,Math.max(23,lines*15+8)));
   }).join("");
   const last=rows.length+4;
-  const worksheet=XML+'<worksheet xmlns="'+NS+'"><dimension ref="A1:F'+last+'"/>'+
+  const worksheet=XML+'<worksheet xmlns="'+NS+'"><dimension ref="A1:'+lastCol+last+'"/>'+
     '<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>'+
     '<sheetFormatPr defaultRowHeight="18"/><cols>'+widths.map((width,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+width+'" customWidth="1"/>').join("")+'</cols><sheetData>'+
-    row(1,["VSPH | Contacts","","","","",""],1,36)+row(2,[metadata,"","","","",""],2,24)+
+    row(1,["VSPH | "+resource,...Array(widths.length-1).fill("")],1,36)+row(2,[metadata,...Array(widths.length-1).fill("")],2,24)+
     '<row r="3" ht="8" customHeight="1"/>'+row(4,columns.map(c=>cleanText(c.label)),3,28)+data+
-    '</sheetData><autoFilter ref="A4:F'+last+'"/><mergeCells count="2"><mergeCell ref="A1:F1"/><mergeCell ref="A2:F2"/></mergeCells>'+
+    '</sheetData><autoFilter ref="A4:'+lastCol+last+'"/><mergeCells count="2"><mergeCell ref="A1:'+lastCol+'1"/><mergeCell ref="A2:'+lastCol+'2"/></mergeCells>'+
     '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
   return storedZip({
     "[Content_Types].xml":XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
     "_rels/.rels":XML+'<Relationships xmlns="'+PKG+'"><Relationship Id="rId1" Type="'+REL+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-    "xl/workbook.xml":XML+'<workbook xmlns="'+NS+'" xmlns:r="'+REL+'"><bookViews><workbookView/></bookViews><sheets><sheet name="Contacts" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    "xl/workbook.xml":XML+'<workbook xmlns="'+NS+'" xmlns:r="'+REL+'"><bookViews><workbookView/></bookViews><sheets><sheet name="'+resource+'" sheetId="1" r:id="rId1"/></sheets></workbook>',
     "xl/_rels/workbook.xml.rels":XML+'<Relationships xmlns="'+PKG+'"><Relationship Id="rId1" Type="'+REL+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+REL+'/styles" Target="styles.xml"/></Relationships>',
     "xl/styles.xml":styles,
     "xl/worksheets/sheet1.xml":worksheet,
   });
 }
-export function exportContactExcel(filename,rows,columns,options){
-  const blob=new Blob([buildContactExcel(rows,columns,options)],{type:MIME});
+export function buildContactExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Contacts");}
+export function buildAccountExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Accounts");}
+export function exportContactExcel(filename,rows,columns,options){downloadExcel(filename,buildContactExcel(rows,columns,options));}
+export function exportAccountExcel(filename,rows,columns,options){downloadExcel(filename,buildAccountExcel(rows,columns,options));}
+function downloadExcel(filename,bytes){
+  const blob=new Blob([bytes],{type:MIME});
   const url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download=filename;link.click();
   // Give browsers time to acquire the download before revoking the object URL.

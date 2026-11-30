@@ -1,3 +1,4 @@
+import {readFile} from "node:fs/promises";
 import {test,expect} from "@playwright/test";
 const path="/dev/accounts-preview?clean=1";
 test("account list search, pagination, selection and CSV use actual React controls",async({page})=>{
@@ -11,7 +12,8 @@ test("account list search, pagination, selection and CSV use actual React contro
   await expect(page.getByText("1 selected",{exact:true})).toHaveCount(0);
   await page.getByRole("searchbox",{name:"Search accounts",exact:true}).fill("Apex");
   await expect(page.getByText("Showing 1–1 of 1 accounts")).toBeVisible();
-  const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Export page",exact:true}).click()]);
+  await page.getByRole("button",{name:"Export page",exact:true}).click();
+  const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
   expect(download.suggestedFilename()).toBe("accounts-page-1.csv");
   const menu=page.getByRole("button",{name:"Actions for Apex Technologies"});
   await menu.click();
@@ -79,4 +81,36 @@ test("relationship context respects permissions and distinguishes unavailable fr
   await expect(page.getByRole("columnheader",{name:"Relationships",exact:true})).toHaveCount(0);
   await page.goto(path+"&relationships=unavailable");
   await expect(row.locator('[aria-label="Contacts: Unavailable"]')).toBeVisible();
+});
+
+test("read-only accounts can select and export but cannot delete",async({page})=>{
+  await page.goto(path+"&relationships=none");
+  await expect(page.getByRole("button",{name:"Apex Technologies",exact:true})).toBeVisible();
+  await page.getByRole("checkbox",{name:"Select Apex Technologies",exact:true}).check();
+  await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+  const trigger=page.getByRole("button",{name:"Export selected",exact:true});
+  await trigger.click();await page.keyboard.press("Escape");await expect(trigger).toBeFocused();
+  await trigger.click();
+  const [excel]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click()]);
+  assertDownload(excel.suggestedFilename(),"accounts-selected.xlsx");
+  const bytes=await readFile(await excel.path());
+  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);expect(bytes.toString()).toContain("Apex Technologies");expect(bytes.toString()).not.toContain("Meridian Industries");
+  await trigger.click();
+  const [csv]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
+  assertDownload(csv.suggestedFilename(),"accounts-selected.csv");
+  const text=await readFile(await csv.path(),"utf8");expect(text).toContain("Apex Technologies");expect(text).not.toContain("Meridian Industries");
+});
+function assertDownload(actual,expected){expect(actual).toBe(expected);}
+test("partial delete leaves failed selection available for retry",async({page})=>{
+  await page.goto(path+"&failDelete=1");
+  await page.getByRole("checkbox",{name:"Select Apex Technologies",exact:true}).check();
+  await page.getByRole("checkbox",{name:"Select Meridian Industries",exact:true}).check();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+  await expect(page.getByText("Showing 1–20 of 27 accounts")).toBeVisible();
+  await expect(page.getByRole("checkbox",{name:"Select Meridian Industries",exact:true})).toBeChecked();
+  await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+  await expect(page.getByText("Showing 1–20 of 26 accounts")).toBeVisible();
 });

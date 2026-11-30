@@ -7,7 +7,7 @@ const owner={user_id:"preview-account-owner",user_name:"Demo User",user_email:"d
 const otherOwner={user_id:"preview-account-other",user_name:"Maya Rao",user_email:"maya@example.invalid"};
 const clone=value=>JSON.parse(JSON.stringify(value));
 export const ACCOUNT_PREVIEW_SESSION={vsph_user_id:owner.user_id,vsph_user_name:owner.user_name,vsph_user_email:owner.user_email,vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createAccountsPreviewStore({empty=false,failFirst=false,relationshipAccess="all"}={}){
+export function createAccountsPreviewStore({empty=false,failFirst=false,relationshipAccess="all",failDeleteId=""}={}){
   let failed=failFirst;
   let records=empty?[]:companies.map((name,index)=>({
     account_id:"preview-account-"+(index+1),account_code:"ACC-"+String(index+1).padStart(6,"0"),account_name:name,
@@ -53,7 +53,10 @@ export function createAccountsPreviewStore({empty=false,failFirst=false,relation
     if(id&&method==="GET"){const row=records.find(item=>item.account_id===id);if(!row)throw Error("Account not found");return ok(row);}
     // Listing preview permits fixture deletion; create/edit form integration is intentionally not simulated.
     if(method==="DELETE"&&url.pathname==="/api/accounts"&&Array.isArray(body?.ids)){
-      records=records.filter(row=>!body.ids.includes(row.account_id));return {success:true};
+      if(["none","contacts"].includes(relationshipAccess))throw Error("DELETE not permitted");
+      if(failDeleteId&&body.ids.includes(failDeleteId)){failDeleteId="";throw Error("Simulated deletion failure");}
+      const before=records.length;
+      records=records.filter(row=>!body.ids.includes(row.account_id));return {success:true,deletedCount:before-records.length};
     }
     throw Error("Outside the Accounts listing preview: "+method+" "+url.pathname);
   }

@@ -70,6 +70,17 @@ test("accounts HTTP discovery respects tenant and module boundaries", {skip:proc
     assert.deepEqual(partial.body.data[0].relationshipContext.contacts,{status:"available",count:1});
     assert.deepEqual(partial.body.data[0].relationshipContext.openOpportunities,{status:"restricted"});
     assert.equal((await list(reader,"context=bad")).status,400);
+    const writer=await user(a,"writer","ACCOUNTS:VIEW,DELETE");
+    const foreignAccount=await prisma.account.findFirst({where:{tenant_fk:b.tenant_id}});
+    const remove=async(actor,ids)=>{const r=await fetch(base+"/api/accounts",{method:"DELETE",headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},body:JSON.stringify({ids})});return {status:r.status,body:await r.json()};};
+    assert.equal((await remove(reader,[beta.account_id])).status,403);
+    assert.equal((await remove(writer,[])).status,400);
+    assert.equal((await remove(writer,[{}])).status,400);
+    const deletion=await remove(writer,[beta.account_id,beta.account_id,foreignAccount.account_id,"missing"]);
+    assert.equal(deletion.status,200);assert.equal(deletion.body.deletedCount,1);
+    assert.equal((await remove(writer,[beta.account_id])).body.deletedCount,0);
+    assert.equal((await list(reader)).body.pagination.totalRecords,1);
+    assert.equal((await list(foreign)).body.pagination.totalRecords,1);
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));
     // Explicit cleanup in dependency order, restricted to newly generated tenant IDs.

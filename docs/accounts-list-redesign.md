@@ -17,3 +17,6 @@ Existing account endpoint accepts page/limit/search; account owner is required, 
 
 ## CRM-024 relationship context
 Opt-in context=1 enriches only the returned page, with tenant-scoped owner name and independently authorized contact/open opportunity counts. Open stages: PITCH_DONE, FOLLOW_UP, CONTRACT_OUT; exclude null and terminal stages. Contact counts exclude soft-deleted rows. Restricted/unavailable metrics carry no count. Existing account detail, legacy list consumers and form contracts remain unchanged.
+
+## CRM-025 selection and export
+VIEW allows current-page selection and CSV/XLSX downloads; DELETE separately gates destructive actions. Export selected visible rows (otherwise current page) only. Nine fixed account fields; no relationship counts in exports. Shared branded OOXML writer retains the Contacts wrapper. Listing delete confirms actual affected rows and retains failed visible selections after reload. No new packages.

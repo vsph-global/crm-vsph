@@ -11,9 +11,9 @@ Branch `feat/accounts-redesign` from synchronized fork/upstream main `f59a9ff5c1
 | Ticket | Status | Next action |
 | --- | --- | --- |
 | [CRM-022](docs/tickets/CRM-022-accounts-workspace-foundation.md) | IN_REVIEW | CI 46395713510 SUCCESS; progression authorized; independent review pending |
-| [CRM-023](docs/tickets/CRM-023-accounts-discovery.md) | IN_REVIEW | Discovery implemented; fresh CI, review and visual acceptance pending |
+| [CRM-023](docs/tickets/CRM-023-accounts-discovery.md) | IN_REVIEW | CI 46397138891 SUCCESS; independent review and visual acceptance pending |
 | [CRM-024](docs/tickets/CRM-024-accounts-relationship-context.md) | IN_REVIEW | Relationship context implemented; fresh CI and independent review pending |
-| [CRM-025](docs/tickets/CRM-025-accounts-selection-export.md) | BLOCKED | Verify dependencies |
+| [CRM-025](docs/tickets/CRM-025-accounts-selection-export.md) | IN_REVIEW | Selection/export/bulk implemented; fresh CI and independent review pending |
 
 No form changes, schema changes or deployment. Integrator must reconcile STATE.md with concurrent branch at integration.
 

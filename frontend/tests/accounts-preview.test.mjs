@@ -43,3 +43,12 @@ test("relationship fixture distinguishes restricted, unavailable and real zero",
   assert.deepEqual(unavailable.data[0].relationshipContext.contacts,{status:"unavailable"});
   assert.equal((await createAccountsPreviewStore().request("GET","/api/accounts")).data[0].relationshipContext,undefined);
 });
+
+test("fixture deletions are counted, reject read-only access, and can recover after a failure",async()=>{
+  const {request}=createAccountsPreviewStore({failDeleteId:"preview-account-2"});
+  assert.equal((await request("DELETE","/api/accounts",{ids:["preview-account-1"]})).deletedCount,1);
+  assert.equal((await request("DELETE","/api/accounts",{ids:["preview-account-1"]})).deletedCount,0);
+  await assert.rejects(request("DELETE","/api/accounts",{ids:["preview-account-2"]}));
+  assert.equal((await request("DELETE","/api/accounts",{ids:["preview-account-2"]})).deletedCount,1);
+  await assert.rejects(createAccountsPreviewStore({relationshipAccess:"none"}).request("DELETE","/api/accounts",{ids:["preview-account-1"]}));
+});

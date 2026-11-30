@@ -1,12 +1,13 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
 import {Download,ChevronDown,FileSpreadsheet,FileText} from "lucide-react";
 import toast from "react-hot-toast";
 import {exportCsv} from "../../utils/csv.js";
 import {safeSpreadsheetValue} from "./contactListUtils.js";
-import {exportContactExcel} from "./contactExcel.js";
+import {exportContactExcel,exportAccountExcel} from "./contactExcel.js";
 
-export default function ContactExport({rows,selectedCount,page,columns,disabled}){
+export default function ContactExport({rows,selectedCount,page,columns,disabled,resource="contacts"}){
   const [open,setOpen]=useState(false);
+  const menuId=useId();
   const root=useRef(null),trigger=useRef(null),first=useRef(null);
   const expanded=open&&!disabled;
   useEffect(()=>{
@@ -20,16 +21,16 @@ export default function ContactExport({rows,selectedCount,page,columns,disabled}
   const download=format=>{
     close();
     if(disabled||!rows.length)return;
-    const basename=selectedCount?"contacts-selected":"contacts-page-"+page;
+    const basename=selectedCount?resource+"-selected":resource+"-page-"+page;
     try{
-      if(format==="xlsx")exportContactExcel(basename+".xlsx",rows,columns,{selected:selectedCount>0,page});
+      if(format==="xlsx")(resource==="accounts"?exportAccountExcel:exportContactExcel)(basename+".xlsx",rows,columns,{selected:selectedCount>0,page});
       else exportCsv(basename+".csv",rows,columns.map(column=>({...column,value:record=>safeSpreadsheetValue(column.value(record))})));
-    }catch{toast.error("Could not export contacts. Please try again.");}
+    }catch{toast.error("Could not export "+resource+". Please try again.");}
   };
   const label=selectedCount?"Export selected":"Export page";
   return <div ref={root} className="cl-export" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}} onKeyDown={event=>{if(expanded&&event.key==="Escape"){event.preventDefault();close();}}}>
-    <button ref={trigger} type="button" className="cl-button" disabled={disabled} aria-expanded={expanded} aria-controls={expanded?"cl-export-formats":undefined} title={selectedCount?"Export selected contacts from this page":"Export the current page only"} onClick={()=>setOpen(v=>!v)}><Download size={17} aria-hidden="true"/>{label}<ChevronDown size={14} aria-hidden="true" className="cl-export-chevron" data-open={expanded}/></button>
-    {expanded&&<div className="cl-export-menu" id="cl-export-formats" role="group" aria-label="Export format">
+    <button ref={trigger} type="button" className="cl-button" disabled={disabled} aria-expanded={expanded} aria-controls={expanded?menuId:undefined} title={selectedCount?"Export selected "+resource+" from this page":"Export the current page only"} onClick={()=>setOpen(v=>!v)}><Download size={17} aria-hidden="true"/>{label}<ChevronDown size={14} aria-hidden="true" className="cl-export-chevron" data-open={expanded}/></button>
+    {expanded&&<div className="cl-export-menu" id={menuId} role="group" aria-label="Export format">
       <button ref={first} type="button" onClick={()=>download("xlsx")}><FileSpreadsheet size={17} aria-hidden="true"/> Excel (.xlsx)</button>
       <button type="button" onClick={()=>download("csv")}><FileText size={17} aria-hidden="true"/> CSV (.csv)</button>
     </div>}

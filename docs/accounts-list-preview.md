@@ -9,3 +9,5 @@ Options: ?clean=1 hides the preview controls; ?empty=1 provides an empty list; ?
 Checks: `node --test tests/account-list.test.mjs tests/accounts-preview.test.mjs`; scoped lint, build, browser checks and visual acceptance pending. No production requests or writes authorized.
 
 Relationship scenarios: `?clean=1&relationships=contacts` (contact-only access), `?clean=1&relationships=none` (account-only access), `?clean=1&relationships=unavailable` (aggregate failure). Default preview shows both metrics with synthetic counts.
+
+CRM-025: choose Excel or CSV from Export page / Export selected. Read-only preview (`relationships=none`) can select and export but cannot delete. `?clean=1&failDelete=1` simulates a one-time failure for Meridian Industries; select it and Apex Technologies to test partial deletion and retry.
