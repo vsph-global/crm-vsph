@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:contact-workspace": "node --test tests/contact-workspace.test.mjs tests/contact-list.test.mjs tests/contact-email-attachments.test.mjs tests/contact-creation.test.mjs tests/contact-advanced-creation.test.mjs",
+    "test:platform-creation": "node --test tests/platform-creation.test.mjs",
+    "lint:platform-creation": "eslint --max-warnings 0 src/components/superadmin/UserFormModal.jsx src/components/superadmin/TenantFormModal.jsx src/components/superadmin/platformDraft.js src/pages/superadmin/TenantManagement.jsx",
     "test:team-creation": "node --test tests/team-creation.test.mjs",
     "lint:team-creation": "eslint --max-warnings 0 src/components/team src/components/modals/InviteEmployeeModal.jsx src/components/modals/EmployeeAccessModal.jsx src/components/ModulePicker.jsx src/pages/Team.jsx",
     "test:template-creation": "node --test tests/template-creation.test.mjs",

@@ -1,6 +1,6 @@
 # CRM-019 — Employee invitations and access workflows
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation
 - Owner/session: Creation experience implementation session
@@ -53,3 +53,6 @@ User local logs: build PASS (850.99 kB chunk warning); contact/activity/template
 
 ## Remediation
 Dirty comparison now uses a stable initial state snapshot, not ref.current during render. PATCH returns the updated employee including modules/moduleActions; merge that authoritative record into the Team list before closing, preserving fields omitted from response (e.g. pendingInvitation). Access-only changes no longer launch a redundant asynchronous list refresh that can allow an immediate reopen with stale data. Browser regression now checks failed-save draft retention and immediate reopen with saved grants, without adding sleeps or relaxing assertions. Fixture case asserts PATCH and GET agreement. New revision not yet runtime tested. Keep IN_PROGRESS until lint and browser gates pass.
+
+## Maintainer verification — 8043ec1
+Local build PASS (851.07 kB warning), team strict lint PASS, team helpers 3/3, fixture 26/26, three focused browser cases PASS (9.5s) after stopping conflicting Vite dev process. Previous backend role tests 8/8 PASS. Both prior failures resolved at focused checkpoint. Full regression and independent authorization review pending.

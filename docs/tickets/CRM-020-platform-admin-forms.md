@@ -1,10 +1,10 @@
 # CRM-020 — Platform administration creation and editing
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation; independent review pending
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / 8043ec14babb30e3d7cac242bd6c4fc95f95bb83
 - Risk: high
 
 ## Objective
@@ -33,13 +33,18 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. Independent security/authorization review required; never use live invitations/provisioning.
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: 8043ec14babb30e3d7cac242bd6c4fc95f95bb83
+- Checks: Helper tests authored; runtime checks not yet executed.
+- Acceptance evidence: Shared native employee and internal organization forms, platform-only UI guards, visible errors, draft dismissal, busy lock, support context and preserved defaults. Existing tenant creation starts ACTIVE with active entitlement; status read-only at create, editable on update. Existing custom plans retained. Employee edit targets original tenant, omits blank password, never preloads a password. Normal central onboarding and all backend routes unchanged.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Verify helpers, runtime, existing backend role/auth checks and separate authorization review.
+- Next authorized action: Verify CRM-020 before CRM-021.
 - Updated: 2026-11-30
+
+## Contract and security review
+- /api/tenants routes use authMiddleware and superadminOnly. User update checks user_id + tenant_fk. Platform support is separate from tenant admin invitations; no new grants or entitlement policy.
+- Direct employee creation currently emails the supplied password and create/update return the full Prisma user (potential password hash exposure). This is existing behavior, not introduced by this UI slice; recommend separate credential-delivery and response-minimization remediation before release. No live calls made. Existing platform owner demotion/deactivation policy differs from tenant-level policy; independent review required, no silent policy changes.
+- Direct employee API requires a password for creation but does not apply the invitation acceptance minimum-length validator; this form preserves existing direct-account requirements rather than silently inventing a new password policy. Backend remains authoritative.
