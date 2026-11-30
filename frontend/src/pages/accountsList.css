@@ -1,0 +1,12 @@
+/* Reuse approved Contacts listing primitives; only account-specific sizing/semantics here. */
+.al-table .al-check-col{width:44px}
+.al-table .al-name-col{width:30%}
+.al-table .al-status-col{width:14%}
+.al-table .al-actions-col{width:74px}
+.al-avatar{border-radius:8px}
+.al-name{border:0;background:transparent;padding:0;text-align:left;max-width:100%;cursor:pointer}
+.al-name:disabled{cursor:wait}
+.al-status[data-status=ACTIVE]{color:#166534}
+.al-status[data-status=ACTIVE] i{background:#15803d}
+.al-status[data-status=INACTIVE]{color:#475569}
+@media(max-width:900px){.al-table .cl-check-heading{position:static}.al-page .cl-selection-bar{margin-block:8px}}

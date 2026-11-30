@@ -36,12 +36,12 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 
 ## Evidence and review
 - Baseline: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: NOT RUN
-- Acceptance evidence: Pending
+- Checks: isolated Node 22 presentation helper tests: 3/3 PASS (missing-module red, implemented helper green). Full React build, browser and lint NOT RUN; checkout blocked by DNS.
+- Acceptance evidence: initial native-shell list source implemented; runtime acceptance pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Implement foundation; local Git checkout blocked by DNS in agent runtime.
-- Next authorized action: Implement foundation and verify.
+- Remaining work/blockers: Complete isolated preview, mobile selection controls and browser coverage; local Git checkout blocked by DNS in agent runtime.
+- Next authorized action: Complete preview and verify foundation.
 - Updated: 2026-11-30
