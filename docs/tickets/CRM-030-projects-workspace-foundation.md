@@ -37,7 +37,7 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: Remote connector checkpoint; local git ls-remote failed DNS resolution. Full build, lint, tests, red/green and runtime visual checks NOT RUN. Branch-specific CI configured; result pending.
+- Checks: Remote connector checkpoint; local git ls-remote failed DNS resolution. Isolated Node 22.16.0 test suite 4/4 PASS against reconstructed exact committed blobs (helper efa81aa, fixture eabced2, test 64f272d; git hash-object matched all three). Full build, lint, browser, backend, red/green and runtime visual checks NOT RUN locally. CI [46420019573](https://github.com/ThunderKhan/crm-vsph/actions/runs/46420019573) for afda5b9 pending when checked. Initial checkpoint e5d7c93 had malformed search JSX; corrected in afda5b9. No completion claim.
 - Independent review: Pending
 - PR/integration evidence: Pending
 
