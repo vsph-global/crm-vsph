@@ -14,7 +14,7 @@ User approved CRM-wide adaptive creation/data-entry modernization and requested 
 | [CRM-011](docs/tickets/CRM-011-contact-advanced-create.md) | IN_REVIEW | Full integrated rerun PASS at bae73e5; independent review pending |
 | [CRM-012](docs/tickets/CRM-012-account-create-edit.md) | IN_REVIEW | Local build/lint, account tests and full browser PASS at bae73e5; independent review pending |
 | [CRM-013](docs/tickets/CRM-013-opportunity-create-edit.md) | IN_REVIEW | Local build/lint, opportunity tests and full browser PASS at bae73e5; independent review pending |
-| [CRM-014](docs/tickets/CRM-014-project-create-edit.md) | IN_PROGRESS | Compact project source and regression checkpoint; runtime verification pending |
+| [CRM-014](docs/tickets/CRM-014-project-create-edit.md) | IN_PROGRESS | Compact project implementation; isolated helper 3/3 PASS, full runtime verification pending |
 | [CRM-015](docs/tickets/CRM-015-campaign-create-edit.md) | BLOCKED | Wait for CRM-010 |
 | [CRM-016](docs/tickets/CRM-016-task-create-edit.md) | BLOCKED | Wait for CRM-010 |
 | [CRM-017](docs/tickets/CRM-017-activity-data-entry.md) | BLOCKED | Wait for CRM-010 |

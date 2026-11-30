@@ -33,7 +33,7 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Evidence and review
 - Baseline/implementation revision: bae73e5f5c446a8f451bb22f244b0a90c125c097
-- Checks: New project unit, fixture and browser tests authored; NOT RUN. Connector-only checkout; local integrated tests unavailable.
+- Checks: Isolated Node v22.16.0 project helper suite 3/3 PASS. Reconstructed helper and test files verified against committed blobs 3264677ca335f2e3aa4bb1c32e714ca5d809ba04 and 05f54dddf9381f7d8532ea6987fc86b9c3175d38. New fixture and browser cases, full build/lint NOT RUN. Fresh git ls-remote failed GitHub DNS resolution; integrated checkout unavailable.
 - Acceptance evidence: Source checkpoint: compact native creation panel, existing five fields, location-only required validation, backend-provided enum options and retry, nullable type/status serialization per Prisma schema, active default for new projects only, exact field payload, dirty draft protection, in-flight lock and visible errors. List header now honors existing CREATE grant; detail edit path unchanged. Opt-in isolated project preview exercises real module. Backend unchanged.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
