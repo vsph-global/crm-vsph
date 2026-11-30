@@ -23,10 +23,10 @@ function TaskForm({isOpen,onClose,onSuccess,taskToEdit}){
     let active=true;
     api.get("/api/users?limit=100").then(result=>{
       if(!result.success||!Array.isArray(result.data))throw Error("Assignees unavailable");
-      if(active){setUsers(result.data.filter(user=>assignableTaskUser(user,role,taskToEdit?.tenant_fk)));setLookup("ready");}
+      if(active){setUsers(result.data.filter(user=>assignableTaskUser(user,role,taskToEdit?.tenant_fk)&&(role!=="ORG_ADMIN"||user.user_id!==actor)));setLookup("ready");}
     }).catch(()=>{if(active)setLookup("error");});
     return ()=>{active=false;};
-  },[manager,role,taskToEdit?.tenant_fk,attempt]);
+  },[manager,role,actor,taskToEdit?.tenant_fk,attempt]);
   function change(key,value){setDraft(prev=>({...prev,[key]:value}));setErrors(prev=>({...prev,[key]:undefined}));}
   function close(){if(lock.current||busy)return;if(initial.current!==JSON.stringify(draft)&&!window.confirm("Discard unsaved task changes?"))return;onClose();}
   async function submit(event){

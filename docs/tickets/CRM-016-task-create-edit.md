@@ -43,3 +43,5 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Remaining work/blockers: Verify role variants, create/edit, due-date preservation, existing contact task editor and project-detail entry, then independent review.
 - Next authorized action: Run verification gates before CRM-017.
 - Updated: 2026-11-30
+
+Opt-in task list preview adds standalone create/edit, role variants and progress audit simulation without altering default contact fixture rules. Three browser regressions and one fixture test authored. Runtime verification pending. Preview permission behavior is synthetic, not a server authorization test.

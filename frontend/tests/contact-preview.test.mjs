@@ -331,3 +331,18 @@ test("opt-in campaign fixture preserves owner and never simulates delivery",asyn
   assert.equal((await s.request("POST","/api/campaigns/emails/send",{})).success,false);
   assert.equal((await make().request("POST","/api/campaigns",{campaign_name:"Outside scope"})).success,false);
 });
+
+test("opt-in task preview validates assignment and records status/progress separately",async()=>{
+  const s=createContactPreviewStore({taskPreview:true});s.setDelay(0);
+  const payload={task_subject:"Standalone task",task_priority:"HIGH",task_due_date:"2027-01-15T12:15:00Z",task_user_fk:"preview-user-2",task_status:"TODO",task_progress:10};
+  assert.equal((await s.request("POST","/api/tasks",{...payload,task_user_fk:"preview-user"})).success,false);
+  const result=await s.request("POST","/api/tasks",payload);
+  assert.equal(result.success,true);
+  await s.request("PUT","/api/tasks/"+result.task_id,{task_progress:100});
+  const record=(await s.request("GET","/api/tasks/"+result.task_id)).data;
+  assert.equal(record.task_status,"TODO");assert.equal(record.task_progress,100);
+  assert.equal(record.task_due_date,payload.task_due_date);assert.equal(record.task_updates[0].new_progress,100);
+  const employee=createContactPreviewStore({taskPreview:true,taskPreviewEmployee:true});employee.setDelay(0);
+  assert.equal((await employee.request("POST","/api/tasks",payload)).success,false);
+  assert.equal((await employee.request("POST","/api/tasks",{task_subject:"Personal",task_priority:"NORMAL"})).success,true);
+});

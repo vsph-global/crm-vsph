@@ -158,7 +158,7 @@ function populatedContacts() {
   return [...base,...additional];
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false } = {}) {
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false, taskPreview = false, taskPreviewEmployee = false } = {}) {
   let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites;
   generation = 0;
   function reset() {
@@ -292,8 +292,8 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       }
       if (contactRoute) return contact ? ok(contact) : fail("Contact not found");
       if (path==="/api/calls") return calls.filter(c=>!params.contact_id||c.call_contact_fk===params.contact_id).sort((a,b)=>b.call_created_at.localeCompare(a.call_created_at));
-      if (taskRoute) return task ? ok(task) : fail("Task not found");
-      if (path==="/api/tasks") return paginate(tasks.filter(t=>!params.contact_id||t.task_contact_fk===params.contact_id).sort((a,b)=>b.task_created_at.localeCompare(a.task_created_at)).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),params);
+      if (taskRoute) return task&&(!taskPreviewEmployee||task.task_user_fk===PREVIEW_USER.user_id) ? ok(task) : fail("Task not found");
+      if (path==="/api/tasks") return paginate(tasks.filter(t=>(!params.contact_id||t.task_contact_fk===params.contact_id)&&(!taskPreview||((!taskPreviewEmployee||t.task_user_fk===PREVIEW_USER.user_id)&&(!params.assigned_to||t.task_user_fk===params.assigned_to)&&(!params.status||t.task_status===params.status)&&t.task_subject.toLowerCase().includes(query)))).sort((a,b)=>b.task_created_at.localeCompare(a.task_created_at)).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),params);
       if (path==="/api/users") return ok(previewUsers);
       if(opportunityPreview&&path==="/api/opportunities")return paginate(previewOpportunities().filter(o=>o.opportunity_name.toLowerCase().includes(query)&&(!params.stage||o.opportunity_stage===params.stage)),params);
       if(opportunityPreview&&path.startsWith("/api/opportunities/")){
@@ -444,6 +444,16 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if(!followup){calls.push(record);return record;}
       const task={task_id:id("task"),task_contact_fk:payload.call_contact_fk,task_call_fk:record.call_id,task_assigned_by_fk:PREVIEW_USER.user_id,task_user_fk:assignee.user_id,task_subject:followup.subject,task_due_date:followup.due,task_status:"TODO",task_priority:"NORMAL",task_created_at:now(),user:assignee,task_updates:[]};calls.push(record);tasks.push(task);return {...record,followup_task:task};
     }
+    if(taskPreview&&method==="POST"&&path==="/api/tasks"){
+      const owner=payload.task_user_fk||PREVIEW_USER.user_id;
+      const assignee=previewUsers.find(u=>u.user_id===owner);
+      if(!assignee||(taskPreviewEmployee?owner!==PREVIEW_USER.user_id:owner===PREVIEW_USER.user_id))return fail("Invalid assignment");
+      const subject=String(payload.task_subject||"").trim(),priority=payload.task_priority||"NORMAL",status=payload.task_status||"TODO",progress=Number(payload.task_progress??0);
+      if(!subject||!["LOW","NORMAL","HIGH"].includes(priority)||!["TODO","IN_PROGRESS","BLOCKED","COMPLETED"].includes(status)||!Number.isInteger(progress)||progress<0||progress>100)return fail("Invalid task");
+      if(payload.task_due_date&&!Number.isFinite(new Date(payload.task_due_date).getTime()))return fail("Invalid due date");
+      const record={...payload,task_id:id("task"),task_subject:subject,task_user_fk:owner,task_assigned_by_fk:PREVIEW_USER.user_id,task_assigned_by:PREVIEW_USER,task_priority:priority,task_status:status,task_progress:progress,task_due_date:payload.task_due_date||null,task_created_at:now(),task_updates:[],user:assignee};
+      tasks.push(record);return {success:true,message:"Task created",...record,data:record};
+    }
     if (method==="POST" && path==="/api/tasks") {
       if (!contactById(payload.task_contact_fk)||!String(payload.task_subject||"").trim()||!["LOW","NORMAL","HIGH"].includes(payload.task_priority)) return fail("Contact, subject and valid priority are required.");
       const assignee=payload.task_user_fk?previewUsers.find(user=>user.user_id===payload.task_user_fk):PREVIEW_USER;
@@ -453,16 +463,20 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     if ((method==="PATCH" || method==="PUT") && taskRoute) {
       if(!task)return fail("Task not found");
       const status=payload.task_status??task.task_status;
-      const fields=["task_status","task_subject","task_description","task_priority","task_due_date","task_user_fk"];
+      const fields=["task_status","task_subject","task_description","task_priority","task_due_date","task_user_fk",...(taskPreview?["task_progress","note"]:[])];
+      if(taskPreviewEmployee&&(task.task_user_fk!==PREVIEW_USER.user_id||Object.keys(payload).some(key=>!["task_status","task_progress","note",...(task.task_assigned_by_fk===PREVIEW_USER.user_id&&task.task_status!=="COMPLETED"?["task_due_date"]:[])].includes(key))))return fail("Employee task fields restricted");
+      if(taskPreview&&payload.task_progress!==undefined&&(!Number.isInteger(payload.task_progress)||payload.task_progress<0||payload.task_progress>100))return fail("Invalid progress");
+      if(taskPreview&&!taskPreviewEmployee&&payload.task_user_fk===PREVIEW_USER.user_id)return fail("Invalid assignment");
       if(!["TODO","IN_PROGRESS","BLOCKED","COMPLETED"].includes(status)||Object.keys(payload).some(key=>!fields.includes(key)))return fail("Invalid preview task patch.");
       if(payload.task_subject!==undefined&&!String(payload.task_subject).trim())return fail("Task subject is required.");
       if(payload.task_priority!==undefined&&!["LOW","NORMAL","HIGH"].includes(payload.task_priority))return fail("Invalid task priority.");
       if(payload.task_due_date!=null&&!Number.isFinite(new Date(payload.task_due_date).getTime()))return fail("Invalid due date.");
       const assignee=payload.task_user_fk===undefined?task.user:previewUsers.find(user=>user.user_id===payload.task_user_fk);
       if(!assignee)return fail("Assignee not found.");
-      const changed=status!==task.task_status;
+      const progress=payload.task_progress??task.task_progress;
+      const changed=status!==task.task_status||(taskPreview&&(progress!==task.task_progress||Boolean(payload.note)));
       const updated={...task,...payload,user:assignee,task_status:status,task_completed_at:status==="COMPLETED" ? task.task_completed_at || now() : null,
-        task_updates:changed ? [{previous_status:task.task_status,new_status:status,previous_progress:task.task_progress,new_progress:task.task_progress,created_at:now(),user:PREVIEW_USER},...(task.task_updates||[])] : task.task_updates||[]};
+        task_updates:changed ? [{previous_status:task.task_status,new_status:status,previous_progress:task.task_progress,new_progress:progress,created_at:now(),user:PREVIEW_USER},...(task.task_updates||[])] : task.task_updates||[]};
       tasks=tasks.map(t=>t===task?updated:t);
       return {success:true,message:"Task updated",...updated,data:updated};
     }
