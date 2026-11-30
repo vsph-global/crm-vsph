@@ -559,3 +559,21 @@ test("CRM email template preview and simulated send retain drafts on failure",as
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Email sent.",{exact:true})).toBeVisible();
 });
+
+
+test("populated contacts listing runs without login and paginates, searches and opens real detail workspace",async({page})=>{
+  const apiRequests=[];
+  page.on("request",request=>{if(new URL(request.url()).pathname.startsWith("/api/"))apiRequests.push(request.url());});
+  await page.goto("/dev/contacts-preview");
+  await expect(page.getByRole("heading",{name:"Contacts",exact:true})).toBeVisible();
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Next page",exact:true}).click();
+  await expect(page.getByText("Showing 21–28 of 28 contacts",{exact:true})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Search contacts"}).fill("Aisha");
+  await expect(page.getByText("Showing 1–1 of 1 contacts",{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Aisha Verma",exact:true}).click();
+  await expect(page.getByRole("heading",{name:/Aisha Verma/})).toBeVisible();
+  await page.getByRole("button",{name:"Back to contacts",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Contacts",exact:true})).toBeVisible();
+  expect(apiRequests).toEqual([]);
+});

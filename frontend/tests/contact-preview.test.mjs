@@ -159,3 +159,30 @@ test("correction is revision checked, soft deleted and contact scoped; DNC is ex
   await s.request("POST","/api/calls",{...call,mark_do_not_call:true});
   assert.equal((await s.request("GET","/api/contacts/"+full)).data.contact_call_status,"DNC");
 });
+
+
+test("populated list preview has 28 records, two pages and varied relationship stages",async()=>{
+  const s=createContactPreviewStore({populatedList:true});s.setDelay(0);
+  const first=await s.request("GET","/api/contacts?page=1&limit=20");
+  const second=await s.request("GET","/api/contacts?page=2&limit=20");
+  assert.equal(first.pagination.totalRecords,28);
+  assert.equal(first.data.length,20);
+  assert.equal(second.data.length,8);
+  assert.equal(new Set([...first.data,...second.data].map(c=>c.contact_id)).size,28);
+  assert.ok(first.data.some(c=>c.contact_relationship_stage==="QUALIFIED"));
+  assert.ok(first.data.some(c=>!c.contact_relationship_stage));
+  const search=await s.request("GET","/api/contacts?search=Aisha");
+  assert.equal(search.data.length,1);
+  const selected=search.data[0];
+  assert.equal((await s.request("GET","/api/contacts/"+selected.contact_id)).data.contact_firstname,"Aisha");
+  assert.equal((await s.request("PUT","/api/contacts/"+selected.contact_id,{contact_firstname:"Edited"})).success,true);
+  const edited=(await s.request("GET","/api/contacts/"+selected.contact_id)).data;
+  assert.equal(edited.contact_owner_fk,selected.contact_owner_fk);
+  assert.equal(edited.account.account_name,selected.account.account_name);
+  assert.equal((await s.request("POST","/api/contacts",{contact_firstname:"Demo",contact_lastname:"Record"})).success,true);
+  assert.equal((await s.request("GET","/api/contacts?limit=1")).data[0].contact_firstname,"Demo");
+  assert.equal((await s.request("DELETE","/api/contacts/"+selected.contact_id)).success,true);
+  s.reset();s.setDelay(0);
+  assert.equal((await s.request("GET","/api/contacts")).pagination.totalRecords,28);
+  assert.equal((await make().request("GET","/api/contacts")).pagination.totalRecords,4);
+});

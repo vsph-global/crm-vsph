@@ -15,7 +15,7 @@ Approved 2026-11-30. Fork branch created directly from upstream main ee9acfaa78c
 | [CRM-005](docs/tickets/CRM-005-contacts-outreach-context.md) | BLOCKED | Verify CRM-004 and task visibility |
 | [CRM-006](docs/tickets/CRM-006-contacts-selection-export.md) | BLOCKED | Verify CRM-003 |
 
-No backend or migration changes, independent review, PR or deployment. Local git fetch unavailable (DNS failure); build, lint and browser tests NOT RUN. Listing utility tests 4/4 PASS on exact committed blobs ae36fb9f and 6da5593d (verified via git hash-object); no full project runtime available. Existing dashboard and login evidence below is historical; upstream merge verified in Git, hosted deployment not verified.
+Local populated listing preview added at `/dev/contacts-preview` using existing development-only session/API isolation and 28 synthetic records. Preview fixture/browser checks added, not run in this session. No backend or migration changes, independent review, PR or deployment. Local git fetch unavailable (DNS failure); build, lint and browser tests NOT RUN. Listing utility tests 4/4 PASS on exact committed blobs ae36fb9f and 6da5593d (verified via git hash-object); no full project runtime available. Existing dashboard and login evidence below is historical; upstream merge verified in Git, hosted deployment not verified.
 
 ## Dashboard redesign (merged upstream; historical evidence)
 
