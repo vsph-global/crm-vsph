@@ -2,7 +2,7 @@ name: CRM contact release validation
 on:
   workflow_dispatch:
   push:
-    branches: [feat/contact-workspace-redesign]
+    branches: [feat/contact-workspace-redesign, feat/contacts-redesign]
     paths:
       - 'frontend/**'
       - 'backend/**'

@@ -465,7 +465,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       if (!record || result.success === false || result.error || !(isCall ? record.call_id : record.task_id)) throw new Error(errorMessage(result,"Could not save activity."));
       const {followup_task:followupTask,...savedRecord}=record;
       const saved = {...savedRecord,user:record.user || ((isCall||!task.assignee||task.assignee===currentUserId)?{user_name:currentUserName}:undefined)};
-      if (isCall) { setCalls(prev=>[saved,...prev.filter(x=>x.call_id!==saved.call_id)]); setCall(blankCall); if(followupTask&&canViewTasks)setTasks(prev=>[followupTask,...prev.filter(x=>x.task_id!==followupTask.task_id)]); }
+      if (isCall) { setCalls(prev=>[saved,...prev.filter(x=>x.call_id!==saved.call_id)]); setCall(blankCall); if(followupTask&&canViewTasks)setTasks(prev=>[followupTask,...prev.filter(x=>x.task_id!==followupTask.task_id)]); if(payload.mark_do_not_call)onChanged?.(); }
       else { if (canViewTasks) setTasks(prev=>[saved,...prev.filter(x=>x.task_id!==saved.task_id)]); setTask(blankTask); }
       savedActivity.current=activityKey(isCall ? "call" : "task",saved);
       setSavedMode(mode);setFeedback(isCall ? (followupTask?"Call and follow-up saved.":"Call saved.") : "Task created.");setRevision(v=>v+1);
@@ -518,7 +518,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       </div>
       {entryCorrection&&<EntryCorrectionDialog record={entryCorrection.record} remove={entryCorrection.remove} endpoint={endpoint} onClose={()=>setEntryCorrection(null)} onSaved={record=>setEntries(prev=>record?prev.map(x=>x.entry_id===record.entry_id?record:x):prev.filter(x=>x.entry_id!==entryCorrection.record.entry_id))}/>}
       {opportunityEditing&&<OpportunityEditor record={opportunityEditing.record} endpoint={endpoint} onClose={()=>setOpportunityEditing(null)} onSaved={record=>setContact(prev=>({...prev,opportunities:[record,...(prev.opportunities||[]).filter(o=>o.opportunity_id!==record.opportunity_id)]}))}/>}
-      {relationshipEditing&&<RelationshipEditor value={contact.contact_relationship_stage} endpoint={endpoint} onClose={()=>setRelationshipEditing(false)} onSaved={stage=>setContact(prev=>({...prev,contact_relationship_stage:stage}))}/>}
+      {relationshipEditing&&<RelationshipEditor value={contact.contact_relationship_stage} endpoint={endpoint} onClose={()=>setRelationshipEditing(false)} onSaved={stage=>{setContact(prev=>({...prev,contact_relationship_stage:stage}));onChanged?.();}}/>}
       {mode&&<ActivityComposerDialog key={mode} title={actions.find(a=>a.id===mode)?.label} mode={mode} formId={composerId} pending={!!pending} saved={!!savedMode} submitLabel={mode==="call"&&call.followup?"Save call and follow-up":entryModes[mode]?"Save activity":mode==="email"?"Send email":undefined} disabled={(mode!=="email"&&historyLoading)||(mode==="email"&&!recipients.length)} onClose={finishComposer}>
         <form ref={composer} id={composerId} onSubmit={submit} noValidate className="cw-form cw-activity-form" aria-busy={!!pending}>
                 <fieldset key={mode} disabled={!!pending||!!savedMode} className="cw-form-fields">

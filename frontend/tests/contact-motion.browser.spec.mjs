@@ -639,3 +639,18 @@ test("contact checkbox morphs into a circle and reveals the tick without delayin
   expect(await first.evaluate(element=>getComputedStyle(element,"::after").transitionDuration)).toBe("0s");
   expect(await glyph(first,"::after")).toBe("1");
 });
+
+
+test("saved relationship stage is refreshed in the contacts list", async ({page}) => {
+  await page.goto("/dev/contacts-preview");
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  await expect(row.locator(".cl-stage")).toHaveText("New");
+  await row.getByRole("link",{name:"Aisha Verma",exact:true}).click();
+  await page.getByRole("button",{name:"Edit relationship",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Edit relationship"});
+  await dialog.getByLabel("Relationship stage").selectOption("QUALIFIED");
+  await dialog.getByRole("button",{name:"Save relationship",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:"Back to contacts",exact:true}).click();
+  await expect(row.locator(".cl-stage")).toHaveText("Qualified");
+});
