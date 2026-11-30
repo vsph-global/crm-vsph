@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, Plus, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, X } from 'lucide-react';
 import { allowedDashboardActions, dashboardTarget, validateDashboardRange } from './dashboardModel.js';
 
 export function QuickActions({access,onAction}) {
@@ -12,7 +12,7 @@ export function QuickActions({access,onAction}) {
   },[]);
   if(!items.length)return null;
   return <details ref={details} className="db-quick" onKeyDown={event=>{if(event.key==='Escape'){details.current.open=false;details.current.querySelector('summary').focus();}}}>
-    <summary><Plus size={16} aria-hidden="true"/> Quick actions <ChevronDown size={14} aria-hidden="true"/></summary>
+    <summary>Quick actions <ChevronDown size={14} aria-hidden="true"/></summary>
     <div className="db-quick-list">{items.map(action=><button key={action.id} type="button" onClick={()=>{details.current.open=false;details.current.querySelector('summary').focus();onAction(action);}}>{action.label}</button>)}</div>
   </details>;
 }
