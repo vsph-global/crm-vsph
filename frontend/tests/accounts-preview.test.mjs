@@ -32,3 +32,14 @@ test("compound filters and sort act before pagination, including personal views 
   assert.deepEqual(options.data,[{id:"preview-industry-0",label:"Technology"}]);
   assert.equal((await request("GET","/api/accounts/filter-options?kind=owner")).data.length,2);
 });
+
+test("relationship fixture distinguishes restricted, unavailable and real zero",async()=>{
+  const q="/api/accounts?context=1&search=ACC-000005";
+  const all=await createAccountsPreviewStore().request("GET",q);
+  assert.deepEqual(all.data[0].relationshipContext.contacts,{status:"available",count:0});
+  const none=await createAccountsPreviewStore({relationshipAccess:"none"}).request("GET",q);
+  assert.deepEqual(none.data[0].relationshipContext.contacts,{status:"restricted"});
+  const unavailable=await createAccountsPreviewStore({relationshipAccess:"unavailable"}).request("GET",q);
+  assert.deepEqual(unavailable.data[0].relationshipContext.contacts,{status:"unavailable"});
+  assert.equal((await createAccountsPreviewStore().request("GET","/api/accounts")).data[0].relationshipContext,undefined);
+});

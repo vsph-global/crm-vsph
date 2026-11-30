@@ -9,8 +9,11 @@ import { ACCOUNT_PREVIEW_SESSION, createAccountsPreviewStore } from "./accountsP
 
 const options=new URLSearchParams(window.location.search);
 const clean=options.get("clean")==="1";
-const store=createAccountsPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1"});
-configurePreviewIdentity(ACCOUNT_PREVIEW_SESSION);
+const relationshipAccess=options.get("relationships")||"all";
+const store=createAccountsPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",relationshipAccess});
+const restricted=relationshipAccess==="none"||relationshipAccess==="contacts";
+const grants={ACCOUNTS:["VIEW"],...(relationshipAccess==="contacts"?{CONTACTS:["VIEW"]}:{})};
+configurePreviewIdentity(restricted?{...ACCOUNT_PREVIEW_SESSION,vsph_user_role:"SALES",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(Object.keys(grants)),vsph_user_actions:JSON.stringify(grants)}:ACCOUNT_PREVIEW_SESSION);
 configurePreviewApi(store.request);
 function Banner(){
   return <div className="flex flex-wrap gap-3 items-center justify-between px-4 py-2 bg-white border-b border-slate-200 text-sm">

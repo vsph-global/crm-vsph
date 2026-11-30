@@ -7,7 +7,7 @@ const owner={user_id:"preview-account-owner",user_name:"Demo User",user_email:"d
 const otherOwner={user_id:"preview-account-other",user_name:"Maya Rao",user_email:"maya@example.invalid"};
 const clone=value=>JSON.parse(JSON.stringify(value));
 export const ACCOUNT_PREVIEW_SESSION={vsph_user_id:owner.user_id,vsph_user_name:owner.user_name,vsph_user_email:owner.user_email,vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createAccountsPreviewStore({empty=false,failFirst=false}={}){
+export function createAccountsPreviewStore({empty=false,failFirst=false,relationshipAccess="all"}={}){
   let failed=failFirst;
   let records=empty?[]:companies.map((name,index)=>({
     account_id:"preview-account-"+(index+1),account_code:"ACC-"+String(index+1).padStart(6,"0"),account_name:name,
@@ -32,7 +32,13 @@ export function createAccountsPreviewStore({empty=false,failFirst=false}={}){
         (!type||(type==="unset"?row.account_type===null:row.account_type===type))&&(!status||row.account_account_status===status));
       const [field,direction]=({created_desc:["account_created_at",-1],created_asc:["account_created_at",1],name_asc:["account_name",1],name_desc:["account_name",-1],updated_desc:["account_updated_at",-1]})[sort]||["account_created_at",-1];
       matches.sort((a,b)=>direction*String(a[field]).localeCompare(String(b[field]))||a.account_id.localeCompare(b.account_id));
-      return {...ok(matches.slice((page-1)*limit,page*limit)),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
+      const selected=matches.slice((page-1)*limit,page*limit);
+      const enriched=q.get("context")==="1"?selected.map(row=>{
+        const i=Number(row.account_id.split("-").at(-1));
+        const metric=(allowed,count)=>!allowed?{status:"restricted"}:relationshipAccess==="unavailable"?{status:"unavailable"}:{status:"available",count};
+        return {...row,relationshipContext:{ownerName:row.owner.user_name,contacts:metric(relationshipAccess!=="none",i%5),openOpportunities:metric(!["none","contacts"].includes(relationshipAccess),i%3)}};
+      }):selected;
+      return {...ok(enriched),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
     }
     if(method==="GET"&&url.pathname==="/api/accounts/filter-options"){
       const kind=url.searchParams.get("kind"),search=(url.searchParams.get("search")||"").toLowerCase();

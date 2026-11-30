@@ -2,6 +2,7 @@ import { prisma } from "../lib/prisma.js";
 import { findOrCreateIndustry } from "../lib/industries.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { AccountQueryError, buildAccountListQuery, buildAccountFilterOptions } from "../lib/accountListQuery.js";
+import {loadAccountContext} from "../lib/accountContext.js";
 
 // The DB enum stores uppercase values; the form shows friendly labels.
 const ACCOUNT_TYPES = ["Customer", "Prospect", "Partner", "Reseller", "Distributor", "Competitor"];
@@ -29,7 +30,8 @@ export const getAccountTypes = async (req, res) => {
 
 export const getAccounts = async (req, res) => {
   try {
-    const {page,limit:take,skip,where,orderBy}=buildAccountListQuery(req.query,getTenantFilter(req),req.user.id);
+    const tenantScope=getTenantFilter(req);
+    const {page,limit:take,skip,where,orderBy,context}=buildAccountListQuery(req.query,tenantScope,req.user.id);
 
     // Run both count and findMany concurrently for better performance
     const [accounts, totalRecords] = await Promise.all([
@@ -52,11 +54,12 @@ export const getAccounts = async (req, res) => {
       prisma.account.count({ where }),
     ]);
 
+    const enriched=context?await loadAccountContext(prisma,accounts,req.user,tenantScope):accounts;
     console.log("Accounts Fetched Successfully");
 
     res.status(200).json({
       success: true,
-      data: accounts.map((acc) => ({
+      data: enriched.map((acc) => ({
         ...acc,
         account_industry: acc.industry?.industry_name || "",
         account_city: acc.account_city || acc.account_billing_address?.[0]?.billing_city || "",

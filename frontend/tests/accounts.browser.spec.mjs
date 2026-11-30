@@ -63,3 +63,20 @@ test("personal and compound account filters reset selection and query the comple
   await page.getByRole("searchbox",{name:"Search accounts",exact:true}).fill("ACC-000028");
   await expect(page.getByText("Showing 1–1 of 1 accounts")).toBeVisible();
 });
+
+test("relationship context respects permissions and distinguishes unavailable from zero",async({page})=>{
+  await page.goto(path);
+  const row=page.getByRole("row").filter({has:page.getByRole("button",{name:"Apex Technologies",exact:true})});
+  await expect(row).toContainText("Demo User");
+  await expect(row.locator('[aria-label="Contacts: 1"]')).toBeVisible();
+  await expect(row.locator('[aria-label="Open opportunities: 1"]')).toBeVisible();
+  await page.goto(path+"&relationships=contacts");
+  await expect(page.getByRole("button",{name:"Apex Technologies",exact:true})).toBeVisible();
+  await expect(row.locator('[aria-label="Contacts: 1"]')).toBeVisible();
+  await expect(row.getByText("Open opportunities",{exact:true})).toHaveCount(0);
+  await page.goto(path+"&relationships=none");
+  await expect(page.getByRole("button",{name:"Apex Technologies",exact:true})).toBeVisible();
+  await expect(page.getByRole("columnheader",{name:"Relationships",exact:true})).toHaveCount(0);
+  await page.goto(path+"&relationships=unavailable");
+  await expect(row.locator('[aria-label="Contacts: Unavailable"]')).toBeVisible();
+});

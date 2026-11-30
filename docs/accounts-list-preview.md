@@ -7,3 +7,5 @@ This Vite DEV-only route mounts the real Accounts page and V2 shell, with a synt
 Options: ?clean=1 hides the preview controls; ?empty=1 provides an empty list; ?error=1 fails the first listing request and allows retry. Reload resets data.
 
 Checks: `node --test tests/account-list.test.mjs tests/accounts-preview.test.mjs`; scoped lint, build, browser checks and visual acceptance pending. No production requests or writes authorized.
+
+Relationship scenarios: `?clean=1&relationships=contacts` (contact-only access), `?clean=1&relationships=none` (account-only access), `?clean=1&relationships=unavailable` (aggregate failure). Default preview shows both metrics with synthetic counts.

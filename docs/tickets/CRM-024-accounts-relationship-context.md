@@ -1,9 +1,9 @@
 # CRM-024 — Account relationship context
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Accounts listing](../accounts-list-redesign.md)
-- Blocked by: CRM-022
-- Owner/session: Unassigned
+- Blocked by: None — CRM-022 CI passed; user authorized progression
+- Owner/session: Accounts redesign session
 - Branch/base revision: feat/accounts-redesign / f59a9ff5c10d73a7d230f1d9863e48e76d613a59
 - Risk: high
 
@@ -20,6 +20,12 @@ Account relationship context for BDEs and organization administrators.
 ## Scope
 Add owner display and permission-scoped counts of live related contacts/open opportunities only after confirming authoritative predicates. No row-by-row requests.
 
+## Implemented semantics
+- Opt-in context=1; legacy list clients retain the existing response shape. Owner name lookup scoped to the authenticated tenant.
+- Linked contacts: direct account FK, same tenant, contact_deleted_at null (all live records irrespective of contact status). Open opportunities: PITCH_DONE, FOLLOW_UP, CONTRACT_OUT, same tenant, direct account FK. Null and terminal stages excluded; opportunities are hard-deleted. No task/dashboard personal scope applied to list metrics.
+- Server VIEW permission independently gates each metric; restricted and unavailable omit numeric counts. Platform-wide sessions receive unavailable enrichment. At most three page-bounded queries; an aggregate failure does not manufacture zero.
+- Owner plus compact relationships column; hide denied metrics. DEV fixture simulates zero, restricted and unavailable states.
+
 ## Out of scope
 Global shell, account detail redesign, form redesign (CRM-010–021), role-policy changes, new dependencies, schema migrations and production deployment.
 
@@ -35,12 +41,12 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 
 ## Evidence and review
 - Baseline: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: NOT RUN
-- Acceptance evidence: Pending
+- Checks: authored aggregate, fixture, browser and isolated database HTTP tests; fresh CI pending. Source changes only; no local runtime claim.
+- Acceptance evidence: implementation committed; independent review and runtime evidence pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Await dependency acceptance.
-- Next authorized action: Verify dependencies before claiming.
+- Remaining work/blockers: Verify fresh CI, including prior discovery regression. Local full checkout previously blocked by DNS.
+- Next authorized action: Inspect CI and resolve any issues before release.
 - Updated: 2026-11-30

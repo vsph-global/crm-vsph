@@ -29,6 +29,12 @@ test("accounts HTTP discovery respects tenant and module boundaries", {skip:proc
     const beta=await account(a,second,"Beta",{account_type:"PROSPECT",account_industry_fk:ia.industry_id});
     await account(a,reader,"Deleted",{account_type:"PROSPECT",account_deleted_at:new Date()});
     await account(b,foreign,"Foreign",{account_type:"PROSPECT",account_industry_fk:ib.industry_id});
+    const full=await user(a,"full","ACCOUNTS:VIEW|CONTACTS:VIEW|OPPORTUNITIES:VIEW");
+    const contactsOnly=await user(a,"contacts-only","ACCOUNTS:VIEW|CONTACTS:VIEW");
+    const contact=(org,suffix,extra={})=>prisma.contact.create({data:{tenant_fk:org.tenant_id,contact_code:"A"+stamp+suffix,contact_firstname:suffix,contact_account_fk:alpha.account_id,...extra}});
+    await contact(a,"LiveContact");await contact(a,"DeletedContact",{contact_deleted_at:new Date()});await contact(b,"ForeignContact");
+    const opp=(org,owner,suffix,stage)=>prisma.opportunity.create({data:{tenant_fk:org.tenant_id,opportunity_owner_fk:owner.user_id,opportunity_account_fk:alpha.account_id,opportunity_name:suffix,opportunity_close_date:new Date("2027-01-01"),opportunity_stage:stage}});
+    await opp(a,reader,"Open","FOLLOW_UP");await opp(a,reader,"Won","CLOSED_WON");await opp(a,reader,"Lost","CLOSED_LOST");await opp(a,reader,"Unset",null);await opp(b,foreign,"Foreign","PITCH_DONE");
     server=app.listen(0,"127.0.0.1");await new Promise((resolve,reject)=>{server.once("listening",resolve);server.once("error",reject);});
     const base="http://127.0.0.1:"+server.address().port;
     const request=async(actor,path)=>{const r=await fetch(base+path,{headers:{Authorization:"Bearer "+signSessionToken(actor)}});return {status:r.status,body:await r.json()};};
@@ -51,6 +57,19 @@ test("accounts HTTP discovery respects tenant and module boundaries", {skip:proc
     assert.deepEqual(industries.body.data,[{id:ia.industry_id,label:"Technology"}]);
     assert.equal((await request(denied,"/api/accounts/filter-options?kind=owner")).status,403);
     assert.equal((await request(reader,"/api/accounts/filter-options?kind=invalid")).status,400);
+    const plain=await list(full,"search="+alpha.account_code);
+    assert.equal(plain.body.data[0].relationshipContext,undefined);
+    const context=await list(full,"context=1&sort=name_asc");
+    assert.equal(context.status,200,JSON.stringify(context.body));
+    assert.deepEqual(context.body.data[0].relationshipContext,{ownerName:"reader",contacts:{status:"available",count:1},openOpportunities:{status:"available",count:1}});
+    assert.deepEqual(context.body.data[1].relationshipContext.contacts,{status:"available",count:0});
+    const restricted=await list(reader,"context=1&search="+alpha.account_code);
+    assert.deepEqual(restricted.body.data[0].relationshipContext.contacts,{status:"restricted"});
+    assert.deepEqual(restricted.body.data[0].relationshipContext.openOpportunities,{status:"restricted"});
+    const partial=await list(contactsOnly,"context=1&search="+alpha.account_code);
+    assert.deepEqual(partial.body.data[0].relationshipContext.contacts,{status:"available",count:1});
+    assert.deepEqual(partial.body.data[0].relationshipContext.openOpportunities,{status:"restricted"});
+    assert.equal((await list(reader,"context=bad")).status,400);
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));
     // Explicit cleanup in dependency order, restricted to newly generated tenant IDs.
@@ -58,6 +77,7 @@ test("accounts HTTP discovery respects tenant and module boundaries", {skip:proc
       const where={tenant_fk:{in:tenants}};
       const accounts=await prisma.account.findMany({where,select:{account_id:true}});
       await prisma.billing.deleteMany({where:{billing_account_fk:{in:accounts.map(x=>x.account_id)}}});
+      await prisma.opportunity.deleteMany({where});await prisma.contact.deleteMany({where});
       await prisma.account.deleteMany({where});await prisma.industry.deleteMany({where});
       await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});
     }

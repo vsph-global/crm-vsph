@@ -20,6 +20,8 @@ export function buildAccountListQuery(query,tenantScope,userId){
   // Preserve the legacy endpoint's treatment of unknown parameters; never apply browser tenant IDs.
   const page=positive(query,"page",1,1000000),limit=positive(query,"limit",50,1000),skip=(page-1)*limit;
   if(skip>1000000)invalid("page");
+  const context=scalar(query,"context");
+  if(context&&context!=="1")invalid("context");
   const search=scalar(query,"search",200),owner=scalar(query,"owner"),industry=scalar(query,"industry");
   const status=scalar(query,"status");
   let type=scalar(query,"type");
@@ -42,7 +44,7 @@ export function buildAccountListQuery(query,tenantScope,userId){
   else if(industry){where.account_industry_fk=industry;where.industry={is:tenantScope};}
   if(type)where.account_type=type==="unset"?null:type;
   if(status)where.account_account_status=status;
-  return {page,limit,skip,where,orderBy:[sorts[sort],{account_id:"asc"}]};
+  return {page,limit,skip,where,orderBy:[sorts[sort],{account_id:"asc"}],context:context==="1"};
 }
 export function buildAccountFilterOptions(query,tenantScope){
   for(const key of Object.keys(query))if(!["kind","search"].includes(key))invalid(key);

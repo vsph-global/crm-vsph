@@ -87,6 +87,12 @@ function Cell({ label, children }) {
   return <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">{label}</span>{children}</td>;
 }
 
+function RelationshipCount({label,metric}){
+  if(metric?.status==="restricted")return null;
+  const count=metric?.status==="available"&&Number.isSafeInteger(metric.count)&&metric.count>=0?metric.count:null;
+  return <div className="al-relationship"><span>{label}</span><strong aria-label={label+": "+(count===null?"Unavailable":String(count))}>{count===null?"—":count.toLocaleString()}</strong></div>;
+}
+
 export default function Accounts() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filters,setFilters]=useState(EMPTY_FILTERS);
@@ -104,9 +110,12 @@ export default function Accounts() {
   const canCreate = canDoAction("ACCOUNTS", "CREATE");
   const canEdit = canDoAction("ACCOUNTS", "EDIT");
   const canDelete = canDoAction("ACCOUNTS", "DELETE");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW");
+  const showRelationships=canViewContacts||canViewOpportunities;
   const query = searchTerm.trim();
   const filtered=Object.values(filters).some(Boolean);
-  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{}),sort,...Object.fromEntries(Object.entries(filters).filter(([,value])=>value))}).toString();
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),context:"1",...(query?{search:query}:{}),sort,...Object.fromEntries(Object.entries(filters).filter(([,value])=>value))}).toString();
   const key = JSON.stringify([requestQuery,revision]);
   const current = result?.key === key ? result : null;
   const loading = !current;
@@ -158,7 +167,7 @@ export default function Accounts() {
     try { exportCsv("accounts-page-"+page+".csv",rows,exportColumns.map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))}))); }
     catch {toast.error("Could not export accounts.");}
   };
-  const columns=canDelete?7:6;
+  const columns=(canDelete?7:6)+1+Number(showRelationships);
   return <section className="cl-page al-page" aria-labelledby="al-heading">
     <header className="cl-header">
       <div className="cl-heading-line"><h1 id="al-heading">Accounts</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
@@ -171,10 +180,10 @@ export default function Accounts() {
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteAccounts(selected)}><Trash2 size={16}/> Delete selected</button></div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
       <table className="cl-table al-table" data-selectable={canDelete} aria-label="Accounts" role="table">
-        <colgroup>{canDelete&&<col className="al-check-col"/>}<col className="al-name-col"/><col/><col/><col/><col className="al-status-col"/><col className="al-actions-col"/></colgroup>
+        <colgroup>{canDelete&&<col className="al-check-col"/>}<col className="al-name-col"/><col/><col/><col/><col className="al-owner-col"/>{showRelationships&&<col className="al-relationships-col"/>}<col className="al-status-col"/><col className="al-actions-col"/></colgroup>
         <thead role="rowgroup"><tr role="row">
           {canDelete&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all accounts on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.account_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
-          {["Account","Industry","Type","Location","Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+          {["Account","Industry","Type","Location","Owner",...(showRelationships?["Relationships"]:[]),"Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
         </tr></thead>
         <tbody role="rowgroup">
           {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading accounts" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
@@ -188,6 +197,8 @@ export default function Accounts() {
                 <Cell label="Industry">{account.account_industry||account.industry?.industry_name||"Not set"}</Cell>
                 <Cell label="Type">{accountTypeLabel(account.account_type)}</Cell>
                 <Cell label="Location">{accountLocation(account)}</Cell>
+                <Cell label="Owner"><span className="al-owner">{account.relationshipContext?.ownerName||"Unavailable"}</span></Cell>
+                {showRelationships&&<Cell label="Relationships"><div className="al-relationships">{canViewContacts&&<RelationshipCount label="Contacts" metric={account.relationshipContext?.contacts}/>}{canViewOpportunities&&<RelationshipCount label="Open opportunities" metric={account.relationshipContext?.openOpportunities}/>}</div></Cell>}
                 <Cell label="Status"><span className="cl-stage al-status" data-status={account.account_account_status}><i aria-hidden="true"/>{accountStatusLabel(account.account_account_status)}</span></Cell>
                 <td role="cell" className="cl-actions-cell"><RowActions account={account} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>openAccount(id)} onEdit={()=>editAccount(account)} onDelete={()=>deleteAccounts([id])}/></td>
               </tr>;

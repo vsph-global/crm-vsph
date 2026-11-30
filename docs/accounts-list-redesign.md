@@ -14,3 +14,6 @@ Final integration gate: all slice checks, independent review, local visual accep
 
 ## Contract boundaries
 Existing account endpoint accepts page/limit/search; account owner is required, type optional, legacy COMPETITER spelling retained at persistence boundary. Account detail and account_id query links remain intact. Search expansion and owner/context enrichment belong to later tickets; selection/export and deletion accuracy belong to CRM-025. Preserve shared consumers. Related counts require both module and tenant scope; verify open-stage semantics before exposing them.
+
+## CRM-024 relationship context
+Opt-in context=1 enriches only the returned page, with tenant-scoped owner name and independently authorized contact/open opportunity counts. Open stages: PITCH_DONE, FOLLOW_UP, CONTRACT_OUT; exclude null and terminal stages. Contact counts exclude soft-deleted rows. Restricted/unavailable metrics carry no count. Existing account detail, legacy list consumers and form contracts remain unchanged.
