@@ -1,10 +1,10 @@
 # CRM-015 — Campaign instant creation
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted contact foundation; independent review pending
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / e37cb10f75bab0ec4e7ce5e836f385ea6909f1cd
 - Risk: standard
 
 ## Objective
@@ -32,13 +32,13 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. 
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: e37cb10f75bab0ec4e7ce5e836f385ea6909f1cd
+- Checks: Isolated Node 22.16.0 helper tests RED 0/3 against deliberate stubs, GREEN 3/3 against implemented helper. Blob hashes a1207b706cc2d238d6346687b4419bb41b8b4de1 and b31cdacb0e09fa3e13157e75dd0e66e5bd0565af. Build/lint/full fixture/browser NOT RUN (git ls-remote DNS failure).
+- Acceptance evidence: Instant centered variant of native creation dialog; required trimmed name and 191-character limit, new default owner and preserved existing or unassigned owner, existing owner lookup/retry, exact owner ID, draft confirmation, busy lock, errors and list refresh. Existing campaign header now respects CREATE. Backend untouched; existing detail edit callback retained. Email composer/history/routes unchanged. Synthetic campaign preview opt-in only.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Verify CRM-014 and CRM-015 locally, including campaign detail edit entry and integrated regression. Existing campaign controller does not explicitly validate owner tenant membership; record for separate security review, not modified in this UI slice.
+- Next authorized action: Run project and campaign gates, then continue to CRM-016.
 - Updated: 2026-11-30

@@ -122,11 +122,11 @@ const Campaigns = () => {
               { label: "Opportunities", value: (row) => row._count?.opportunities || 0 },
             ]),
         }}
-        primaryAction={{
+        primaryAction={canCreate ? {
           label: "New campaign",
           icon: <Plus size={16} />,
           onClick: () => setIsAddModalOpen(true),
-        }}
+        } : undefined}
         secondary={
           canCreate ? (
             <Button
@@ -273,6 +273,7 @@ const Campaigns = () => {
                               <button
                                 className="btn-icon"
                                 title="Edit"
+                                aria-label={"Edit "+(campaign.campaign_name||"campaign")}
                                 onClick={(e) => { e.stopPropagation(); setCampaignToEdit(campaign); setIsAddModalOpen(true); }}
                               >
                                 <Edit2 size={16} />

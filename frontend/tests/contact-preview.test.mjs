@@ -319,3 +319,15 @@ test("opt-in project preview preserves nullable fields and updates existing reco
   assert.equal(list.data[0].project_is_active,"INACTIVE");
   assert.equal((await make().request("POST","/api/projects",{project_location:"Denied"})).success,false);
 });
+
+test("opt-in campaign fixture preserves owner and never simulates delivery",async()=>{
+  const s=createContactPreviewStore({campaignPreview:true});s.setDelay(0);
+  const created=await s.request("POST","/api/campaigns",{campaign_name:" Outreach ",campaign_user_fk:"preview-user-2"});
+  assert.equal(created.success,true);
+  const key=created.data.campaign_id;
+  assert.equal((await s.request("GET","/api/campaigns/"+key)).data.user.user_name,"Maya Rao");
+  await s.request("PUT","/api/campaigns/"+key,{campaign_name:"Renewal"});
+  assert.equal((await s.request("GET","/api/campaigns/"+key)).data.campaign_user_fk,"preview-user-2");
+  assert.equal((await s.request("POST","/api/campaigns/emails/send",{})).success,false);
+  assert.equal((await make().request("POST","/api/campaigns",{campaign_name:"Outside scope"})).success,false);
+});

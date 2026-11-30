@@ -158,8 +158,8 @@ function populatedContacts() {
   return [...base,...additional];
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites;
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false } = {}) {
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -174,6 +174,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     accountWrites = new Map();
     opportunityWrites = new Map();
     projectWrites = new Map();
+    campaignWrites = new Map();
     serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
   }
   reset();
@@ -189,6 +190,11 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     account_contacts:contacts.filter(c=>c.contact_account_fk===record.account_id),
   });
   const previewOpportunities=()=>Array.from(opportunityWrites.values());
+  const availableCampaigns=()=>[...campaignWrites.values(),...campaigns.filter(c=>!campaignWrites.has(c.campaign_id)).map((c,i)=>({...c,campaign_user_fk:i===0?PREVIEW_USER.user_id:null,campaign_created_at:"2026-11-24T12:00:00.000Z"}))];
+  const campaignDetail=record=>{
+    const linked=contacts.filter(c=>c.contact_campaign_fk===record.campaign_id);
+    return {...record,user:previewUsers.find(u=>u.user_id===record.campaign_user_fk)||null,contacts:linked,opportunities:[],_count:{contacts:linked.length,opportunities:0}};
+  };
   function materializeOpportunity(payload,previous={}){
     const record={...previous,...payload};
     const contact=contactById(record.opportunity_contact_fk);
@@ -305,6 +311,11 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
         owner:PREVIEW_USER, account_contacts:contacts.filter(c=>c.contact_account_fk===account.account_id),
         opportunities:opportunityPreview?previewOpportunities().filter(o=>o.opportunity_account_fk===account.account_id):[], account_children:[], account_billing_address:[], account_shipping_address:[],
       });
+      if(campaignPreview&&path==="/api/campaigns")return paginate(availableCampaigns().filter(c=>c.campaign_name.toLowerCase().includes(query)).map(campaignDetail),params);
+      if(campaignPreview&&path.startsWith("/api/campaigns/")){
+        const record=availableCampaigns().find(c=>c.campaign_id===path.slice("/api/campaigns/".length));
+        return record?ok(campaignDetail(record)):fail("Campaign not found");
+      }
       if (path==="/api/campaigns") return paginate(campaigns,params);
       if(projectPreview&&path==="/api/projects/enums")return ok({types:["INBOUND","OUTBOUND"],statuses:["ACTIVE","INACTIVE"]});
       if(projectPreview&&path==="/api/projects")return paginate([...projectWrites.values(),{...project,project_location:"Mumbai",project_is_active:"ACTIVE"}].filter((record,index,all)=>all.findIndex(r=>r.project_id===record.project_id)===index).filter(r=>[r.project_name,r.project_location].filter(Boolean).join(" ").toLowerCase().includes(query)),params);
@@ -331,6 +342,17 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       return ok({from,to,subject:payload.subject.trim(),text:payload.body});
     }
     if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");if(!validPreviewAttachments(payload.attachments))return fail("Invalid email attachments.");return {success:true,message:"Simulated email sent; no external request."};}
+    if(campaignPreview&&((method==="POST"&&path==="/api/campaigns")||(method==="PUT"&&path.startsWith("/api/campaigns/")))){
+      const key=method==="PUT"?path.slice("/api/campaigns/".length):id("campaign");
+      const previous=availableCampaigns().find(c=>c.campaign_id===key);
+      if(method==="PUT"&&!previous)return fail("Campaign not found");
+      const name=typeof payload.campaign_name==="string"?payload.campaign_name.trim().slice(0,191):"";
+      if(!name)return fail("Campaign name is required");
+      const owner=payload.campaign_user_fk===undefined?previous?.campaign_user_fk||null:payload.campaign_user_fk||null;
+      if(owner&&!previewUsers.some(u=>u.user_id===owner))return fail("Unknown preview owner");
+      const record={...previous,campaign_id:key,campaign_name:name,campaign_user_fk:owner,campaign_created_at:previous?.campaign_created_at||now()};
+      campaignWrites.set(key,record);return ok(record);
+    }
     if(projectPreview&&((method==="POST"&&path==="/api/projects")||(method==="PUT"&&path.startsWith("/api/projects/")))){
       const key=method==="PUT"?path.slice("/api/projects/".length):id("project");
       const previous=projectWrites.get(key)||(key===project.project_id?{...project,project_location:"Mumbai",project_is_active:"ACTIVE"}:null);

@@ -1496,3 +1496,55 @@ test("project mobile panel retains dirty draft until confirmed dismissal",async(
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
+
+test("campaign instant dialog validates, retries and edits owner and name",async({page})=>{
+  await page.goto("/dev/contacts-preview?creationContext=campaigns");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("button",{name:"New campaign",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New campaign",exact:true});
+  await expect(dialog.getByLabel("Campaign name *",{exact:true})).toBeFocused();
+  await expect(dialog.getByLabel("Owner",{exact:true})).toHaveValue("preview-user");
+  await dialog.getByRole("button",{name:"Create campaign",exact:true}).click();
+  await expect(dialog.getByText("Enter a campaign name.",{exact:true})).toBeVisible();
+  await dialog.getByLabel("Campaign name *",{exact:true}).fill("Preview campaign");
+  await dialog.getByLabel("Owner",{exact:true}).selectOption("preview-user-2");
+  await dialog.getByRole("button",{name:"Create campaign",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("Owner",{exact:true})).toHaveValue("preview-user-2");
+  await dialog.getByRole("button",{name:"Create campaign",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Preview campaign",exact:true}).click();
+  const edit=page.getByRole("dialog",{name:"Edit campaign",exact:true});
+  await expect(edit.getByLabel("Owner",{exact:true})).toHaveValue("preview-user-2");
+  await edit.getByLabel("Campaign name *",{exact:true}).fill("Renamed campaign");
+  await edit.getByRole("button",{name:"Save campaign",exact:true}).click();
+  await expect(edit).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Renamed campaign",exact:true}).click();
+  await expect(edit.getByLabel("Owner",{exact:true})).toHaveValue("preview-user-2");
+  await edit.getByRole("button",{name:"Cancel",exact:true}).click();
+});
+test("view-only campaign preview hides mutation actions",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=campaigns&campaignAccess=view");
+  await expect(page.getByText("Hospitality Outreach 2026",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"New campaign",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Edit Hospitality Outreach 2026",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"New email",exact:true})).toHaveCount(0);
+});
+test("campaign mobile instant dialog protects draft and restores focus",async({page})=>{
+  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=campaigns");
+  const trigger=page.getByRole("button",{name:"New campaign",exact:true}).first();
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"New campaign",exact:true});
+  await dialog.getByLabel("Campaign name *",{exact:true}).fill("Unsaved");
+  const bounds=await dialog.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(360);
+  await expect(dialog.getByRole("button",{name:"Create campaign",exact:true})).toBeInViewport();
+  page.once("dialog",prompt=>prompt.dismiss());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog.getByLabel("Campaign name *",{exact:true})).toHaveValue("Unsaved");
+  page.once("dialog",prompt=>prompt.accept());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

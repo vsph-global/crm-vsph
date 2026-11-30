@@ -94,3 +94,9 @@
 .creation-opportunity-group h3 {font-size:15px;font-weight:600;color:var(--color-vsph-navy);scroll-margin-top:16px;}
 .opportunity-creation-layout {padding-top:24px;}
 @media(max-width:760px){.opportunity-creation-layout .creation-field-row{grid-template-columns:minmax(0,1fr);}}
+
+/* Instant creation: two-field composers need no full-height panel. */
+.creation-surface[data-variant="instant"] {inset:0;margin:auto;width:min(calc(100vw - 32px),460px);height:auto;max-height:calc(100dvh - 32px);border-radius:12px;animation:creation-instant-enter 160ms ease-out;}
+.creation-surface[data-variant="instant"] .creation-shell {height:auto;max-height:calc(100dvh - 32px);}
+@keyframes creation-instant-enter {from{transform:translateY(6px);opacity:.7;}to{transform:translateY(0);opacity:1;}}
+@media(prefers-reduced-motion:reduce){.creation-surface[data-variant="instant"]{animation:none;}}
