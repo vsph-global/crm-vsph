@@ -168,3 +168,16 @@ test("readable contact codes resolve the same record and missing codes fail", as
   await s.request("DELETE","/api/contacts/"+full);
   assert.equal((await s.request("GET","/api/contacts/by-code/CON-000021")).success,false);
 });
+
+test("preview accepts inline attachments and rejects invalid payloads without a provider",async()=>{
+  const s=make(), endpoint="/api/emails/send", message={to:"contact@example.test",subject:"Proposal",body:"Synthetic content"};
+  const attachments=[{filename:"proposal.txt",content:"YWJj"}];
+  assert.equal((await s.request("POST",endpoint,{...message,attachments})).success,true);
+  assert.equal((await s.request("POST",endpoint,{to:message.to,template_id:"preview-template",attachments})).success,true);
+  for(const bad of [[{filename:"bad.txt",content:"not base64"}],[{filename:"../bad.txt",content:"YWJj"}],[{filename:"remote.txt",content:"YWJj",path:"https://example.test"}]]){
+    assert.equal((await s.request("POST",endpoint,{...message,attachments:bad})).success,false);
+  }
+  s.failNextWrite();
+  assert.equal((await s.request("POST",endpoint,{...message,attachments})).success,false);
+  assert.equal((await s.request("POST",endpoint,{...message,attachments})).success,true);
+});

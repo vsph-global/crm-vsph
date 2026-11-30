@@ -585,3 +585,19 @@ test("local file picker and drop target preserve attachments after a failed simu
   await openActivity(page,"Compose email");
   await expect(dialog.getByText("proposal.txt",{exact:true})).toHaveCount(0);
 });
+
+test("preview demonstrates canonical contact links and legacy compatibility without login",async({page})=>{
+  await page.goto(url+"?legacy=1");
+  await expect(page.getByRole("heading",{name:/Priya Anjali Kapoor/})).toBeVisible();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000021");
+  await expect(page).toHaveURL(/contact_code=CON-000021/);
+  await page.getByRole("button",{name:"Reference layout",exact:true}).click();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000003");
+  await page.reload();
+  await expect(page.getByRole("heading",{name:/Rakesh Sharma/})).toBeVisible();
+  await page.getByRole("button",{name:"Contact list",exact:true}).click();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts");
+  await expect(page).toHaveURL(/view=list/);
+  await page.reload();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts");
+});

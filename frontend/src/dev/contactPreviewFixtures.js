@@ -1,4 +1,22 @@
 // Synthetic data and an in-memory API; imported only by the Vite development preview.
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT, validAttachmentName } from "../components/contact/emailAttachmentUtils.js";
+
+function validPreviewAttachments(value) {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length > MAX_ATTACHMENT_COUNT) return false;
+  let total = 0;
+  for (const item of value) {
+    if (!item || !validAttachmentName(item.filename) || typeof item.content !== "string" ||
+      Object.keys(item).some(key=>key!=="filename"&&key!=="content") ||
+      item.content.length > 4*Math.ceil(MAX_ATTACHMENT_BYTES/3)) return false;
+    try {
+      const decoded = atob(item.content);
+      total += decoded.length;
+      if (!decoded.length || total > MAX_ATTACHMENT_BYTES || btoa(decoded)!==item.content) return false;
+    } catch { return false; }
+  }
+  return true;
+}
 export const PREVIEW_USER = Object.freeze({ user_id: "preview-user", user_name: "Arjun Mehta" });
 export const PREVIEW_SESSION = Object.freeze({
   vsph_user_id: PREVIEW_USER.user_id,
@@ -154,7 +172,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (path==="/api/projects") return paginate([project],params);
       if (path==="/api/search") return contacts.filter(c=>matches(c,query)).map(c=>({type:"contact",id:c.contact_id,title:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" "),subtitle:c.account?.account_name||c.contact_code}));
     }
-    if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");return {success:true,message:"Simulated email sent; no external request."};}
+    if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");if(!validPreviewAttachments(payload.attachments))return fail("Invalid email attachments.");return {success:true,message:"Simulated email sent; no external request."};}
     if (method==="POST" && path==="/api/contacts") {
       if (!String(payload.contact_firstname||"").trim()||!String(payload.contact_lastname||"").trim()) return fail("First and last name are required.");
       const record = {...materialize(payload),contact_id:id("contact"),contact_code:"CON-PREVIEW-"+String(serial).padStart(3,"0")};
