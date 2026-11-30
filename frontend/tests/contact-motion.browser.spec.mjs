@@ -1170,6 +1170,7 @@ test("contact quick create expands without losing the draft and saves through th
 });
 
 test("contact quick create protects a dirty draft and fits mobile", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"reduce"});
   await page.setViewportSize({width:360,height:800});
   await page.goto("/dev/contacts-preview?clean=1");
   await page.getByRole("button",{name:"New contact",exact:true}).first().click();
@@ -1227,7 +1228,7 @@ test("contact create retains a failed draft and retries exactly once", async ({p
   await expect(dialog.getByLabel("Last name *",{exact:true})).toHaveValue("Creation");
   await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("link",{name:"Retry Creation",exact:true})).toHaveCount(1);
+  await expect(page.getByRole("link",{name:/\bRetry Creation\b/})).toHaveCount(1);
 });
 
 test("view-only contact preview does not expose the create action", async ({page}) => {

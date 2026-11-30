@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { Loader2, User, ChevronRight } from "lucide-react";
 import CreationSurface from "../ui/CreationSurface";
 import { contactAccountOptions } from "../contact/contactCreationUtils.js";
@@ -336,6 +336,7 @@ const ContactForm = ({
   );
 
   const Surface = isCreate ? CreationSurface : Modal;
+  const Fields = isCreate ? "fieldset" : Fragment;
   const accountOptions = contactAccountOptions(accounts,accountQuery,formData.contact_account_fk);
   const createAccountField = () => <div className="creation-field">
     <label htmlFor="creation-account-search">Find account</label>
@@ -382,7 +383,7 @@ const ContactForm = ({
           </div>
         )}
 
-        <fieldset disabled={isCreate && loading} className="contents">
+        <Fields {...(isCreate ? {disabled:loading,inert:loading||undefined,className:"contents"} : {})}>
         {isCreate && !expanded ? <div className="creation-quick-fields">
           <div className="creation-field-row">
             {quickField("contact_firstname","First name *","text","First name")}
@@ -1192,7 +1193,7 @@ const ContactForm = ({
             </div>
           </div>
         </div></>}
-        </fieldset>
+        </Fields>
       </form>
     </Surface>
   );
