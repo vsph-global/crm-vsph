@@ -23,7 +23,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: isolated-test-root
-          MYSQL_DATABASE: crm_dashboard_test
+          MYSQL_DATABASE: crm_release_test
           MYSQL_USER: crm_test
           MYSQL_PASSWORD: isolated-test-password
         ports:
@@ -36,12 +36,12 @@ jobs:
         working-directory: backend
     env:
       NODE_ENV: test
-      DATABASE_URL: mysql://crm_test:isolated-test-password@127.0.0.1:3306/crm_dashboard_test
+      DATABASE_URL: mysql://crm_test:isolated-test-password@127.0.0.1:3306/crm_release_test
       DATABASE_HOST: 127.0.0.1
       DATABASE_PORT: '3306'
       DATABASE_USER: crm_test
       DATABASE_PASSWORD: isolated-test-password
-      DATABASE_NAME: crm_dashboard_test
+      DATABASE_NAME: crm_release_test
       AUTH_TOKEN_SECRET: isolated-ci-only-secret-never-use-in-production
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +56,7 @@ jobs:
       - name: Dashboard unit tests
         run: node --test tests/dashboard-overview.test.js
       - name: Bootstrap isolated MySQL using verified historical baseline
-        run: npm run db:bootstrap:local -- --database crm_dashboard_test --confirm-empty
+        run: npm run db:bootstrap:local -- --database crm_release_test --confirm-empty
       - name: Verify migration status, repeat deployment and schema parity
         run: |
           npx prisma migrate deploy

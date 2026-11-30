@@ -26,6 +26,9 @@ function AuthenticatedDashboard(){
   const [modal,setModal]=useState(null);
   const generation=useRef(0);
   const writeLock=useRef(false);
+  // Invalidate the latest request, not the request that happened to exist
+  // when the effect was installed. This ref is a counter, not a DOM node.
+  const invalidateRequests=useCallback(()=>{generation.current++;},[]);
   const load=useCallback(async()=>{
     const request=++generation.current;
     setRefreshing(true);setError('');
@@ -45,8 +48,8 @@ function AuthenticatedDashboard(){
   useEffect(()=>{
     // Defer first request so StrictMode's discarded effect does not start an extra fetch.
     const timer=setTimeout(()=>void load(),0);
-    return ()=>{clearTimeout(timer);generation.current++;};
-  },[load]);
+    return ()=>{clearTimeout(timer);invalidateRequests();};
+  },[load,invalidateRequests]);
   const access=data?.access||EMPTY_ACCESS;
   const go=(module,id)=>{
     if(!access[module]?.view)return;
