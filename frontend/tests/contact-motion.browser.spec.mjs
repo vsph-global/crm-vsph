@@ -759,6 +759,7 @@ test("page and selected CSV downloads have explicit scope; pagination clears sel
   await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
   let download=page.waitForEvent("download");
   await page.getByRole("button",{name:"Export page",exact:true}).click();
+  await page.getByRole("button",{name:"CSV (.csv)",exact:true}).click();
   let csv=await download;
   expect(csv.suggestedFilename()).toBe("contacts-page-1.csv");
   expect((await readFile(await csv.path(),"utf8")).split("\r\n")).toHaveLength(21);
@@ -766,6 +767,7 @@ test("page and selected CSV downloads have explicit scope; pagination clears sel
   await row.getByRole("checkbox").check();
   download=page.waitForEvent("download");
   await page.getByRole("button",{name:"Export selected",exact:true}).click();
+  await page.getByRole("button",{name:"CSV (.csv)",exact:true}).click();
   csv=await download;
   expect(csv.suggestedFilename()).toBe("contacts-selected.csv");
   const text=await readFile(await csv.path(),"utf8");
@@ -883,4 +885,36 @@ test("desktop contact columns prioritize identity and email and keep the header 
     expect((await header.boundingBox()).y).toBeLessThan(initial);
     await expect(header.locator("th").first()).toHaveCSS("background-color","rgb(241, 242, 242)");
   }
+});
+
+
+test("Excel download keeps page and selected scopes and export menu supports keyboard dismissal",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const trigger=page.getByRole("button",{name:"Export page",exact:true});
+  await trigger.focus();await page.keyboard.press("Enter");
+  await expect(page.getByRole("button",{name:"Excel (.xlsx)",exact:true})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();await expect(trigger).toHaveAttribute("aria-expanded","false");
+  await trigger.click();
+  let download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click();
+  let workbook=await download;
+  expect(workbook.suggestedFilename()).toBe("contacts-page-1.xlsx");
+  let bytes=await readFile(await workbook.path());
+  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+  expect(bytes.toString("utf8")).toContain('autoFilter ref="A4:F24"');
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  await row.getByRole("checkbox").check();
+  await page.getByRole("button",{name:"Export selected",exact:true}).click();
+  download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click();
+  workbook=await download;
+  expect(workbook.suggestedFilename()).toBe("contacts-selected.xlsx");
+  bytes=await readFile(await workbook.path());
+  const text=bytes.toString("utf8");
+  expect(text).toContain('autoFilter ref="A4:F5"');
+  expect(text).toContain("Selected contacts | 1 contact");
+  expect(text).toContain("Aisha");
+  expect(text).not.toContain("Kabir");
 });

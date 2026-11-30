@@ -2,14 +2,14 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ContactSkeleton, Tooltip } from "../components/contact/ContactMotion.jsx";
 import { createPortal } from "react-dom";
-import { Plus, Search, Eye, Edit2, Trash2, Users, Download, MoreHorizontal, Copy, Check, ChevronLeft, ChevronRight, X, AlertCircle, Clock } from "lucide-react";
+import { Plus, Search, Eye, Edit2, Trash2, Users, MoreHorizontal, Copy, Check, ChevronLeft, ChevronRight, X, AlertCircle, Clock } from "lucide-react";
 import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv";
+import ContactExport from "../components/contact/ContactExport.jsx";
 import AddContactModal from "../components/modals/AddContactModal";
 import ConDetailView from "../components/ConDetailView";
 import { canDoAction } from "../utils/modules";
 import { contactName, humanize } from "../components/contact/contactWorkspaceUtils.js";
-import { contactInitials, pageRange, visibleSelection, relationshipLabel, safeSpreadsheetValue, contactsForExport, deleteContactIds, followupDateLabel } from "../components/contact/contactListUtils.js";
+import { contactInitials, pageRange, visibleSelection, relationshipLabel, contactsForExport, deleteContactIds, followupDateLabel } from "../components/contact/contactListUtils.js";
 import toast from "react-hot-toast";
 import ContactListFilters from "../components/contact/ContactListFilters.jsx";
 import "./contactsList.css";
@@ -24,7 +24,7 @@ const exportColumns = [
   { label: "Account", value: row => row.account?.account_name },
   { label: "Email", value: contactEmail },
   { label: "Owner", value: row => row.contact_owner?.user_name },
-].map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))}));
+];
 
 function OutreachSummary({outreach,showTasks}) {
   const parse=value=>{
@@ -270,7 +270,7 @@ export default function Contacts() {
     <header className="cl-header">
       <div><div className="cl-heading-line"><h1 id="cl-heading">Contacts</h1>{!loading && !error && <span className="cl-count">{totalRecords.toLocaleString()}</span>}</div></div>
       <div className="cl-header-actions">
-        {canSelect&&<button type="button" className="cl-button" disabled={loading || Boolean(error) || !contactsData.length || busy} onClick={() => exportCsv(selected.length?"contacts-selected.csv":"contacts-page-"+currentPage+".csv", contactsForExport(contactsData,selected), exportColumns)} title={selected.length?"Export "+selected.length+" selected contacts from this page":"Export the current page only"}><Download size={17} aria-hidden="true"/> {selected.length?"Export selected":"Export page"}</button>}
+        {canSelect&&<ContactExport rows={contactsForExport(contactsData,selected)} selectedCount={selected.length} page={currentPage} columns={exportColumns} disabled={loading || Boolean(error) || !contactsData.length || busy}/>}
         {canCreate && <button type="button" className="cl-button cl-primary" disabled={busy} onClick={newContact}><Plus size={18} aria-hidden="true"/> New contact</button>}
       </div>
     </header>

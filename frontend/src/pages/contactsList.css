@@ -95,3 +95,11 @@
 .cl-designation{flex:1 1 64px;min-width:0}
 .cl-outreach .cl-outreach-history{display:block;overflow-wrap:anywhere}
 .cl-outreach-date time,.cl-outreach-history>span:last-child time{white-space:nowrap}
+
+/* One scope-aware export control, two formats; no new top-level buttons. */
+.cl-export{position:relative;display:flex}
+.cl-export-chevron{transition:transform 120ms ease-out}.cl-export-chevron[data-open=true]{transform:rotate(180deg)}
+.cl-export-menu{position:absolute;inset-inline-end:0;inset-block-start:calc(100% + 5px);z-index:10;min-width:180px;background:var(--color-vsph-grey,#F1F2F2);border:1px solid var(--cl-control-border);border-radius:7px;padding:4px;box-shadow:0 2px 6px #00255a12}
+.cl-export-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;text-align:start;color:var(--cl-ink);border-radius:4px;cursor:pointer;background:transparent;border:0;white-space:nowrap}
+.cl-export-menu button:hover,.cl-export-menu button:focus-visible{background:#e7ebef}
+@media(max-width:480px){.cl-header-actions .cl-export{flex:1}.cl-export>.cl-button{width:100%}.cl-export-menu{inset-inline-start:0;inset-inline-end:auto}}

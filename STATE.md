@@ -39,6 +39,8 @@ User approved final visual refinement: consolidated discovery toolbar, independe
 
 Four final refinements approved: plain fixed-table col percentages with identity absorbing remainder, native-grey sticky desktop header, tighter hierarchy and readable codes/placeholder, relative follow-up labels with exact dates retained. Removed redundant column-width overrides. Added actual rendered width/sticky-scroll assertions and calendar date tests. Prior CI 46367736666 SUCCESS; fresh CI pending. Quick outreach and due-priority sorting intentionally deferred. No backend/schema/deployment changes.
 
+User approved Excel extension to CRM-008 before PR: genuine styled XLSX alongside unchanged CSV scope and columns, accessible format chooser, bounded client-only stored-ZIP OOXML writer, typed literal text, brand palette, frozen header and autoFilter. Unit archive integrity/structure and browser download regressions added. Fresh CI, workbook-reader verification and user review pending. No data retrieval, dependency, API, schema or deployment changes.
+
 ## Contact links and email attachments (merged upstream in PR #10)
 
 - [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_REVIEW; canonical contact-code route, UUID compatibility and tenant-scoped lookup.
