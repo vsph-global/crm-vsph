@@ -4,8 +4,8 @@ const owner={user_id:"preview-opportunity-owner",user_name:"Demo User",user_emai
 const second={user_id:"preview-opportunity-other",user_name:"Maya Rao",user_email:"maya@example.invalid"};
 export const OPPORTUNITY_PREVIEW_SESSION={vsph_user_id:owner.user_id,vsph_user_name:owner.user_name,vsph_user_email:owner.user_email,vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
 const clone=value=>JSON.parse(JSON.stringify(value));
-export function createOpportunitiesPreviewStore({empty=false,failFirst=false,readOnly=false}={}){
-  let failed=failFirst;
+export function createOpportunitiesPreviewStore({empty=false,failFirst=false,readOnly=false,failDelete=false,unknownDelete=false}={}){
+  let failed=failFirst,deleteFailed=false,unknownFailed=false;
   let records=empty?[]:names.map((name,index)=>({
     opportunity_id:"preview-opportunity-"+(index+1),opportunity_name:name,opportunity_stage:stages[index%stages.length],
     opportunity_owner_fk:index%2===0?owner.user_id:second.user_id,opportunity_owner:index%2===0?owner:second,
@@ -49,7 +49,10 @@ export function createOpportunitiesPreviewStore({empty=false,failFirst=false,rea
     if(id&&method==="GET"){const row=records.find(item=>item.opportunity_id===id);if(!row){const error=Error("Opportunity not found");error.status=404;throw error;}return ok(project(row));}
     if(id&&method==="DELETE"&&!readOnly){
       if(!records.some(row=>row.opportunity_id===id))throw Error("Opportunity not found");
-      records=records.filter(row=>row.opportunity_id!==id);return {success:true};
+      if(failDelete&&!deleteFailed&&id==="preview-opportunity-2"){deleteFailed=true;throw Error("Simulated temporary delete failure");}
+      records=records.filter(row=>row.opportunity_id!==id);
+      if(unknownDelete&&!unknownFailed){unknownFailed=true;throw Error("Simulated response lost after deletion");}
+      return {success:true,deletedCount:1};
     }
     throw Error("Outside the Opportunities listing preview: "+method+" "+url.pathname);
   }

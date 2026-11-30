@@ -1,14 +1,14 @@
 import {useState,useEffect,useRef,useCallback,useId} from "react";
 import {useSearchParams} from "react-router-dom";
 import {createPortal} from "react-dom";
-import {Search,Edit2,Trash2,TrendingUp,Plus,Eye,MoreHorizontal,ChevronLeft,ChevronRight,X,AlertCircle,Download} from "lucide-react";
+import {Search,Edit2,Trash2,TrendingUp,Plus,Eye,MoreHorizontal,ChevronLeft,ChevronRight,X,AlertCircle} from "lucide-react";
 import {api} from "../utils/api";
-import {exportCsv} from "../utils/csv";
+import ContactExport from "../components/contact/ContactExport.jsx";
 import AddOpportunityModal from "../components/modals/AddOpportunityModal";
 import OppDetailView from "../components/OppDetailView";
 import {canDoAction} from "../utils/modules";
-import {pageRange,safeSpreadsheetValue} from "../components/contact/contactListUtils.js";
-import {stageLabel,closeDateLabel,opportunityAmountLabel,opportunityCloseContext,visibleOpportunitySelection,deleteOpportunityIds,validOpportunityList} from "../components/opportunity/opportunityListUtils.mjs";
+import {pageRange} from "../components/contact/contactListUtils.js";
+import {stageLabel,closeDateLabel,opportunityAmountLabel,opportunityCloseContext,visibleOpportunitySelection,deleteOpportunityIds,validOpportunityList,opportunityExportColumns,opportunitiesForExport} from "../components/opportunity/opportunityListUtils.mjs";
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./opportunitiesList.css";
@@ -17,13 +17,6 @@ import OpportunityRelation from "../components/opportunity/OpportunityRelation.j
 
 const LIMIT=20;
 const EMPTY_FILTERS={stage:"",owner:"",account:"",closeFrom:"",closeTo:""};
-const exportColumns=[
-  {label:"Name",value:row=>row.opportunity_name},
-  {label:"Stage",value:row=>stageLabel(row.opportunity_stage)},
-  {label:"Close date",value:row=>closeDateLabel(row.opportunity_close_date)},
-  {label:"Owner",value:row=>row.opportunity_owner?.user_name},
-  {label:"Account",value:row=>row.opportunity_account?.account_name},
-];
 function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current) ref.current.indeterminate = mixed; }, [mixed]);
@@ -107,10 +100,11 @@ export default function Opportunities(){
   const canCreate=canDoAction("OPPORTUNITIES","CREATE");
   const canEdit=canDoAction("OPPORTUNITIES","EDIT");
   const canDelete=canDoAction("OPPORTUNITIES","DELETE");
-  const canSelect=canView&&canDelete;
+  const canSelect=canView;
   const canViewAccounts=canDoAction("ACCOUNTS","VIEW");
   const canViewContacts=canDoAction("CONTACTS","VIEW");
   const showRelated=canViewAccounts||canViewContacts;
+  const exportColumns=opportunityExportColumns({canViewAccounts,canViewContacts});
   const query=searchTerm.trim();
   const filtered=Object.values(filters).some(Boolean);
   const requestQuery=new URLSearchParams({page:String(page),limit:String(LIMIT),discovery:"1",sort,...(query?{search:query}:{}),...Object.fromEntries(Object.entries(filters).filter(([key,value])=>value&&(key!=="account"||canViewAccounts)))}).toString();
@@ -157,21 +151,16 @@ export default function Opportunities(){
   const deleteOpportunities=async ids=>{
     const targets=visibleOpportunitySelection(ids,rows);
     if(!canDelete||busy||deleteLock.current||!targets.length)return;
-    const message=targets.length===1?"Delete "+(rows.find(row=>row.opportunity_id===targets[0])?.opportunity_name||"opportunity")+"?":"Delete "+targets.length+" selected opportunities on this page?";
+    const message=targets.length===1?"Permanently delete "+(rows.find(row=>row.opportunity_id===targets[0])?.opportunity_name||"opportunity")+"? This cannot be undone.":"Permanently delete "+targets.length+" selected opportunities on this page? This cannot be undone.";
     if(!window.confirm(message))return;
     deleteLock.current=true;setBusy(true);
     try{
       const {deleted,failed}=await deleteOpportunityIds(targets,id=>api.delete("/api/opportunities/"+encodeURIComponent(id)));
-      setSelection(previous=>previous.filter(id=>!deleted.includes(id)));
+      setSelection(failed);
       setRevision(value=>value+1);
-      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed");
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed. List refreshed; retry remaining selected records.");
       else toast.success(deleted.length===1?"Opportunity deleted":deleted.length+" opportunities deleted");
     }finally{deleteLock.current=false;setBusy(false);}
-  };
-  const download=()=>{
-    if(!canView||loading||error||busy||!rows.length)return;
-    try{exportCsv("opportunities.csv",rows,exportColumns.map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))})));}
-    catch{toast.error("Could not export opportunities. Please try again.");}
   };
   if(viewId)return <div className="ol-detail-host"><button type="button" className="cl-button ol-back" onClick={()=>{closeOpportunity();refresh();}}><ChevronLeft size={16} aria-hidden="true"/> Back to opportunities</button><OppDetailView key={viewId} isOpen opportunityId={viewId} onClose={()=>{closeOpportunity();refresh();}} onEdit={record=>{closeOpportunity();editOpportunity(record);}}/></div>;
   const columns=6+Number(showRelated)+Number(canSelect);
@@ -179,7 +168,7 @@ export default function Opportunities(){
     <header className="cl-header">
       <div className="cl-heading-line"><h1 id="ol-heading">Opportunities</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
       <div className="cl-header-actions">
-        {canView&&<button type="button" className="cl-button" disabled={loading||Boolean(error)||!rows.length||busy} onClick={download}><Download size={17} aria-hidden="true"/> Export page</button>}
+        {canView&&<ContactExport resource="opportunities" rows={opportunitiesForExport(rows,selected)} selectedCount={selected.length} page={page} columns={exportColumns} disabled={loading||Boolean(error)||!rows.length||busy}/>}
         {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newOpportunity}><Plus size={18} aria-hidden="true"/> New opportunity</button>}
       </div>
     </header>

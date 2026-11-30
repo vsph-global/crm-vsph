@@ -10,7 +10,7 @@ import { OPPORTUNITY_PREVIEW_SESSION, createOpportunitiesPreviewStore } from "./
 const options=new URLSearchParams(window.location.search);
 const clean=options.get("clean")==="1";
 const restricted=options.get("readonly")==="1";
-const store=createOpportunitiesPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",readOnly:restricted});
+const store=createOpportunitiesPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",readOnly:restricted,failDelete:options.get("failDelete")==="1",unknownDelete:options.get("unknownDelete")==="1"});
 const grants={OPPORTUNITIES:["VIEW"]};
 configurePreviewIdentity(restricted?{...OPPORTUNITY_PREVIEW_SESSION,vsph_user_role:"SALES",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(Object.keys(grants)),vsph_user_actions:JSON.stringify(grants)}:OPPORTUNITY_PREVIEW_SESSION);
 configurePreviewApi(store.request);

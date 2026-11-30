@@ -1,4 +1,4 @@
-// Narrow OOXML writer for bounded Contacts and Accounts list exports.
+// Narrow OOXML writer for bounded Contacts, Accounts and Opportunities list exports.
 // Stored ZIP entries keep this small workbook dependency-free. No formulas,
 // macros, external relationships, automatic hyperlinks or customer data fetches.
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -8,6 +8,7 @@ const PKG="http://schemas.openxmlformats.org/package/2006/relationships";
 const MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const contactWidths=[18,22,24,36,45,24];
 const accountWidths=[18,38,20,28,22,22,24,18,16];
+const opportunityWidths=[38,20,30,22,24,32,30,42];
 const encoder=new TextEncoder();
 const crcTable=Uint32Array.from({length:256},(_,index)=>{
   let c=index;
@@ -87,11 +88,11 @@ const styles=XML+'<styleSheet xmlns="'+NS+'">'+
   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
 function buildListExcel(rows,columns,{selected=false,page=1,now=new Date()}={},resource){
-  const accounts=resource==="Accounts",widths=accounts?accountWidths:contactWidths;
-  const noun=accounts?"account":"contact",lastCol=String.fromCharCode(64+widths.length);
+  const accounts=resource==="Accounts",opportunities=resource==="Opportunities",widths=opportunities?opportunityWidths:accounts?accountWidths:contactWidths;
+  const noun=opportunities?"opportunity":accounts?"account":"contact",plural=opportunities?"opportunities":noun+"s",lastCol=String.fromCharCode(64+widths.length);
   if(!Array.isArray(rows)||rows.length<1||rows.length>20||!Array.isArray(columns)||columns.length!==widths.length)throw new Error("Invalid list export scope.");
-  const scope=selected?"Selected "+noun+"s":"Current page "+page;
-  const metadata=scope+" | "+rows.length+" "+(rows.length===1?noun:noun+"s")+" | Exported "+now.toISOString().slice(0,10)+" UTC";
+  const scope=selected?"Selected "+plural:"Current page "+page;
+  const metadata=scope+" | "+rows.length+" "+(rows.length===1?noun:plural)+" | Exported "+now.toISOString().slice(0,10)+" UTC";
   const letter=i=>String.fromCharCode(65+i);
   const row=(number,values,style,height)=>'<row r="'+number+'" ht="'+height+'" customHeight="1">'+values.map((value,i)=>cell(letter(i)+number,value,style)).join("")+'</row>';
   const data=rows.map((record,index)=>{
@@ -120,6 +121,8 @@ export function buildContactExcel(rows,columns,options){return buildListExcel(ro
 export function buildAccountExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Accounts");}
 export function exportContactExcel(filename,rows,columns,options){downloadExcel(filename,buildContactExcel(rows,columns,options));}
 export function exportAccountExcel(filename,rows,columns,options){downloadExcel(filename,buildAccountExcel(rows,columns,options));}
+export function buildOpportunityExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Opportunities");}
+export function exportOpportunityExcel(filename,rows,columns,options){downloadExcel(filename,buildOpportunityExcel(rows,columns,options));}
 function downloadExcel(filename,bytes){
   const blob=new Blob([bytes],{type:MIME});
   const url=URL.createObjectURL(blob),link=document.createElement("a");

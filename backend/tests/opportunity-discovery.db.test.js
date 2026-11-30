@@ -30,7 +30,7 @@ test("opportunities HTTP discovery respects tenant and module boundaries", {skip
     const opp=(org,owner,name,stage,date,accountId)=>prisma.opportunity.create({data:{tenant_fk:org.tenant_id,opportunity_owner_fk:owner.user_id,opportunity_name:name,opportunity_stage:stage,opportunity_close_date:new Date(date),opportunity_account_fk:accountId}});
     const first=await opp(a,reader,"First","PITCH_DONE","2026-12-01T12:00:00Z",alpha.account_id);
     const secondRow=await opp(a,second,"Second","FOLLOW_UP","2026-12-02T23:00:00Z",alpha.account_id);
-    await opp(b,foreign,"Foreign","FOLLOW_UP","2026-12-02T23:00:00Z",other.account_id);
+    const foreignRow=await opp(b,foreign,"Foreign","FOLLOW_UP","2026-12-02T23:00:00Z",other.account_id);
     await opp(a,reader,"Corrupt relation",null,"2026-12-03T00:00:00Z",other.account_id);
     const contact=await prisma.contact.create({data:{tenant_fk:a.tenant_id,contact_code:"O"+stamp+"contact",contact_firstname:"Riya",contact_lastname:"Sharma"}});
     const foreignContact=await prisma.contact.create({data:{tenant_fk:b.tenant_id,contact_code:"O"+stamp+"foreigncontact",contact_firstname:"Foreign",contact_lastname:"Contact"}});
@@ -92,6 +92,18 @@ test("opportunities HTTP discovery respects tenant and module boundaries", {skip
     assert.equal((await request(full,detailPath)).body.data.opportunity_contact,null);
     await prisma.account.update({where:{account_id:alpha.account_id},data:{account_deleted_at:new Date()}});
     assert.equal((await request(full,detailPath)).body.data.opportunity_account,null);
+    const deleter=await user(a,"deleter","OPPORTUNITIES:VIEW,DELETE");
+    const remove=async(actor,id)=>{const response=await fetch(base+"/api/opportunities/"+encodeURIComponent(id),{method:"DELETE",headers:{Authorization:"Bearer "+signSessionToken(actor)}});return {status:response.status,body:await response.json()};};
+    assert.equal((await remove(restricted,first.opportunity_id)).status,403);
+    assert.equal((await remove(deleter,foreignRow.opportunity_id)).status,404);
+    assert.equal((await remove(deleter,"nonexistent-opportunity")).status,404);
+    const deleted=await remove(deleter,first.opportunity_id);
+    assert.equal(deleted.status,200,JSON.stringify(deleted.body));assert.equal(deleted.body.success,true);assert.equal(deleted.body.deletedCount,1);
+    assert.equal((await remove(deleter,first.opportunity_id)).status,404);
+    assert.equal(await prisma.opportunity.findUnique({where:{opportunity_id:first.opportunity_id}}),null);
+    assert.ok(await prisma.opportunity.findUnique({where:{opportunity_id:foreignRow.opportunity_id}}));
+    assert.ok(await prisma.account.findUnique({where:{account_id:alpha.account_id}}));
+    assert.ok(await prisma.contact.findUnique({where:{contact_id:contact.contact_id}}));
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));
     if(tenants.length){

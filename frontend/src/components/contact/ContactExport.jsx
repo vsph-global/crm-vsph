@@ -3,7 +3,7 @@ import {Download,ChevronDown,FileSpreadsheet,FileText} from "lucide-react";
 import toast from "react-hot-toast";
 import {exportCsv} from "../../utils/csv.js";
 import {safeSpreadsheetValue} from "./contactListUtils.js";
-import {exportContactExcel,exportAccountExcel} from "./contactExcel.js";
+import {exportContactExcel,exportAccountExcel,exportOpportunityExcel} from "./contactExcel.js";
 
 export default function ContactExport({rows,selectedCount,page,columns,disabled,resource="contacts"}){
   const [open,setOpen]=useState(false);
@@ -23,7 +23,7 @@ export default function ContactExport({rows,selectedCount,page,columns,disabled,
     if(disabled||!rows.length)return;
     const basename=selectedCount?resource+"-selected":resource+"-page-"+page;
     try{
-      if(format==="xlsx")(resource==="accounts"?exportAccountExcel:exportContactExcel)(basename+".xlsx",rows,columns,{selected:selectedCount>0,page});
+      if(format==="xlsx")(resource==="opportunities"?exportOpportunityExcel:resource==="accounts"?exportAccountExcel:exportContactExcel)(basename+".xlsx",rows,columns,{selected:selectedCount>0,page});
       else exportCsv(basename+".csv",rows,columns.map(column=>({...column,value:record=>safeSpreadsheetValue(column.value(record))})));
     }catch{toast.error("Could not export "+resource+". Please try again.");}
   };

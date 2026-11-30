@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {readFile} from "node:fs/promises";
 const path="/dev/opportunities-preview?clean=1";
 test("listing search stage pagination and selection",async({page})=>{
   await page.goto(path);
@@ -88,4 +89,56 @@ test("commercial context, permission-safe links, deep link and return",async({pa
   await expect(page.getByRole("columnheader",{name:"Related records"})).toHaveCount(0);
   await page.goto(path+"&opportunity_id=missing");
   await expect(page.getByText("Opportunity not found.",{exact:true})).toBeVisible();
+});
+
+test("view-only users select and export safe, bounded records without DELETE",async({page})=>{
+ await page.goto(path+"&readonly=1");
+ await page.getByRole("checkbox",{name:"Select Enterprise partnership",exact:true}).check();
+ await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+ const trigger=page.getByRole("button",{name:"Export selected",exact:true});
+ await trigger.click();await page.keyboard.press("Escape");await expect(trigger).toBeFocused();
+ await trigger.click();
+ const [xlsx]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click()]);
+ expect(xlsx.suggestedFilename()).toBe("opportunities-selected.xlsx");
+ const bytes=await readFile(await xlsx.path());expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+ expect(bytes.toString()).toContain("VSPH | Opportunities");expect(bytes.toString()).toContain("Enterprise partnership");
+ expect(bytes.toString()).not.toContain("Annual service contract");expect(bytes.toString()).not.toContain("Meridian Technologies");expect(bytes.toString()).not.toContain("Riya Sharma");
+ await trigger.click();
+ const [csv]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
+ expect(csv.suggestedFilename()).toBe("opportunities-selected.csv");
+ const text=await readFile(await csv.path(),"utf8");expect(text).toContain("Enterprise partnership");expect(text).toContain("INR 12,500.50");expect(text).not.toContain("Meridian Technologies");expect(text).not.toContain("Annual service contract");
+ await page.getByRole("button",{name:"Next page"}).click();
+ await expect(page.getByText("Showing 21–28 of 28 opportunities")).toBeVisible();
+ await page.getByRole("button",{name:"Export page",exact:true}).click();
+ const [second]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
+ expect(second.suggestedFilename()).toBe("opportunities-page-2.csv");
+ const current=await readFile(await second.path(),"utf8");expect(current).toContain("Final pilot");expect(current).not.toContain("Enterprise partnership");
+});
+test("partial deletion preserves retryable selection, cancellation changes nothing",async({page})=>{
+ await page.goto(path+"&failDelete=1");
+ await page.getByRole("checkbox",{name:"Select Enterprise partnership",exact:true}).check();
+ await page.getByRole("checkbox",{name:"Select Annual service contract",exact:true}).check();
+ page.once("dialog",dialog=>dialog.dismiss());
+ await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("2 selected",{exact:true})).toBeVisible();
+ page.once("dialog",async dialog=>{expect(dialog.message()).toContain("Permanently delete 2 selected");await dialog.accept();});
+ await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 27 opportunities")).toBeVisible();
+ await expect(page.getByRole("checkbox",{name:"Select Annual service contract",exact:true})).toBeChecked();
+ await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+ await expect(page.getByText(/1 deleted; 1 could not be confirmed/)).toBeVisible();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 26 opportunities")).toBeVisible();
+ await expect(page.getByText("1 selected",{exact:true})).toHaveCount(0);
+});
+test("lost delete response is not counted as success or retried automatically",async({page})=>{
+ await page.goto(path+"&unknownDelete=1");
+ await page.getByRole("checkbox",{name:"Select Enterprise partnership",exact:true}).check();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 27 opportunities")).toBeVisible();
+ await expect(page.getByText(/0 deleted; 1 could not be confirmed/)).toBeVisible();
+ await expect(page.getByRole("button",{name:"Enterprise partnership",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
 });

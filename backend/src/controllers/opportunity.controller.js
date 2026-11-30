@@ -127,9 +127,9 @@ export const deleteOpportunity = async (req, res) => {
       return res.status(404).json({ success: false, message: "Opportunity not found" });
     }
 
-    res.status(200).json({ success: true, message: "Opportunity deleted" });
+    res.status(200).json({ success: true, deletedCount: deleted.count, message: "Opportunity deleted" });
   } catch (error) {
     console.error("Error deleting opportunity:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Could not delete opportunity" });
   }
 };

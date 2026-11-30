@@ -12,7 +12,7 @@ export function visibleOpportunitySelection(ids,rows){
 export async function deleteOpportunityIds(ids,remove){
   const deleted=[],failed=[];
   for(const id of new Set(ids)){
-    try{const result=await remove(id);(result?.success===true?deleted:failed).push(id);}
+    try{const result=await remove(id);(result?.success===true&&result.deletedCount===1?deleted:failed).push(id);}
     catch{failed.push(id);}
   }
   return {deleted,failed};
@@ -42,4 +42,21 @@ export function opportunityCloseContext(value,stage,now=new Date()){
 }
 export function opportunityContactName(contact){
   return [contact?.contact_firstname,contact?.contact_lastname].filter(Boolean).join(" ").trim();
+}
+
+export function opportunityExportColumns({canViewAccounts=false,canViewContacts=false}={}){
+  return [
+    {label:"Opportunity",value:row=>row.opportunity_name},
+    {label:"Stage",value:row=>stageLabel(row.opportunity_stage)},
+    {label:"Deal value (currency)",value:row=>opportunityAmountLabel(row.opportunity_value,row.opportunity_currency)},
+    {label:"Close date (UTC)",value:row=>closeDateLabel(row.opportunity_close_date)},
+    {label:"Owner",value:row=>row.opportunity_owner?.user_name||""},
+    {label:"Account",value:row=>canViewAccounts?row.opportunity_account?.account_name||"":""},
+    {label:"Contact",value:row=>canViewContacts?opportunityContactName(row.opportunity_contact):""},
+    {label:"Next step",value:row=>row.opportunity_next_step||""},
+  ];
+}
+export function opportunitiesForExport(rows,selection){
+  const selected=new Set(visibleOpportunitySelection(selection,rows));
+  return selected.size?rows.filter(row=>selected.has(row.opportunity_id)):rows;
 }
