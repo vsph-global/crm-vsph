@@ -1445,3 +1445,54 @@ test("view-only opportunity preview hides creation and mobile draft can be disca
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("project compact panel validates location, retries failed save and edits existing record",async({page})=>{
+  await page.goto("/dev/contacts-preview?creationContext=projects");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("button",{name:"New project",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New project",exact:true});
+  await expect(dialog.getByLabel("Location *",{exact:true})).toBeFocused();
+  await dialog.getByRole("button",{name:"Create project",exact:true}).click();
+  await expect(dialog.getByText("Enter a location.",{exact:true})).toBeVisible();
+  await dialog.getByLabel("Location *",{exact:true}).fill("Delhi");
+  await dialog.getByLabel("Project name",{exact:true}).fill("Preview project");
+  await dialog.getByLabel("Project date",{exact:true}).fill("2027-01-15");
+  await dialog.getByLabel("Type",{exact:true}).selectOption("OUTBOUND");
+  await dialog.getByRole("button",{name:"Create project",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("Project name",{exact:true})).toHaveValue("Preview project");
+  await dialog.getByRole("button",{name:"Create project",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Preview project",exact:true}).click();
+  const edit=page.getByRole("dialog",{name:"Edit project",exact:true});
+  await expect(edit.getByLabel("Project date",{exact:true})).toHaveValue("2027-01-15");
+  await expect(edit.getByLabel("Type",{exact:true})).toHaveValue("OUTBOUND");
+  await edit.getByLabel("Status",{exact:true}).selectOption("INACTIVE");
+  await edit.getByRole("button",{name:"Save project",exact:true}).click();
+  await expect(edit).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Preview project",exact:true}).click();
+  await expect(edit.getByLabel("Status",{exact:true})).toHaveValue("INACTIVE");
+  await edit.getByRole("button",{name:"Cancel",exact:true}).click();
+});
+test("view-only project preview hides create and edit controls",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=projects&projectAccess=view");
+  await expect(page.getByText("Digital Transformation",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"New project",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Edit Digital Transformation",exact:true})).toHaveCount(0);
+});
+test("project mobile panel retains dirty draft until confirmed dismissal",async({page})=>{
+  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=projects");
+  const trigger=page.getByRole("button",{name:"New project",exact:true}).first();
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"New project",exact:true});
+  await dialog.getByLabel("Location *",{exact:true}).fill("Unsaved");
+  expect(await dialog.locator(".creation-body").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  page.once("dialog",prompt=>prompt.dismiss());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog.getByLabel("Location *",{exact:true})).toHaveValue("Unsaved");
+  page.once("dialog",prompt=>prompt.accept());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

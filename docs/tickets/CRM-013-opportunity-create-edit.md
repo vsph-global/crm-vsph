@@ -1,6 +1,6 @@
 # CRM-013 — Opportunity guided creation and edit
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted contact foundation; CRM-010/011 still IN_REVIEW
 - Owner/session: Creation experience implementation session
@@ -45,3 +45,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Updated: 2026-11-30
 
 Opt-in development opportunity list/account-context previews and unit/browser cases added. Browser cases exercise failed save, edit, account prefill/refresh, view-only access, navigation and mobile draft handling; no production access. All new tests remain unexecuted. No full repo runtime checkout available in current session. Existing 100-record relationship limit retained.
+
+## Maintainer verification — bae73e5
+User supplied local PowerShell output: build PASS (846.05 kB chunk warning), lint:contact, lint:account-creation, lint:opportunity-creation PASS; workspace 32/32, account 3/3, opportunity 3/3, fixture 22/22, full browser 56/56 PASS (3.9m). User reports visual/manual testing fine and authorizes next slice. Independent review and integration remain pending; synthetic preview is not production verification.

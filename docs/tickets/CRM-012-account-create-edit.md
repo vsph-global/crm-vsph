@@ -1,6 +1,6 @@
 # CRM-012 — Company/account creation and edit
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation; CRM-010/011 remain IN_REVIEW
 - Owner/session: Creation experience implementation session
@@ -47,3 +47,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 Development-only account CRUD fixture is opt-in via `creationContext=accounts` and does not alter live routes. Authored browser coverage for create/edit, address copy, failed save, view-only and mobile dismissal; added fixture unit regression. Existing account type normalization does not support clearing an assigned type, so edit does not offer that unsupported operation. Full runtime execution pending; no backend changes.
 
 Maintainer requested proceeding to the next slice. No new runtime output supplied; this is direction to continue, not a passing test result. Keep IN_PROGRESS and verify together with CRM-013.
+
+## Maintainer verification — bae73e5
+User supplied local PowerShell output: build PASS (846.05 kB chunk warning), lint:contact, lint:account-creation, lint:opportunity-creation PASS; workspace 32/32, account 3/3, opportunity 3/3, fixture 22/22, full browser 56/56 PASS (3.9m). User reports visual/manual testing fine and authorizes next slice. Independent review and integration remain pending; synthetic preview is not production verification.

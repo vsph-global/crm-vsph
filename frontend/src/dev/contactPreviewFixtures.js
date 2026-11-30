@@ -158,8 +158,8 @@ function populatedContacts() {
   return [...base,...additional];
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites;
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false } = {}) {
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -173,6 +173,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     }
     accountWrites = new Map();
     opportunityWrites = new Map();
+    projectWrites = new Map();
     serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
   }
   reset();
@@ -305,6 +306,13 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
         opportunities:opportunityPreview?previewOpportunities().filter(o=>o.opportunity_account_fk===account.account_id):[], account_children:[], account_billing_address:[], account_shipping_address:[],
       });
       if (path==="/api/campaigns") return paginate(campaigns,params);
+      if(projectPreview&&path==="/api/projects/enums")return ok({types:["INBOUND","OUTBOUND"],statuses:["ACTIVE","INACTIVE"]});
+      if(projectPreview&&path==="/api/projects")return paginate([...projectWrites.values(),{...project,project_location:"Mumbai",project_is_active:"ACTIVE"}].filter((record,index,all)=>all.findIndex(r=>r.project_id===record.project_id)===index).filter(r=>[r.project_name,r.project_location].filter(Boolean).join(" ").toLowerCase().includes(query)),params);
+      if(projectPreview&&path.startsWith("/api/projects/")){
+        const key=path.slice("/api/projects/".length);
+        const record=projectWrites.get(key)||(key===project.project_id?{...project,project_location:"Mumbai",project_is_active:"ACTIVE"}:null);
+        return record?ok(record):fail("Project not found");
+      }
       if (path==="/api/projects") return paginate([project],params);
       if (path==="/api/search") return contacts.filter(c=>matches(c,query)).map(c=>({type:"contact",id:c.contact_id,title:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" "),subtitle:c.account?.account_name||c.contact_code}));
     }
@@ -323,6 +331,18 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       return ok({from,to,subject:payload.subject.trim(),text:payload.body});
     }
     if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");if(!validPreviewAttachments(payload.attachments))return fail("Invalid email attachments.");return {success:true,message:"Simulated email sent; no external request."};}
+    if(projectPreview&&((method==="POST"&&path==="/api/projects")||(method==="PUT"&&path.startsWith("/api/projects/")))){
+      const key=method==="PUT"?path.slice("/api/projects/".length):id("project");
+      const previous=projectWrites.get(key)||(key===project.project_id?{...project,project_location:"Mumbai",project_is_active:"ACTIVE"}:null);
+      if(method==="PUT"&&!previous)return fail("Project not found");
+      const fields=Object.fromEntries(Object.entries(payload).filter(([name])=>["project_name","project_location","project_date","project_type","project_is_active"].includes(name)));
+      const record={...previous,...fields,project_id:key};
+      if(!String(record.project_location||"").trim())return fail("Location is required");
+      if(record.project_type&&!["INBOUND","OUTBOUND"].includes(record.project_type))return fail("Invalid type");
+      if(record.project_is_active&&!["ACTIVE","INACTIVE"].includes(record.project_is_active))return fail("Invalid status");
+      if(record.project_date&&!Number.isFinite(new Date(record.project_date).getTime()))return fail("Invalid date");
+      projectWrites.set(key,record);return ok(record);
+    }
     if(opportunityPreview&&((method==="POST"&&path==="/api/opportunities")||(method==="PUT"&&path.startsWith("/api/opportunities/")))){
       const existing=method==="PUT"?opportunityWrites.get(path.slice("/api/opportunities/".length)):null;
       if(method==="PUT"&&!existing)return fail("Opportunity not found");

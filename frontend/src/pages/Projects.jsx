@@ -134,11 +134,11 @@ const Projects = () => {
               { label: "Status", value: (row) => row.project_is_active },
             ]),
         }}
-        primaryAction={{
+        primaryAction={canCreate ? {
           label: "New project",
           icon: <Plus size={16} />,
           onClick: () => setIsAddModalOpen(true),
-        }}
+        } : undefined}
       />
       <div className="px-8 py-4 border-b border-border surface flex items-center justify-between shrink-0">
         <div className="relative w-80">
@@ -259,6 +259,7 @@ const Projects = () => {
                               <button
                                 className="btn-icon"
                                 title="Edit"
+                                aria-label={"Edit "+(proj.project_name||proj.project_location)}
                                 onClick={(e) => { e.stopPropagation(); setProjectToEdit(proj); setIsAddModalOpen(true); }}
                               >
                                 <Edit2 size={16} />

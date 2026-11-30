@@ -305,3 +305,17 @@ test("opt-in opportunity fixture validates writes and refreshes linked account",
   assert.equal((await s.request("GET","/api/opportunities")).data[0].opportunity_next_step,"Proposal");
   assert.equal((await make().request("POST","/api/opportunities",payload)).success,false);
 });
+
+test("opt-in project preview preserves nullable fields and updates existing records",async()=>{
+  const s=createContactPreviewStore({projectPreview:true});s.setDelay(0);
+  assert.deepEqual((await s.request("GET","/api/projects/enums")).data.types,["INBOUND","OUTBOUND"]);
+  assert.equal((await s.request("POST","/api/projects",{project_location:""})).success,false);
+  const result=await s.request("POST","/api/projects",{project_location:"Delhi",project_name:"Synthetic project",project_type:null,project_date:null,project_is_active:"ACTIVE"});
+  assert.equal(result.success,true);
+  await s.request("PUT","/api/projects/"+result.data.project_id,{project_type:"OUTBOUND",project_is_active:"INACTIVE"});
+  const list=await s.request("GET","/api/projects?search=Synthetic");
+  assert.equal(list.data.length,1);
+  assert.equal(list.data[0].project_type,"OUTBOUND");
+  assert.equal(list.data[0].project_is_active,"INACTIVE");
+  assert.equal((await make().request("POST","/api/projects",{project_location:"Denied"})).success,false);
+});

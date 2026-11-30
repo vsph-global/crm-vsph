@@ -1,10 +1,10 @@
 # CRM-014 — Project compact panel
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation, verified bae73e5; independent review pending
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / bae73e5f5c446a8f451bb22f244b0a90c125c097
 - Risk: standard
 
 ## Objective
@@ -32,13 +32,13 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. 
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: bae73e5f5c446a8f451bb22f244b0a90c125c097
+- Checks: New project unit, fixture and browser tests authored; NOT RUN. Connector-only checkout; local integrated tests unavailable.
+- Acceptance evidence: Source checkpoint: compact native creation panel, existing five fields, location-only required validation, backend-provided enum options and retry, nullable type/status serialization per Prisma schema, active default for new projects only, exact field payload, dirty draft protection, in-flight lock and visible errors. List header now honors existing CREATE grant; detail edit path unchanged. Opt-in isolated project preview exercises real module. Backend unchanged.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Run focused project checks, full regression and review; validate project detail edit entry manually.
+- Next authorized action: Verify CRM-014 before next campaign slice.
 - Updated: 2026-11-30
