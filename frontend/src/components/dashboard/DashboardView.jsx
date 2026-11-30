@@ -25,8 +25,8 @@ function SelectionControl({options,value,onChange,label,className,format=String,
     {options.map(option=><button key={option} type="button" aria-pressed={option===value} onClick={()=>onChange(option)}>{format(option)}</button>)}
   </div>;
 }
-function TaskCheck({task,onToggle,editable}) {
-  return <button type="button" role="checkbox" aria-checked={task.done} aria-label={'Complete task: '+task.title} title={task.done?'Undo completion':'Mark complete'} className="db-check" disabled={!editable} onClick={()=>onToggle(task)}>
+function TaskCheck({task,onToggle,editable,pending=false,live=false}) {
+  return <button type="button" role="checkbox" aria-checked={task.done} aria-label={'Complete task: '+task.title} title={task.done?(live?'Reopen task':'Undo completion'):'Mark complete'} className="db-check" disabled={!editable} aria-disabled={pending||!editable} onClick={()=>{if(!pending)onToggle(task);}}>
     <span className="db-check-box" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span>
   </button>;
 }
@@ -53,17 +53,30 @@ function MetricCard({metric,definition,days,group,rangeKey,onInspect}) {
     <div className="db-kpi-bottom">{change===null?<span className="db-muted">{metric?'No prior baseline':'Access restricted'}</span>:<><span className={'db-trend '+(change<0?'db-negative':change>0?'db-positive':'')}>{change!==0&&<Trend size={12} aria-hidden="true"/>}{change>0?'+':''}{change.toFixed(1)}%</span><span className="db-muted">vs. prior {days} days</span></>}</div>
   </div>;
 }
-function WorkQueue({tasks,filter,setFilter,onComplete,onUndo,filterRef,editable,onInspect}) {
+function WorkQueue({tasks,filter,setFilter,onComplete,onUndo,filterRef,editable,onInspect,live=false}) {
   const visible=tasks&&filterDashboardTasks(tasks,filter);
   const [announcement,setAnnouncement]=useState('');
   const [lastCompleted,setLastCompleted]=useState(null);
+  const [pending,setPending]=useState(false);
+  const pendingRef=useRef(false);
   const completed=tasks?.filter(t=>t.done).length??0;
   const undoTask=tasks?.find(t=>t.id===lastCompleted&&t.done);
-  function toggle(task){
-    // A filtered row can leave the DOM immediately; move keyboard focus to the selected filter first.
+  async function toggle(task){
+    if(!live){
+      if(filter!=='All')filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();
+      if(task.done){onUndo(task.id);setLastCompleted(null);setAnnouncement('Completion undone: '+task.title);}
+      else{onComplete(task.id);setLastCompleted(task.id);setAnnouncement('Task completed: '+task.title);}
+      return;
+    }
+    if(pendingRef.current)return;
+    pendingRef.current=true;setPending(true);
     if(filter!=='All')filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();
-    if(task.done){onUndo(task.id);setLastCompleted(null);setAnnouncement('Completion undone: '+task.title);}
-    else{onComplete(task.id);setLastCompleted(task.id);setAnnouncement('Task completed: '+task.title);}
+    try{
+      const result=await (task.done?onUndo(task.id):onComplete(task.id));
+      if(result===false)return;
+      setLastCompleted(task.done?null:task.id);
+      setAnnouncement((task.done?(live?'Task reopened: ':'Completion undone: '):'Task completed: ')+task.title);
+    }finally{pendingRef.current=false;setPending(false);}
   }
   return <Panel className="db-work-panel" title="Today's work queue" description="Follow-ups and tasks requiring action" action={tasks&&<div className="db-queue-progress"><span>{completed} of {tasks.length} done</span><progress aria-label="Work queue completion" max={tasks.length||1} value={completed}/></div>}>
     {tasks===null?<Unavailable/>:<>
@@ -71,19 +84,19 @@ function WorkQueue({tasks,filter,setFilter,onComplete,onUndo,filterRef,editable,
       <span className="sr-only" role="status">{announcement}</span>
       {visible.length===0?<div className="db-empty db-queue-empty"><Check size={22} aria-hidden="true"/><p>{filter==='Overdue'?'No overdue tasks — you’re caught up.':filter==='High priority'?'No high-priority tasks.':filter==='Completed'?'No completed tasks yet.':'No tasks scheduled.'}</p>{filter!=='All'&&<button type="button" className="db-text-button" onClick={()=>{setFilter('All');filterRef.current?.querySelector('button')?.focus();}}>Show all tasks</button>}</div>:
         <ul className="db-task-list">{visible.map(task=><li className="db-task-row" data-completed={task.done} key={task.id}>
-          <TaskCheck task={task} onToggle={toggle} editable={editable}/>
+          <TaskCheck task={task} onToggle={toggle} editable={editable&&task.editable!==false} pending={pending} live={live}/>
           <div className="db-task-name"><strong><button className="db-record-link" type="button" onClick={()=>onInspect(task)}>{task.title}</button></strong><span>{task.account}</span></div>
           <span className={'db-due '+(task.overdue&&!task.done?'db-overdue':'')}>{task.due}</span>
           <span className={'db-priority '+(task.done?'db-done':task.priority==='High'?'db-high':'')}>{task.done?'Completed':task.priority}</span>
         </li>)}</ul>}
-      {undoTask&&<div className="db-undo"><span><Check size={15} aria-hidden="true"/> Task completed</span><button type="button" onClick={()=>{filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();onUndo(undoTask.id);setLastCompleted(null);setAnnouncement('Completion undone: '+undoTask.title);}}><Undo2 size={14} aria-hidden="true"/> Undo</button></div>}
+      {undoTask&&<div className="db-undo"><span><Check size={15} aria-hidden="true"/> Task completed</span><button type="button" disabled={pending||undoTask.editable===false} onClick={()=>{filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();void toggle(undoTask);}}><Undo2 size={14} aria-hidden="true"/> {live?'Reopen':'Undo'}</button></div>}
     </>}
   </Panel>;
 }
 function Attention({data,onFilter}) {
   const overdue=data.tasks?.filter(t=>!t.done&&t.overdue).length;
   const high=data.tasks?.filter(t=>!t.done&&t.priority==='High').length;
-  const urgent=data.opportunities?.filter(o=>o.urgent).length;
+  const urgent=data.urgentCount??data.opportunities?.filter(o=>o.urgent).length;
   const rows=data.tasks===null?[]:[
     {count:overdue,title:'Overdue tasks',detail:'Past their due date',filter:'Overdue',icon:Clock,tone:'danger'},
     {count:high,title:'High-priority tasks',detail:'Open urgent work',filter:'High priority',icon:Flag,tone:'warning'},
@@ -113,15 +126,17 @@ function RecentActivity({items,onInspect}) {
   </Panel>;
 }
 function Skeleton(){return <><div className="db-kpi-grid">{METRICS.map(m=><div key={m.key} className="db-panel db-skeleton db-skeleton-kpi"/>)}</div><div className="db-grid">{['chart','pipeline','tasks','alerts','opps','activity'].map(key=><div key={key} className={'db-panel db-skeleton db-skeleton-'+key}/>)}</div><p className="sr-only" role="status">Loading dashboard</p></>}
-export default function DashboardView({data,userName,status='ready',refreshing=false,refreshedAt=null,onRefresh,onComplete,onUndo,access,onNavigate,target,onTargetChange}) {
+export default function DashboardView({data,userName,status='ready',refreshing=false,refreshedAt=null,onRefresh,onComplete,onUndo,access,onNavigate,target,onTargetChange,live=false,errorMessage}) {
   const [range,setRange]=useState({days:7,endDate:undefined});
-  const {days,endDate}=range;
+  const invalidRange=range.endDate&&status==='ready'&&data.daily.findIndex(row=>row.date===range.endDate)+1<2*range.days;
+  if(invalidRange)setRange({days:7,endDate:undefined});
+  const {days,endDate}=invalidRange?{days:7,endDate:undefined}:range;
   const rangeKey=days+':'+(endDate||'latest');
   const [filter,setFilter]=useState('All');
   const [selected,setSelected]=useState(null);
   const filterRef=useRef(null);
-  const period=dashboardPeriod(data.daily,days,endDate);
-  const reportEnd=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(period.current.at(-1).date+'T00:00:00Z'));
+  const period=status==='ready'?dashboardPeriod(data.daily,days,endDate):null;
+  const reportEnd=period?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(period.current.at(-1).date+'T00:00:00Z')):'';
   const canView=module=>!!access[module]?.view;
   const welcome=dashboardWelcome(userName,data.role);
   return <div className="db-root mx-auto w-full max-w-[1500px]" aria-busy={refreshing||status==='loading'}>
@@ -142,18 +157,18 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
         {refreshedAt&&<p className="db-refresh-time" role="status">Last refreshed <time dateTime={refreshedAt}>{activityTime.format(new Date(refreshedAt))}</time></p>}
       </div>
     </header>
-    {status==='loading'?<Skeleton/>:status==='error'?<div className="db-panel db-error" role="alert"><AlertCircle size={28}/><h2>Dashboard unavailable</h2><p>We could not load the dashboard. Try refreshing.</p><button type="button" className="db-refresh" onClick={onRefresh}>Try again</button></div>:<>
+    {status==='loading'?<Skeleton/>:status==='error'?<div className="db-panel db-error" role="alert"><AlertCircle size={28}/><h2>Dashboard unavailable</h2><p>{errorMessage||'We could not load the dashboard. Try refreshing.'}</p><button type="button" className="db-refresh" onClick={onRefresh}>Try again</button></div>:<>
       <div className="db-report-toolbar">
         <div><h2>Reporting period</h2><p>Applies to KPIs and outreach activity{endDate?' · '+period.current[0].date+' to '+endDate:''}</p></div>
         <div className="db-report-controls"><SelectionControl options={PERIODS} value={endDate?null:days} onChange={next=>setRange({days:next,endDate:undefined})} label="Activity date range" className="db-period" format={day=>day+'D'}/><CustomRange daily={data.daily} period={period} onApply={setRange}/></div>
       </div>
       <div className="db-kpi-grid">{METRICS.map(definition=><MetricCard key={definition.key} definition={definition} days={days} group={period.group} rangeKey={rangeKey} metric={canView(DASHBOARD_METRIC_MODULES[definition.key])?period.metrics[definition.key]:null} onInspect={()=>onNavigate({module:DASHBOARD_METRIC_MODULES[definition.key],metric:definition.key,range})}/>)}</div>
-      {data.role==='bde'&&canView('CONTACTS')&&<DailyCallTarget count={data.daily.at(-1).calls} target={target} onChange={onTargetChange}/>}
+      {data.role==='bde'&&canView('CONTACTS')&&<DailyCallTarget count={data.daily.at(-1).calls} target={target} onChange={onTargetChange} live={live}/>}
 
       <div className="db-grid">
         <Panel title="Outreach activity" description={'Calls logged · '+days+' days ending '+reportEnd}>{canView('CONTACTS')?<OutreachChart series={period.series} days={days} rangeKey={rangeKey} group={period.group}/>:<Unavailable/>}</Panel>
         <Panel title="Opportunity pipeline" description="Current open opportunities by stage">{data.pipeline===null?<Unavailable/>:<PipelineChart pipeline={data.pipeline} selected={selected} onSelect={setSelected}/>}</Panel>
-        </div><div className="db-work-grid"><div className="db-main-stack"><WorkQueue tasks={data.tasks} filter={filter} setFilter={setFilter} onComplete={onComplete} onUndo={onUndo} filterRef={filterRef} editable={access.TASKS.edit} onInspect={task=>onNavigate({module:'TASKS',id:task.id})}/>
+        </div><div className="db-work-grid"><div className="db-main-stack"><WorkQueue tasks={data.tasks} filter={filter} setFilter={setFilter} onComplete={onComplete} onUndo={onUndo} filterRef={filterRef} editable={access.TASKS.edit} live={live} onInspect={task=>onNavigate({module:'TASKS',id:task.id})}/>
         <Opportunities items={data.opportunities} selected={selected} onSelect={setSelected} onInspect={opportunity=>onNavigate({module:'OPPORTUNITIES',id:opportunity.id})}/>
         </div><div className="db-side-stack">
         <Attention data={data} onFilter={next=>{setFilter(next);const target=Array.from(filterRef.current?.querySelectorAll('button')||[]).find(button=>button.textContent===next);target?.focus();}}/>

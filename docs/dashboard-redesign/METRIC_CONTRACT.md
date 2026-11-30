@@ -22,3 +22,6 @@ Employee dashboard controller applies ownership filters; organization roles use 
 Pipeline is an open snapshot, exclude closed won/lost; controller stageGroups currently includes all stages. Upcoming opportunities in preview are a sample of current open snapshot, not exhaustive. Current controller recent opportunities sorted by creation time, not upcoming close date. Activity feed IDs may not identify the parent contact for calls; integration must provide parent contact ID rather than guess.
 
 Deferred: export, configurable widgets. Live data integration and verified production routing are not part of this preview change.
+
+## Implemented integration decisions
+See [INTEGRATION.md](INTEGRATION.md). The live source now uses a separate overview endpoint with a 180-day IST window and exact parameterized database counts. Task KPI means currently completed tasks by latest completion timestamp, not historical transition events; reopening removes it from the current count but retains the task audit trail. This is an explicit implementation decision awaiting business validation. Target is persisted by tenant and signed-in user. No tenant-wide list policy was changed.

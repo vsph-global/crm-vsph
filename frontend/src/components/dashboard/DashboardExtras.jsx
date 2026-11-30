@@ -17,7 +17,7 @@ export function QuickActions({access,onAction}) {
   </details>;
 }
 
-function DashboardDialog({title,children,onClose}) {
+export function DashboardDialog({title,children,onClose}) {
   const ref=useRef(null);
   useEffect(()=>{
     const node=ref.current;
@@ -58,22 +58,32 @@ export function CustomRange({daily,period,onApply}) {
     </DashboardDialog>}
   </>;
 }
-export function DailyCallTarget({count,target,onChange}) {
+export function DailyCallTarget({count,target,onChange,live=false}) {
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState('');
   const [error,setError]=useState('');
+  const [saving,setSaving]=useState(false);
+  const saveLock=useRef(false);
+  async function save(value){
+    if(saveLock.current)return;
+    if(!live){onChange(value);setOpen(false);button.current?.focus();return;}
+    saveLock.current=true;setSaving(true);setError('');
+    try{const result=await onChange(value);if(result!==false){setOpen(false);button.current?.focus();}else setError('Unable to save target. Try again.');}
+    catch(err){setError(err.message||'Unable to save target.');}
+    finally{saveLock.current=false;setSaving(false);}
+  }
   const button=useRef(null);
-  const close=()=>{setOpen(false);button.current?.focus();};
+  const close=()=>{if(saveLock.current)return;setOpen(false);button.current?.focus();};
   return <div className="db-daily-target">
     <div><span>Today’s calls</span><strong>{count}{target!==null?' / '+target:''}</strong></div>
     {target!==null&&<progress max={target} value={Math.min(count,target)} aria-label="Daily call target progress"/>}
     <button ref={button} type="button" className="db-text-button" onClick={()=>{setDraft(target===null?'':String(target));setError('');setOpen(true);}}>{target===null?'Set daily target':'Edit target'}</button>
     {open&&<DashboardDialog title="Personal daily call target" onClose={close}>
-      <form className="db-dialog-form" onSubmit={event=>{event.preventDefault();const result=dashboardTarget(draft);if(result===null){setError('Enter a whole number from 1 to 10,000.');return;}onChange(result);close();}}>
-        <p>Preview only. This is your local target, not an organization quota.</p>
+      <form className="db-dialog-form" onSubmit={event=>{event.preventDefault();const result=dashboardTarget(draft);if(result===null){setError('Enter a whole number from 1 to 10,000.');return;}void save(result);}}>
+        <p>{live?'This is your personal target, not an organization quota.':'Preview only. This is your local target, not an organization quota.'}</p>
         <label>Calls per day<input type="number" min="1" max="10000" step="1" required value={draft} onChange={event=>setDraft(event.target.value)}/></label>
         {error&&<p role="alert" className="db-form-error">{error}</p>}
-        <div className="db-dialog-actions">{target!==null&&<button type="button" onClick={()=>{onChange(null);close();}}>Clear target</button>}<button type="button" onClick={close}>Cancel</button><button type="submit" className="db-primary">Save target</button></div>
+        <div className="db-dialog-actions">{target!==null&&<button type="button" disabled={saving} onClick={()=>void save(null)}>Clear target</button>}<button type="button" onClick={close}>Cancel</button><button type="submit" className="db-primary" disabled={saving}>{saving?"Saving…":"Save target"}</button></div>
       </form>
     </DashboardDialog>}
   </div>;

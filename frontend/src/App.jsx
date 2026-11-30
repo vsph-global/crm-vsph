@@ -13,7 +13,7 @@ import AcceptInvite from './pages/AcceptInvite'
 import LoginV2Layout from './components/v2/login/loginLayout'
 import LoginV2Form from './components/v2/login/loginForm'
 import DashboardV2Layout from './components/v2/dashboardLayout'
-import DashboardV2 from './components/v2/dashboard'
+import DashboardV2 from './components/dashboard/DashboardLive.jsx'
 import ProfileV2 from './components/v2/profile'
 
 // Superadmin Portal Imports

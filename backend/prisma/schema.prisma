@@ -20,6 +20,7 @@ model tenant {
   tenant_sync_status       String?
   tenant_synced_at         DateTime?
 
+  dashboard_preferences dashboard_preference[]
   tenant_users         user[]
   tenant_accounts      account[]                      @relation("tenant_accounts")
   tenant_contacts      contact[]                      @relation("tenant_contacts")
@@ -72,6 +73,7 @@ model user {
   user_tasks          task[]        @relation("task_user")
   tasks_assigned      task[]        @relation("task_assigned_by")
   task_updates        task_update[] @relation("task_update_user")
+  dashboard_preferences dashboard_preference[]
   opportunities       opportunity[]
 
   @@index([user_status])
@@ -800,4 +802,15 @@ enum campaign_email_recipient_status {
   PENDING
   SENT
   FAILED
+}
+
+model dashboard_preference {
+  tenant_fk String
+  user_fk String
+  daily_call_target Int
+  tenant tenant @relation(fields: [tenant_fk], references: [tenant_id], onDelete: Cascade)
+  user user @relation(fields: [user_fk], references: [user_id], onDelete: Cascade)
+  @@id([tenant_fk, user_fk])
+  @@index([user_fk])
+  @@map("dashboard_preferences")
 }
