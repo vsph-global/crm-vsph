@@ -23,7 +23,7 @@ function PreviewAction({intent,data,onSave}) {
       <label>Last name<input name="lastName" required maxLength="80"/></label>
       <label>Account<input name="account" maxLength="100"/></label>
     </>:<>
-      {intent==='call'&&<label>Contact<select name="contactId" required defaultValue=""><option value="" disabled>Select a contact</option>{data.contacts.map(contact=><option key={contact.id} value={contact.id}>{contact.title}</option>)}</select></label>}
+      {intent==='call'&&<div className="grid gap-1"><label htmlFor="db-preview-call-contact">Contact</label><select id="db-preview-call-contact" name="contactId" required defaultValue=""><option value="" disabled>Select a contact</option>{data.contacts.map(contact=><option key={contact.id} value={contact.id}>{contact.title}</option>)}</select></div>}
       <label>{intent==='opportunity'?'Opportunity name':'Subject'}<input name="title" required maxLength="120"/></label>
       {intent!=='call'&&<label>Account<input name="account" maxLength="100"/></label>}
       {intent==='task'&&<p>For this work-queue preview, the task is due today.</p>}
