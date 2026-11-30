@@ -8,6 +8,8 @@ import Opportunities from "../pages/Opportunities";
 import Projects from "../pages/Projects";
 import Campaigns from "../pages/Campaigns";
 import Tasks from "../pages/Tasks";
+import DashboardCallForm from "../components/dashboard/DashboardCallForm.jsx";
+import { canDoAction } from "../utils/modules.js";
 import { configurePreviewApi } from "../utils/api";
 import { configurePreviewIdentity, isContactsListPreview } from "../utils/session";
 import { createContactPreviewStore, PREVIEW_SESSION, PREVIEW_SCENARIOS } from "./contactPreviewFixtures";
@@ -21,16 +23,17 @@ const projectFormsPreview=listPreview&&options.get("creationContext")==="project
 const campaignFormsPreview=listPreview&&options.get("creationContext")==="campaigns";
 const taskFormsPreview=listPreview&&options.get("creationContext")==="tasks";
 const taskAccess=options.get("taskAccess");
+const callFormsPreview=listPreview&&options.get("creationContext")==="dashboard-call";
 const store = createContactPreviewStore({taskPreview:taskFormsPreview,taskPreviewEmployee:taskFormsPreview&&["employee","view"].includes(taskAccess),campaignPreview:campaignFormsPreview,projectPreview:projectFormsPreview,populatedList:listPreview,accountPreview:accountFormsPreview,opportunityPreview:opportunityFormsPreview||opportunityAccountPreview});
 if(options.get("emailPreviewFailure")==="1")store.failNextEmailPreview();
 const selected = PREVIEW_SCENARIOS.find(s=>s.id===options.get("scenario") || s.label.toLowerCase().split(" ")[0]===options.get("scenario")) || PREVIEW_SCENARIOS[0];
 const contactPath = code => "/v2/contacts/"+encodeURIComponent(code);
 const accountCreationPreview = listPreview && options.get("creationContext")==="account";
-const initial = taskFormsPreview ? "/v2/tasks" : campaignFormsPreview ? "/v2/campaigns" : projectFormsPreview ? "/v2/projects" : opportunityFormsPreview ? "/v2/opportunities" : opportunityAccountPreview ? "/v2/accounts?account_id=preview-account-meridian" : accountFormsPreview ? "/v2/accounts" : accountCreationPreview ? "/v2/accounts?account_id=preview-account-meridian" : listPreview || options.get("view")==="list" ? "/v2/contacts" :
+const initial = callFormsPreview ? "/dev-call-composer" : taskFormsPreview ? "/v2/tasks" : campaignFormsPreview ? "/v2/campaigns" : projectFormsPreview ? "/v2/projects" : opportunityFormsPreview ? "/v2/opportunities" : opportunityAccountPreview ? "/v2/accounts?account_id=preview-account-meridian" : accountFormsPreview ? "/v2/accounts" : accountCreationPreview ? "/v2/accounts?account_id=preview-account-meridian" : listPreview || options.get("view")==="list" ? "/v2/contacts" :
   (options.get("legacy")==="1" ? "/v2/contacts?contact_id="+selected.id : contactPath(options.get("contact_code")||selected.code))+
   (options.get("contact_view")==="opportunities"?(options.get("legacy")==="1"?"&":"?")+"contact_view=opportunities":"");
 const clean = options.get("clean")==="1";
-configurePreviewIdentity(taskFormsPreview&&["employee","view"].includes(taskAccess) ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["TASKS"]),vsph_user_actions:JSON.stringify({TASKS:taskAccess==="view"?["VIEW"]:["VIEW","CREATE","EDIT"]})} : campaignFormsPreview&&options.get("campaignAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["CAMPAIGNS"]),vsph_user_actions:JSON.stringify({CAMPAIGNS:["VIEW"]})} : projectFormsPreview&&options.get("projectAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["PROJECTS"]),vsph_user_actions:JSON.stringify({PROJECTS:["VIEW"]})} : opportunityFormsPreview&&options.get("opportunityAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["OPPORTUNITIES"]),vsph_user_actions:JSON.stringify({OPPORTUNITIES:["VIEW"]})} : accountFormsPreview&&options.get("accountAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["ACCOUNTS"]),vsph_user_actions:JSON.stringify({ACCOUNTS:["VIEW"]})} : options.get("contactAccess")==="view" ? {
+configurePreviewIdentity(callFormsPreview&&options.get("callAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["CONTACTS"]),vsph_user_actions:JSON.stringify({CONTACTS:["VIEW"]})} : taskFormsPreview&&["employee","view"].includes(taskAccess) ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["TASKS"]),vsph_user_actions:JSON.stringify({TASKS:taskAccess==="view"?["VIEW"]:["VIEW","CREATE","EDIT"]})} : campaignFormsPreview&&options.get("campaignAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["CAMPAIGNS"]),vsph_user_actions:JSON.stringify({CAMPAIGNS:["VIEW"]})} : projectFormsPreview&&options.get("projectAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["PROJECTS"]),vsph_user_actions:JSON.stringify({PROJECTS:["VIEW"]})} : opportunityFormsPreview&&options.get("opportunityAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["OPPORTUNITIES"]),vsph_user_actions:JSON.stringify({OPPORTUNITIES:["VIEW"]})} : accountFormsPreview&&options.get("accountAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["ACCOUNTS"]),vsph_user_actions:JSON.stringify({ACCOUNTS:["VIEW"]})} : options.get("contactAccess")==="view" ? {
   ...PREVIEW_SESSION,
   vsph_user_role:"USER",
   vsph_org_role:"EMPLOYEE",
@@ -96,8 +99,21 @@ function PreviewViewUrl() {
   return null;
 }
 
+// Exercise the production call form with the existing isolated contact API.
+function DashboardCallPreview(){
+  const [open,setOpen]=useState(false),[saved,setSaved]=useState(0);
+  const canCreate=canDoAction("CONTACTS","CREATE");
+  return <section className="p-6 space-y-4">
+    <h1 className="text-xl font-semibold text-vsph-navy">Dashboard call form preview</h1>
+    {canCreate&&<button type="button" className="cl-button cl-primary" onClick={()=>setOpen(true)}>Log a call</button>}
+    <p role="status">{saved} calls saved in this preview</p>
+    <Link to="/v2/contacts/CON-000021">Open seeded contact</Link>
+    {open&&<DashboardCallForm onClose={()=>setOpen(false)} onSaved={()=>{setOpen(false);setSaved(value=>value+1);}}/>}
+  </section>;
+}
+
 function PreviewRouter() {
-  const [router]=useState(()=>createMemoryRouter([{element:<><PreviewViewUrl/><DashboardV2Layout previewBanner={clean?null:<PreviewControls reset={()=>{store.reset();window.location.assign((listPreview?"/dev/contacts-preview":"/dev/contact-preview")+(options.toString()?"?"+options.toString():""));}}/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/contacts/:contactCode?",element:<Contacts/>},...((accountCreationPreview||accountFormsPreview||opportunityAccountPreview)?[{path:"/v2/accounts",element:<Accounts/>}]:[]),...(opportunityFormsPreview?[{path:"/v2/opportunities",element:<Opportunities/>}]:[]),...(projectFormsPreview?[{path:"/v2/projects",element:<Projects/>}]:[]),...(campaignFormsPreview?[{path:"/v2/campaigns",element:<Campaigns/>}]:[]),...(taskFormsPreview?[{path:"/v2/tasks",element:<Tasks/>}]:[]),{path:"*",element:<OutsideScope/>}]}],{initialEntries:[initial]}));
+  const [router]=useState(()=>createMemoryRouter([{element:<><PreviewViewUrl/><DashboardV2Layout previewBanner={clean?null:<PreviewControls reset={()=>{store.reset();window.location.assign((listPreview?"/dev/contacts-preview":"/dev/contact-preview")+(options.toString()?"?"+options.toString():""));}}/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/contacts/:contactCode?",element:<Contacts/>},...((accountCreationPreview||accountFormsPreview||opportunityAccountPreview)?[{path:"/v2/accounts",element:<Accounts/>}]:[]),...(opportunityFormsPreview?[{path:"/v2/opportunities",element:<Opportunities/>}]:[]),...(projectFormsPreview?[{path:"/v2/projects",element:<Projects/>}]:[]),...(campaignFormsPreview?[{path:"/v2/campaigns",element:<Campaigns/>}]:[]),...(taskFormsPreview?[{path:"/v2/tasks",element:<Tasks/>}]:[]),...(callFormsPreview?[{path:"/dev-call-composer",element:<DashboardCallPreview/>}]:[]),{path:"*",element:<OutsideScope/>}]}],{initialEntries:[initial]}));
   return <RouterProvider router={router}/>;
 }
 

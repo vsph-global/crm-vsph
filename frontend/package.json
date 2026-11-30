@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:contact-workspace": "node --test tests/contact-workspace.test.mjs tests/contact-list.test.mjs tests/contact-email-attachments.test.mjs tests/contact-creation.test.mjs tests/contact-advanced-creation.test.mjs",
+    "test:activity-creation": "node --test tests/dashboard-call-creation.test.mjs",
+    "lint:activity-creation": "eslint --max-warnings 0 src/components/dashboard/DashboardCallForm.jsx src/components/dashboard/dashboardCallDraft.js src/components/ui/CreationSurface.jsx",
     "test:task-creation": "node --test tests/task-creation.test.mjs",
     "lint:task-creation": "eslint --max-warnings 0 src/components/task src/components/modals/AddTaskModal.jsx src/components/ui/CreationSurface.jsx",
     "test:campaign-creation": "node --test tests/campaign-creation.test.mjs",

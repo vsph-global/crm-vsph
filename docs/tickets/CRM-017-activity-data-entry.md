@@ -1,10 +1,10 @@
 # CRM-017 — Activity and communication data-entry consistency
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation; independent review pending
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / 7f25af8b9e736fd977038a8966dfd56beefe73e2
 - Risk: standard
 
 ## Objective
@@ -34,13 +34,26 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. 
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: 7f25af8b9e736fd977038a8966dfd56beefe73e2
+- Checks: new helper and browser tests authored; runtime verification pending.
+- Acceptance evidence: dashboard call form now uses shared instant surface, exact linked contact selection, bounded search, retry, field validation, multiline notes, dirty dismissal guard and busy lock. Same POST /api/calls fields; no DNC mutation, follow-up or email delivery added. Production dashboard onSaved/onClose wiring unchanged. Development preview renders actual call form with existing synthetic contact API.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Run focused helper/lint/browser and complete contact regression suite; independent review.
+- Next authorized action: Verify CRM-017 before CRM-018.
 - Updated: 2026-11-30
+
+## Surface audit and retain/adapt decisions
+| Surface | Decision | Reason |
+| --- | --- | --- |
+| DashboardCallForm (DashboardLive) | Adapt | Existing simple contact search + call fields fit Instant Create. Retain server contract and dashboard refresh callback. |
+| Contact Log a call / follow-up / DNC (ConDetailView, CallOutcomeFields) | Retain | Established atomic follow-up and explicit DNC opt-in, validation and animation. |
+| Contact task creation / ContactTaskEditor | Retain | Existing assignment, local time and work-state rules; CRM-016 reviewed separately. |
+| Note, meeting, manual email/LinkedIn log (EntryFields) | Retain | Workflow-specific fields, explicit manual-only semantics and retained drafts in contact workspace. |
+| Edit/delete activity (EntryCorrectionDialog) | Retain | Revision-checked audit trail and destructive confirmation; not a generic create. |
+| Contact email (ActivityComposerDialog, EmailPreview, EmailAttachments) | Retain | Fullscreen preview, attachment limits and saved-state behavior previously approved; no generic wrapper migration. |
+| CampaignEmailComposer and history | Retain | Recipient selection and separate send confirmation; delivery risk outside this UI-only scope. |
+| Dashboard preview mock destinations | Retain | Existing reporting preview remains independent. Added opt-in actual call component test harness; does not claim live dashboard integration tested. |
+No new endpoints, dependencies, or live sends. Existing contact workflow regressions must be rerun.

@@ -1611,3 +1611,43 @@ test("task mobile composer protects dirty draft and restores focus",async({page}
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
+
+test("dashboard call composer validates, retries and records call on linked contact",async({page})=>{
+  await page.goto("/dev/contacts-preview?creationContext=dashboard-call");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("button",{name:"Log a call",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Log a call",exact:true});
+  await expect(dialog.getByLabel("Find contact",{exact:true})).toBeFocused();
+  await dialog.getByLabel("Find contact",{exact:true}).fill("CON-000021");
+  await expect(dialog.getByLabel("Contact *",{exact:true})).toBeEnabled();
+  await dialog.getByRole("button",{name:"Log call",exact:true}).click();
+  await expect(dialog.getByText("Select a contact.",{exact:true})).toBeVisible();
+  await dialog.getByLabel("Contact *",{exact:true}).selectOption("preview-contact-full");
+  await dialog.getByLabel("Subject *",{exact:true}).fill("Dashboard call regression");
+  await dialog.getByLabel("Call notes *",{exact:true}).fill("Synthetic notes");
+  await dialog.getByLabel("Outcome",{exact:true}).selectOption("CONNECTED");
+  await dialog.getByRole("button",{name:"Log call",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("Call notes *",{exact:true})).toHaveValue("Synthetic notes");
+  await dialog.getByRole("button",{name:"Log call",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("1 calls saved in this preview",{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Open seeded contact"}).click();
+  await expect(page.getByText("Dashboard call regression",{exact:true}).first()).toBeVisible();
+});
+test("dashboard call mobile composer protects draft and respects view-only access",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=dashboard-call&callAccess=view");
+  await expect(page.getByRole("heading",{name:"Dashboard call form preview"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Log a call",exact:true})).toHaveCount(0);
+  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=dashboard-call");
+  const trigger=page.getByRole("button",{name:"Log a call",exact:true});await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"Log a call",exact:true});
+  await dialog.getByLabel("Subject *",{exact:true}).fill("Unsaved");
+  expect(await dialog.locator(".creation-body").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  page.once("dialog",prompt=>prompt.dismiss());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog.getByLabel("Subject *",{exact:true})).toHaveValue("Unsaved");
+  page.once("dialog",prompt=>prompt.accept());await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
+});

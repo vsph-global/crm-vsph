@@ -1,6 +1,6 @@
 # CRM-016 — Task composer and task edit parity
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation, independent review pending
 - Owner/session: Creation experience implementation session
@@ -45,3 +45,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Updated: 2026-11-30
 
 Opt-in task list preview adds standalone create/edit, role variants and progress audit simulation without altering default contact fixture rules. Three browser regressions and one fixture test authored. Runtime verification pending. Preview permission behavior is synthetic, not a server authorization test.
+
+## Maintainer verification — 7f25af8
+User local output: build PASS (846.39 kB chunk warning), strict task/contact lint PASS, task 3/3, fixture 25/25, focused browser 3/3 PASS (14.0s). Full 65-case integrated suite and independent review pending. Maintainer approves next slice.
