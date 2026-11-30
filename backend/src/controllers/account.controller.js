@@ -1,6 +1,9 @@
 import { prisma } from "../lib/prisma.js";
 import { findOrCreateIndustry } from "../lib/industries.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
+import { AccountQueryError, buildAccountListQuery, buildAccountFilterOptions } from "../lib/accountListQuery.js";
+import {loadAccountContext} from "../lib/accountContext.js";
+import {canDoAction} from "../lib/modules.js";
 
 // The DB enum stores uppercase values; the form shows friendly labels.
 const ACCOUNT_TYPES = ["Customer", "Prospect", "Partner", "Reseller", "Distributor", "Competitor"];
@@ -28,23 +31,8 @@ export const getAccountTypes = async (req, res) => {
 
 export const getAccounts = async (req, res) => {
   try {
-    const { page = 1, limit = 50, search = "" } = req.query;
-
-    const skip = (Number(page) - 1) * Number(limit);
-    const take = Number(limit);
-
-    const where = {
-      account_deleted_at: null,
-      ...getTenantFilter(req),
-    };
-
-    if (search) {
-      where.OR = [
-        { account_name: { contains: search } },
-        { industry: { industry_name: { contains: search } } },
-        { account_city: { contains: search } },
-      ];
-    }
+    const tenantScope=getTenantFilter(req);
+    const {page,limit:take,skip,where,orderBy,context}=buildAccountListQuery(req.query,tenantScope,req.user.id);
 
     // Run both count and findMany concurrently for better performance
     const [accounts, totalRecords] = await Promise.all([
@@ -52,13 +40,13 @@ export const getAccounts = async (req, res) => {
         where,
         skip,
         take,
-        orderBy: { account_created_at: "desc" },
+        orderBy,
         include: {
           owner: {
             select: { user_id: true }, // Fetch the owner's name so we can display it in the table
           },
           industry: {
-            select: { industry_name: true },
+            select: { industry_name: true, tenant_fk: true },
           },
           account_billing_address: true,
           account_shipping_address: true,
@@ -67,13 +55,15 @@ export const getAccounts = async (req, res) => {
       prisma.account.count({ where }),
     ]);
 
+    const enriched=context?await loadAccountContext(prisma,accounts,req.user,tenantScope):accounts;
     console.log("Accounts Fetched Successfully");
 
     res.status(200).json({
       success: true,
-      data: accounts.map((acc) => ({
+      data: enriched.map((acc) => ({
         ...acc,
-        account_industry: acc.industry?.industry_name || "",
+        industry: acc.industry?.tenant_fk===acc.tenant_fk?{industry_name:acc.industry.industry_name}:null,
+        account_industry: acc.industry?.tenant_fk===acc.tenant_fk?acc.industry.industry_name:"",
         account_city: acc.account_city || acc.account_billing_address?.[0]?.billing_city || "",
         account_country: acc.account_country || acc.account_billing_address?.[0]?.billing_country || "",
       })),
@@ -84,10 +74,23 @@ export const getAccounts = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof AccountQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("Error fetching accounts:", error);
     res
       .status(500)
-      .json({ success: false, message: "Server Error", error: error.message });
+      .json({ success: false, message: "Failed to load accounts" });
+  }
+};
+
+export const getAccountFilterOptions = async (req,res) => {
+  try {
+    const {model,id,label,args}=buildAccountFilterOptions(req.query,getTenantFilter(req));
+    const rows=await prisma[model].findMany(args);
+    return res.json({success:true,data:rows.slice(0,50).map(row=>({id:row[id],label:row[label]})),hasMore:rows.length>50});
+  } catch(error) {
+    if(error instanceof AccountQueryError)return res.status(400).json({success:false,message:error.message});
+    console.error("Error fetching account filter options:",error);
+    return res.status(500).json({success:false,message:"Failed to fetch account filter options"});
   }
 };
 
@@ -95,61 +98,38 @@ export const getAccounts = async (req, res) => {
 // Fetches a single account by ID (useful for the "View" action)
 export const getAccountById = async (req, res) => {
   try {
-    const { id } = req.params;
-    const account = await prisma.account.findUnique({
-      where: { account_id: id, ...getTenantFilter(req) },
-      include: {
-        owner: {
-          select: { user_name: true, user_email: true },
-        },
-        industry: {
-          select: { industry_name: true },
-        },
-        account_billing_address: true,
-        account_shipping_address: true,
-        account_contacts: true,
-        account_children: {
-          select: {
-            account_id: true,
-            account_name: true,
-            account_code: true,
-            account_account_status: true,
-          },
-          orderBy: { account_name: "asc" },
-        },
-        opportunities: {
-          where: { opportunity_account_fk: id },
-          select: {
-            opportunity_id: true,
-            opportunity_name: true,
-            opportunity_stage: true,
-            opportunity_close_date: true,
-          },
-          orderBy: { opportunity_created_at: "desc" },
-        },
+    const {id}=req.params;
+    const account=await prisma.account.findUnique({
+      where:{account_id:id,...getTenantFilter(req)},
+      include:{
+        owner:{select:{user_name:true,user_email:true,tenant_fk:true}},
+        industry:{select:{industry_name:true,tenant_fk:true}},
+        account_billing_address:true,account_shipping_address:true,
       },
     });
-
-    if (!account || account.account_deleted_at) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Account not found" });
-    }
-
-    res.status(200).json({
-      success: true,
-      data: {
-        ...account,
-        account_industry: account.industry?.industry_name || "",
-        account_city: account.account_city || account.account_billing_address?.[0]?.billing_city || "",
-        account_country: account.account_country || account.account_billing_address?.[0]?.billing_country || "",
-      },
-    });
-  } catch (error) {
-    console.error("Error fetching account:", error);
-    res
-      .status(500)
-      .json({ success: false, message: "Server Error", error: error.message });
+    if(!account||account.account_deleted_at)return res.status(404).json({success:false,message:"Account not found"});
+    // Parent account determines relation tenant, even for platform administrators.
+    const tenant_fk=account.tenant_fk;
+    const canViewContacts=canDoAction(req.user,"CONTACTS","VIEW");
+    const canViewOpportunities=canDoAction(req.user,"OPPORTUNITIES","VIEW");
+    const [contacts,children,opportunities]=await Promise.all([
+      canViewContacts?prisma.contact.findMany({where:{tenant_fk,contact_account_fk:id,contact_deleted_at:null}}):Promise.resolve(undefined),
+      prisma.account.findMany({where:{tenant_fk,account_parent_fk:id,account_deleted_at:null},select:{account_id:true,account_name:true,account_code:true,account_account_status:true},orderBy:{account_name:"asc"}}),
+      canViewOpportunities?prisma.opportunity.findMany({where:{tenant_fk,opportunity_account_fk:id},select:{opportunity_id:true,opportunity_name:true,opportunity_stage:true,opportunity_close_date:true},orderBy:{opportunity_created_at:"desc"}}):Promise.resolve(undefined),
+    ]);
+    const owner=account.owner?.tenant_fk===tenant_fk?{user_name:account.owner.user_name,user_email:account.owner.user_email}:null;
+    const industry=account.industry?.tenant_fk===tenant_fk?{industry_name:account.industry.industry_name}:null;
+    res.status(200).json({success:true,data:{
+      ...account,owner,industry,account_children:children,
+      ...(canViewContacts?{account_contacts:contacts}:{}),
+      ...(canViewOpportunities?{opportunities}:{}),
+      account_industry:industry?.industry_name||"",
+      account_city:account.account_city||account.account_billing_address?.[0]?.billing_city||"",
+      account_country:account.account_country||account.account_billing_address?.[0]?.billing_country||"",
+    }});
+  }catch(error){
+    console.error("Error fetching account:",error);
+    return res.status(500).json({success:false,message:"Failed to load account"});
   }
 };
 
@@ -469,9 +449,9 @@ export const updateAccount = async (req, res) => {
 // Deletes multiple accounts (useful when selecting rows via checkboxes and hitting a delete button)
 export const deleteAccounts = async (req, res) => {
   try {
-    const { ids } = req.body; // Expecting an array of account_ids from the frontend
+    const { ids } = req.body || {};
 
-    if (!Array.isArray(ids) || ids.length === 0) {
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || ids.some(id=>typeof id!=="string"||!id.trim()||id.length>191)) {
       return res.status(400).json({
         success: false,
         message: "Please provide an array of account IDs to delete",
@@ -479,10 +459,11 @@ export const deleteAccounts = async (req, res) => {
     }
 
     // Soft delete approach based on your schema having account_deleted_at
-    await prisma.account.updateMany({
+    const deleted=await prisma.account.updateMany({
       where: {
-        account_id: { in: ids },
+        account_id: { in: [...new Set(ids)] },
         ...getTenantFilter(req),
+        account_deleted_at:null,
       },
       data: {
         account_deleted_at: new Date(),
@@ -491,7 +472,8 @@ export const deleteAccounts = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: `${ids.length} accounts deleted successfully`,
+      deletedCount:deleted.count,
+      message: `${deleted.count} accounts deleted successfully`,
     });
   } catch (error) {
     console.error("Error deleting accounts:", error);

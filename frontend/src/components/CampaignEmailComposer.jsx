@@ -52,6 +52,8 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
   const [recipientsLoading, setRecipientsLoading] = useState(false);
   const [skipped, setSkipped] = useState(0);
   const [recipientSearch, setRecipientSearch] = useState("");
+  const [industryFilter, setIndustryFilter] = useState("");
+  const [accountFilter, setAccountFilter] = useState("");
   const [selected, setSelected] = useState(new Set());
   const [sending, setSending] = useState(false);
 
@@ -174,6 +176,8 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
     setRecipientsOpen(true);
     setSelected(new Set());
     setRecipientSearch("");
+    setIndustryFilter("");
+    setAccountFilter("");
     setRecipientsLoading(true);
     try {
       // Use cache if available.
@@ -196,15 +200,36 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
     }
   };
 
+  const industries = useMemo(() => {
+    const set = new Set();
+    recipients.forEach((r) => { if (r.industry) set.add(r.industry); });
+    return [...set].sort();
+  }, [recipients]);
+
+  const filteredAccounts = useMemo(() => {
+    const set = new Set();
+    recipients.forEach((r) => {
+      if ((!industryFilter || r.industry === industryFilter) && r.account_name) {
+        set.add(r.account_name);
+      }
+    });
+    return [...set].sort();
+  }, [recipients, industryFilter]);
+
   const visibleRecipients = useMemo(() => {
     const query = recipientSearch.trim().toLowerCase();
-    if (!query) return recipients;
-    return recipients.filter((recipient) =>
-      [recipient.name, recipient.email, recipient.account_name, recipient.industry]
-        .filter(Boolean)
-        .some((value) => value.toLowerCase().includes(query))
-    );
-  }, [recipients, recipientSearch]);
+    const industry = industryFilter.trim();
+    const account = accountFilter.trim();
+    return recipients.filter((recipient) => {
+      const matchesSearch = !query ||
+        [recipient.name, recipient.email, recipient.account_name, recipient.industry]
+          .filter(Boolean)
+          .some((value) => value.toLowerCase().includes(query));
+      const matchesIndustry = !industry || recipient.industry === industry;
+      const matchesAccount = !account || recipient.account_name === account;
+      return matchesSearch && matchesIndustry && matchesAccount;
+    });
+  }, [recipients, recipientSearch, industryFilter, accountFilter]);
 
   const allVisibleSelected =
     visibleRecipients.length > 0 && visibleRecipients.every((recipient) => selected.has(recipient.contact_id));
@@ -552,14 +577,48 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
             <div className="p-3 bg-rose-50 text-rose-700 text-sm rounded-lg border border-rose-100">{error}</div>
           )}
 
-          <div className="flex items-center justify-between gap-3">
-            <input
-              value={recipientSearch}
-              onChange={(event) => setRecipientSearch(event.target.value)}
-              placeholder="Search name, email or account..."
-              className="flex-1 px-3 py-2 border border-slate-200 rounded-md text-sm"
-            />
-            <span className="text-xs text-slate-500 whitespace-nowrap">{selected.size} selected</span>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">Industry</label>
+                <select
+                  value={industryFilter}
+                  onChange={(event) => {
+                    setIndustryFilter(event.target.value);
+                    setAccountFilter("");
+                  }}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
+                >
+                  <option value="">All industries</option>
+                  {industries.map((industry) => (
+                    <option key={industry} value={industry}>{industry}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">Account</label>
+                <select
+                  value={accountFilter}
+                  onChange={(event) => setAccountFilter(event.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
+                >
+                  <option value="">All accounts</option>
+                  {filteredAccounts.map((account) => (
+                    <option key={account} value={account}>{account}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <input
+                value={recipientSearch}
+                onChange={(event) => setRecipientSearch(event.target.value)}
+                placeholder="Search name, email or account..."
+                className="flex-1 px-3 py-2 border border-slate-200 rounded-md text-sm"
+              />
+              <span className="text-xs text-slate-500 whitespace-nowrap">{selected.size} selected</span>
+            </div>
           </div>
 
           <label className="flex items-center gap-2 text-sm text-vsph-navy">

@@ -1,334 +1,216 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Search, Edit2, Loader2, Trash2, Briefcase, Plus,
-} from "lucide-react";
-import Button from "../components/ui/Button";
-import PageHeader from "../components/ui/PageHeader";
+import { createPortal } from "react-dom";
+import { Search, Edit2, Trash2, Briefcase, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle } from "lucide-react";
 import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv";
+import ContactExport from "../components/contact/ContactExport.jsx";
 import AddAccountModal from "../components/modals/AddAccountModal";
 import AccountDetailView from "../components/AccDetailView";
 import { canDoAction } from "../utils/modules";
+import { pageRange } from "../components/contact/contactListUtils.js";
+import { accountTypeLabel, accountStatusLabel, accountLocation, accountInitials, visibleAccountSelection, accountsForExport, deleteAccountIds } from "../components/account/accountListUtils.mjs";
 import toast from "react-hot-toast";
+import "./contactsList.css";
+import "./accountsList.css";
+import AccountListFilters from "../components/account/AccountListFilters.jsx";
 
-const Accounts = () => {
-  const [totalRecords, setTotalRecords] = useState(0);
+const LIMIT = 20;
+const EMPTY_FILTERS={status:"",type:"",industry:"",owner:""};
+const exportColumns = [
+  { label:"Code",value:row=>row.account_code },
+  { label:"Name",value:row=>row.account_name },
+  { label:"Type",value:row=>accountTypeLabel(row.account_type) },
+  { label:"Industry",value:row=>row.account_industry||row.industry?.industry_name },
+  { label:"City",value:row=>row.account_city },
+  { label:"Country",value:row=>row.account_country },
+  { label:"Owner",value:row=>row.relationshipContext?.ownerName },
+  { label:"Status",value:row=>row.account_account_status },
+  { label:"Employees",value:row=>row.account_employees_size },
+];
+function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = mixed; }, [mixed]);
+  return <label className="cl-checkbox-target" title={label}><input ref={ref} type="checkbox" className="cl-checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={onChange}/></label>;
+}
+
+function RowActions({ account, canEdit, canDelete, disabled, onView, onEdit, onDelete }) {
+  const trigger = useRef(null), menu = useRef(null);
+  const id = useId();
+  const [position, setPosition] = useState(null);
+  const open = Boolean(position);
+  const close = useCallback((restore = false) => {
+    setPosition(null);
+    if (restore) trigger.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector("button")?.focus();
+    const outside = event => {
+      if (!menu.current?.contains(event.target) && !trigger.current?.contains(event.target)) close();
+    };
+    const key = event => {
+      if (event.key === "Escape") { event.preventDefault(); close(true); }
+    };
+    const resize = () => close(true);
+    const scroll = event => { if (!menu.current?.contains(event.target)) close(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", scroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", scroll, true);
+    };
+  }, [open, close]);
+  const run = action => { close(true); action(); };
+  const toggle = () => {
+    if (open) { close(true); return; }
+    const rect = trigger.current.getBoundingClientRect();
+    const width = Math.min(220, window.innerWidth - 16);
+    const height = 48 * (1 + Number(canEdit) + Number(canDelete)) + 12;
+    const below = window.innerHeight - rect.bottom;
+    const above = rect.top;
+    const top = below >= height || below >= above ? Math.min(rect.bottom + 4, window.innerHeight - 8) : Math.max(8, rect.top - height - 4);
+    setPosition({ left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), top, width, maxHeight: Math.max(44, window.innerHeight - top - 8) });
+  };
+  return <>
+    <button ref={trigger} type="button" className="cl-icon cl-row-menu-trigger" disabled={disabled} aria-label={"Actions for " + (account.account_name || "Unnamed account")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}><MoreHorizontal size={19} aria-hidden="true"/></button>
+    {open && createPortal(<div id={id} ref={menu} className="cl-menu" style={position} role="group" aria-label={"Actions for " + (account.account_name || "Unnamed account")}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger.current) close(); }}>
+      <button type="button" onClick={() => run(onView)}><Eye size={16} aria-hidden="true"/> View account</button>
+      {canEdit && <button type="button" onClick={() => run(onEdit)}><Edit2 size={16} aria-hidden="true"/> Edit account</button>}
+      {canDelete && <button type="button" className="cl-menu-danger" onClick={() => run(onDelete)}><Trash2 size={16} aria-hidden="true"/> Delete account</button>}
+    </div>, document.body)}
+  </>;
+}
+
+function Cell({ label, children }) {
+  return <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">{label}</span>{children}</td>;
+}
+
+function RelationshipCount({label,metric}){
+  if(metric?.status==="restricted")return null;
+  const count=metric?.status==="available"&&Number.isSafeInteger(metric.count)&&metric.count>=0?metric.count:null;
+  return <div className="al-relationship"><span>{label}</span><strong aria-label={label+": "+(count===null?"Unavailable":String(count))}>{count===null?"—":count.toLocaleString()}</strong></div>;
+}
+
+export default function Accounts() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectAll, setSelectAll] = useState(false);
-  const [selectedRows, setSelectedRows] = useState([]);
-  const [accountsData, setAccountsData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [limit] = useState(20);
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [filterLabels,setFilterLabels]=useState({});
+  const [sort,setSort]=useState("created_desc");
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState(null);
+  const [selection, setSelection] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const deleteLock=useRef(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [accountToEdit, setAccountToEdit] = useState(null);
-  const [viewAccountId, setViewAccountId] = useState(null);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewAccountId = searchParams.get("account_id");
   const canCreate = canDoAction("ACCOUNTS", "CREATE");
   const canEdit = canDoAction("ACCOUNTS", "EDIT");
   const canDelete = canDoAction("ACCOUNTS", "DELETE");
-
-  useEffect(() => {
-    const accountId = searchParams.get("account_id");
-    if (accountId) setViewAccountId(accountId);
-  }, [searchParams]);
-
-  useEffect(() => {
-    const t = setTimeout(() => fetchAccounts(), 300);
-    return () => clearTimeout(t);
-  }, [searchTerm, currentPage]);
-
-  const fetchAccounts = async () => {
-    try {
-      setLoading(true);
-      const query = `?page=${currentPage}&limit=${limit}${
-        searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : ""
-      }`;
-      const response = await api.get(`/api/accounts${query}`);
-      if (response.success) {
-        setAccountsData(response.data);
-        setTotalRecords(response.pagination.totalRecords);
-      }
-    } catch (error) {
-      console.error("Failed to fetch accounts", error);
-      toast.error("Failed to load accounts");
-    } finally {
-      setLoading(false);
-    }
+  const canSelect=canDoAction("ACCOUNTS","VIEW");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW");
+  const showRelationships=canViewContacts||canViewOpportunities;
+  const query = searchTerm.trim();
+  const filtered=Object.values(filters).some(Boolean);
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),context:"1",...(query?{search:query}:{}),sort,...Object.fromEntries(Object.entries(filters).filter(([,value])=>value))}).toString();
+  const key = JSON.stringify([requestQuery,revision]);
+  const current = result?.key === key ? result : null;
+  const loading = !current;
+  const error = current?.error;
+  const rows = current?.data || [];
+  const total = current?.total || 0;
+  const selected=canSelect?visibleAccountSelection(selection,rows):[];
+  const allSelected = rows.length > 0 && selected.length === rows.length;
+  const range = pageRange(page,LIMIT,total);
+  const refresh = () => {setSelection([]);setRevision(value=>value+1);};
+  useEffect(()=>{
+    let active = true;
+    const timer = setTimeout(async ()=>{
+      try {
+        const response = await api.get("/api/accounts?"+requestQuery);
+        if(!response?.success || !Array.isArray(response.data) || !Number.isSafeInteger(response.pagination?.totalRecords) || response.pagination.totalRecords<0) throw Error("Invalid response");
+        if(!active)return;
+        const total = response.pagination.totalRecords;
+        const last = Math.max(1,Math.ceil(total/LIMIT));
+        if(page>last){setPage(last);return;}
+        setResult({key,data:response.data,total});
+      } catch {if(active)setResult({key,error:"Could not load accounts. Please try again."});}
+    },300);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[key,requestQuery,page]);
+  const changeSearch = value => {setSelection([]);setPage(1);setSearchTerm(value);};
+  const changePage = value => {setSelection([]);setPage(value);};
+  const changeFilter=(key,value,label="")=>{setSelection([]);setPage(1);setFilters(previous=>({...previous,[key]:value}));setFilterLabels(previous=>({...previous,[key]:label}));};
+  const changeSort=value=>{setSelection([]);setPage(1);setSort(value);};
+  const resetFilters=()=>{setSelection([]);setPage(1);setFilters(EMPTY_FILTERS);setFilterLabels({});};
+  const openAccount = id => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("account_id",id);return next;});
+  const closeAccount = () => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("account_id");return next;});
+  const newAccount = () => {if(canCreate&&!busy){setAccountToEdit(null);setIsAddModalOpen(true);}};
+  const editAccount = account => {if(canEdit&&!busy){setAccountToEdit(account);setIsAddModalOpen(true);}};
+  const deleteAccounts=async ids=>{
+    const targets=visibleAccountSelection(ids,rows);
+    if(!canDelete||busy||deleteLock.current||!targets.length)return;
+    const message=targets.length===1?"Delete "+(rows.find(row=>row.account_id===targets[0])?.account_name||"account")+"?":"Delete "+targets.length+" selected accounts on this page?";
+    if(!window.confirm(message))return;
+    deleteLock.current=true;setBusy(true);
+    try{
+      const {deleted,failed}=await deleteAccountIds(targets,id=>api.delete("/api/accounts",{ids:[id]}));
+      // Keep failed selections visible after reloading; never count unconfirmed writes.
+      setSelection(previous=>visibleAccountSelection(previous,rows).filter(id=>!deleted.includes(id)));
+      setRevision(value=>value+1);
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed");
+      else toast.success(deleted.length===1?"Account deleted":deleted.length+" accounts deleted");
+    }finally{deleteLock.current=false;setBusy(false);}
   };
-
-  const toggleSelectAll = () => {
-    if (selectAll) {
-      setSelectedRows([]);
-      setSelectAll(false);
-    } else {
-      setSelectedRows(accountsData.map((a) => a.account_id));
-      setSelectAll(true);
-    }
-  };
-
-  const toggleRow = (id) => {
-    if (selectedRows.includes(id)) {
-      setSelectedRows(selectedRows.filter((r) => r !== id));
-      setSelectAll(false);
-    } else {
-      const next = [...selectedRows, id];
-      setSelectedRows(next);
-      if (next.length === accountsData.length) setSelectAll(true);
-    }
-  };
-
-  const handleDelete = async (account) => {
-    if (!window.confirm(`Delete account "${account.account_name}"?`)) return;
-    const res = await api.delete("/api/accounts", { ids: [account.account_id] });
-    if (res.success) {
-      toast.success("Account deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchAccounts();
-    } else {
-      toast.error(res.message || "Could not delete account");
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    if (!window.confirm(`Delete ${selectedRows.length} selected account(s)?`)) return;
-    const res = await api.delete("/api/accounts", { ids: selectedRows });
-    if (res.success) {
-      toast.success("Accounts deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchAccounts();
-    } else {
-      toast.error(res.message || "Could not delete accounts");
-    }
-  };
-
-  const statusBadge = (status) => {
-    const variants = {
-      ACTIVE: "bg-emerald-50 text-emerald-700 border-emerald-100",
-      INACTIVE: "bg-rose-50 text-rose-700 border-rose-100",
-      SUSPENDED: "bg-amber-50 text-amber-700 border-amber-100",
-    };
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${variants[status] || variants.ACTIVE}`}>
-        {status ? status.replace(/_/g, " ") : "—"}
-      </span>
-    );
-  };
-
-  return (
-    <div className="flex flex-col h-full bg-page-bg animate-fade-in relative overflow-hidden">
-      <>
-        <PageHeader
-          title="Accounts"
-          description="Manage your organization's accounts and clients"
-          exportData={{
-            filename: "accounts.csv",
-            onExport: () =>
-              exportCsv("accounts.csv", accountsData, [
-                { label: "Code", value: (row) => row.account_code },
-                { label: "Name", value: (row) => row.account_name },
-                { label: "Employees", value: (row) => row.account_employees_size },
-                { label: "Industry", value: (row) => row.account_industry || row.industry?.industry_name },
-                { label: "City", value: (row) => row.account_city },
-                { label: "Status", value: (row) => row.account_account_status },
-              ]),
-          }}
-          primaryAction={canCreate ? {
-            label: "New account",
-            icon: <Plus size={16} />,
-            onClick: () => setIsAddModalOpen(true),
-          } : undefined}
-        />
-        <div className="px-8 py-4 border-b border-border surface flex items-center justify-between shrink-0">
-          <div className="relative w-80">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-              <Search size={18} className="text-slate-400" />
-            </div>
-            <input
-              type="text"
-              placeholder="Search accounts&hellip;"
-              className="w-full pl-10 pr-4 py-2.5 border border-border rounded-lg text-sm focus:ring-2 focus:ring-vsph-core-blue focus:border-vsph-core-blue"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <div className="flex items-center gap-3 text-sm">
-            {canDelete && selectedRows.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleBulkDelete}
-                className="gap-2 font-semibold text-danger border border-rose-100 hover:bg-rose-50"
-              >
-                <Trash2 size={16} /> Delete selected ({selectedRows.length})
-              </Button>
-            )}
-          </div>
-        </div>
-      </>
-
-      <div className="flex-1 p-8 overflow-hidden flex flex-col">
-        <div className="card flex-1 flex flex-col overflow-hidden">
-          <div className="overflow-auto flex-1">
-            <div className="table-container">
-              <table className="table-modern" style={{ tableLayout: "fixed" }}>
-                <thead className="sticky top-0 z-10">
-                  <tr>
-                    <th className="w-10 min-w-[44px] max-w-[44px] text-center z-10">
-                      {canDelete && (
-                        <input
-                          type="checkbox"
-                          className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                          checked={selectAll}
-                          onChange={toggleSelectAll}
-                        />
-                      )}
-                    </th>
-                    <th className="w-80 min-w-[240px]">Account Name</th>
-                    <th className="w-48 min-w-[144px]">Code</th>
-                    <th className="w-48 min-w-[144px]">Industry</th>
-                    <th className="w-48 min-w-[144px]">Location</th>
-                    <th className="w-40 min-w-[128px] text-center">Status</th>
-                    <th className="w-24 min-w-[96px] text-center sticky right-0 shadow-[-1px_0_0_rgba(0,0,0,0.05)] z-10">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-surface">
-                  {loading ? (
-                    <tr>
-                      <td colSpan="7" className="py-24 text-center text-secondary">
-                        <div className="flex flex-col items-center justify-center gap-3">
-                          <Loader2 className="animate-spin text-vsph-core-blue" size={28} />
-                          <p className="text-sm font-medium">Loading accounts&hellip;</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : accountsData.length === 0 ? (
-                    <tr>
-                      <td colSpan="7" className="py-24 text-center text-secondary font-medium">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <Briefcase size={48} className="text-slate-200 mx-auto" />
-                          <p>No accounts found.</p>
-                          {canCreate && (
-                            <button
-                              onClick={() => setIsAddModalOpen(true)}
-                              className="mt-3 text-xs font-semibold text-vsph-core-blue hover:underline"
-                            >
-                              Add your first account
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    accountsData.map((acc) => (
-                      <tr
-                        key={acc.account_id}
-                        className={`hover:bg-vsph-light-blue/20 group cursor-pointer transition-colors ${selectedRows.includes(acc.account_id) ? "bg-vsph-light-blue/30" : ""}`}
-                      >
-                        <td className="border-b border-border px-6 py-4 text-center">
-                          {canDelete && (
-                            <input
-                              type="checkbox"
-                              className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                              checked={selectedRows.includes(acc.account_id)}
-                              onChange={(e) => { e.stopPropagation(); toggleRow(acc.account_id); }}
-                            />
-                          )}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 font-medium text-sidebar hover:underline cursor-pointer truncate group-hover:text-vsph-core-blue"
-                          onClick={(e) => { e.stopPropagation(); setViewAccountId(acc.account_id); }}
-                        >
-                          {acc.account_name}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-xs text-slate-500 font-mono truncate">
-                          {acc.account_code || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {acc.account_industry || acc.industry?.industry_name || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {acc.account_city || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-center">
-                          {statusBadge(acc.account_account_status)}
-                        </td>
-                        <td className={`px-6 py-4 text-center sticky right-0 group-hover:bg-vsph-light-blue/20 shadow-[-1px_0_0_rgba(0,0,0,0.05)] ${selectedRows.includes(acc.account_id) ? "bg-vsph-light-blue/30" : "bg-surface"}`}>
-                          <div className="flex items-center justify-center gap-2 opacity-70 group-hover:opacity-100 transition-opacity">
-                            {canEdit && (
-                              <button
-                                className="btn-icon"
-                                title="Edit"
-                                aria-label={"Edit "+acc.account_name}
-                                onClick={(e) => { e.stopPropagation(); setAccountToEdit(acc); setIsAddModalOpen(true); }}
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                            )}
-                            {canDelete && (
-                              <button
-                                className="p-2 rounded text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                                title="Delete"
-                                onClick={(e) => { e.stopPropagation(); handleDelete(acc); }}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="px-8 py-4 border-t border-border surface flex items-center justify-between shrink-0">
-            <span className="text-xs text-secondary font-medium">
-              Showing {totalRecords === 0 ? 0 : (currentPage - 1) * limit + 1} to{" "}
-              {Math.min(currentPage * limit, totalRecords)} of {totalRecords} records
-            </span>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage * limit >= totalRecords}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </div>
+  if(viewAccountId)return <div className="al-detail-host"><AccountDetailView key={viewAccountId} isOpen accountId={viewAccountId} onClose={()=>{closeAccount();refresh();}} onEdit={account=>{closeAccount();editAccount(account);}}/></div>;
+  const columns=(canSelect?7:6)+1+Number(showRelationships);
+  return <section className="cl-page al-page" aria-labelledby="al-heading">
+    <header className="cl-header">
+      <div className="cl-heading-line"><h1 id="al-heading">Accounts</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
+      <div className="cl-header-actions">
+        {canSelect&&<ContactExport resource="accounts" rows={accountsForExport(rows,selected)} selectedCount={selected.length} page={page} columns={exportColumns} disabled={loading||Boolean(error)||!rows.length||busy}/>}
+        {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newAccount}><Plus size={18} aria-hidden="true"/> New account</button>}
       </div>
-
-      <AddAccountModal
-        isOpen={isAddModalOpen}
-        onClose={() => { setIsAddModalOpen(false); setAccountToEdit(null); }}
-        onSuccess={fetchAccounts}
-        accountToEdit={accountToEdit}
-      />
-      {viewAccountId && (
-        <AccountDetailView
-          isOpen={!!viewAccountId}
-          onClose={() => setViewAccountId(null)}
-          accountId={viewAccountId}
-          onEdit={(acc) => { setViewAccountId(null); setAccountToEdit(acc); setIsAddModalOpen(true); }}
-        />
-      )}
+    </header>
+    <AccountListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search accounts" placeholder="Search accounts…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16}/></button>}</div>}/>
+    {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteAccounts(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
+    <div className="cl-table-wrap" aria-busy={loading}>
+      <table className="cl-table al-table" data-selectable={canSelect} aria-label="Accounts" role="table">
+        <colgroup>{canSelect&&<col className="al-check-col"/>}<col className="al-name-col"/><col/><col/><col/><col className="al-owner-col"/>{showRelationships&&<col className="al-relationships-col"/>}<col className="al-status-col"/><col className="al-actions-col"/></colgroup>
+        <thead role="rowgroup"><tr role="row">
+          {canSelect&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all accounts on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.account_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
+          {["Account","Industry","Type","Location","Owner",...(showRelationships?["Relationships"]:[]),"Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading accounts" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
+            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>Unable to load accounts</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr>:
+            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Briefcase size={28}/><strong>{query||filtered?"No matching accounts":"No accounts yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create an account to start managing company relationships."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");resetFilters();}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newAccount}>New account</button>}</div></td></tr>:
+            rows.map(account=>{
+              const id=account.account_id,name=account.account_name||"Unnamed account",checked=selected.includes(id);
+              return <tr key={id} role="row" data-selected={checked}>
+                {canSelect&&<td role="cell" className="cl-select-cell"><SelectionCheckbox label={"Select "+name} checked={checked} disabled={busy} onChange={()=>setSelection(previous=>checked?previous.filter(value=>value!==id):[...previous,id])}/></td>}
+                <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar al-avatar" aria-hidden="true">{accountInitials(name)}</span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate al-name" title={name} disabled={busy} onClick={()=>openAccount(id)}>{name}</button><span className="cl-meta cl-muted cl-truncate">{account.account_code||"—"}</span></div></div></td>
+                <Cell label="Industry">{account.account_industry||account.industry?.industry_name||"Not set"}</Cell>
+                <Cell label="Type">{accountTypeLabel(account.account_type)}</Cell>
+                <Cell label="Location">{accountLocation(account)}</Cell>
+                <Cell label="Owner"><span className="al-owner">{account.relationshipContext?.ownerName||"Unavailable"}</span></Cell>
+                {showRelationships&&<Cell label="Relationships"><div className="al-relationships">{canViewContacts&&<RelationshipCount label="Contacts" metric={account.relationshipContext?.contacts}/>}{canViewOpportunities&&<RelationshipCount label="Open opportunities" metric={account.relationshipContext?.openOpportunities}/>}</div></Cell>}
+                <Cell label="Status"><span className="cl-stage al-status" data-status={account.account_account_status}><i aria-hidden="true"/>{accountStatusLabel(account.account_account_status)}</span></Cell>
+                <td role="cell" className="cl-actions-cell"><RowActions account={account} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>openAccount(id)} onEdit={()=>editAccount(account)} onDelete={()=>deleteAccounts([id])}/></td>
+              </tr>;
+            })}
+        </tbody>
+      </table>
     </div>
-  );
-};
-
-export default Accounts;
+    <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading accounts…":error?"Accounts unavailable":`Showing ${range.first}–${range.last} of ${total} accounts`}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||Boolean(error)||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18}/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||Boolean(error)||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18}/></button></div></footer>
+    <AddAccountModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setAccountToEdit(null);}} onSuccess={refresh} accountToEdit={accountToEdit}/>
+  </section>;
+}

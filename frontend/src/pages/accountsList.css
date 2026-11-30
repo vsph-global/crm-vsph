@@ -1,0 +1,25 @@
+/* Reuse approved Contacts listing primitives; only account-specific sizing/semantics here. */
+.al-table .al-check-col{width:44px}
+.al-table .al-name-col{width:30%}
+.al-table .al-status-col{width:14%}
+.al-table .al-actions-col{width:74px}
+.al-avatar{border-radius:8px}
+.al-name{border:0;background:transparent;padding:0;text-align:left;max-width:100%;cursor:pointer}
+.al-name:disabled{cursor:wait}
+.al-status[data-status=ACTIVE]{color:#166534}
+.al-status[data-status=ACTIVE] i{background:#15803d}
+.al-status[data-status=INACTIVE]{color:#475569}
+@media(max-width:900px){.al-table .cl-check-heading{position:static}.al-page .cl-selection-bar{margin-block:8px}}
+.al-page{position:relative;min-height:320px}
+
+.al-table .al-name-col{width:24%}
+.al-table .al-status-col{width:10%}
+.al-table .al-owner-col{width:13%}
+.al-table .al-relationships-col{width:18%}
+.al-owner{overflow-wrap:anywhere}
+.al-relationships{display:grid;gap:4px;font-size:12px;color:var(--cl-muted)}
+.al-relationship{display:flex;align-items:baseline;justify-content:space-between;gap:5px}
+.al-relationship strong{font-weight:650;font-variant-numeric:tabular-nums;color:var(--cl-ink)}
+
+.al-detail-host{min-width:0;min-height:320px}
+.al-detail-host>div{position:relative;inset:auto;min-height:320px}

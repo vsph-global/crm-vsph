@@ -1,105 +1,44 @@
 import { prisma } from "../lib/prisma.js";
-import { canAccessModule } from "../lib/modules.js";
-import { getTenantFilter } from "./../middleware/auth.middleware.js";
+import { canDoAction } from "../lib/modules.js";
+import { isEmployee } from "../lib/roles.js";
+import { getTenantFilter } from "../middleware/auth.middleware.js";
 
-const ENTITY_MODULES = {
-  account: "ACCOUNTS",
-  opportunity: "OPPORTUNITIES",
-  project: "PROJECTS",
-  campaign: "CAMPAIGNS",
-};
-
-// Contacts are the only record both calls and tasks point at, so an entity's
-// activity is the calls/tasks of the contacts linked to it.
-const contactIdsFor = async (entity, id, tenantFilter) => {
-  if (entity === "account") {
-    const rows = await prisma.contact.findMany({
-      where: { contact_account_fk: id, contact_deleted_at: null, ...tenantFilter },
-      select: { contact_id: true },
-    });
-    return rows.map((row) => row.contact_id);
-  }
-
-  if (entity === "opportunity") {
-    const row = await prisma.opportunity.findFirst({
-      where: { opportunity_id: id, ...tenantFilter },
-      select: { opportunity_contact_fk: true },
-    });
-    return row?.opportunity_contact_fk ? [row.opportunity_contact_fk] : [];
-  }
-
-  const row = await prisma.contact.findMany({
-    where:
-      entity === "project"
-        ? { contact_project_fk: id, contact_deleted_at: null, ...tenantFilter }
-        : { contact_campaign_fk: id, contact_deleted_at: null, ...tenantFilter },
-    select: { contact_id: true },
-  });
-  return row.map((item) => item.contact_id);
-};
-
-const entityExists = async (entity, id, tenantFilter) => {
-  const where = { ...tenantFilter };
-  if (entity === "account") {
-    const row = await prisma.account.findFirst({
-      where: { ...where, account_id: id, account_deleted_at: null },
-      select: { account_id: true },
-    });
-    return Boolean(row);
-  }
-  if (entity === "opportunity") {
-    const row = await prisma.opportunity.findFirst({
-      where: { ...where, opportunity_id: id },
-      select: { opportunity_id: true },
-    });
-    return Boolean(row);
-  }
-  if (entity === "project") {
-    const row = await prisma.project.findFirst({
-      where: { ...where, project_id: id, project_deleted_at: null },
-      select: { project_id: true },
-    });
-    return Boolean(row);
-  }
-  const row = await prisma.campaign.findFirst({
-    where: { ...where, campaign_id: id, campaign_deleted_at: null },
-    select: { campaign_id: true },
-  });
-  return Boolean(row);
+const ENTITIES = {
+  account: { module: "ACCOUNTS", key: "account_id", deleted: "account_deleted_at", contactKey: "contact_account_fk" },
+  opportunity: { module: "OPPORTUNITIES", key: "opportunity_id" },
+  project: { module: "PROJECTS", key: "project_id", deleted: "project_deleted_at", contactKey: "contact_project_fk" },
+  campaign: { module: "CAMPAIGNS", key: "campaign_id", deleted: "campaign_deleted_at", contactKey: "contact_campaign_fk" },
 };
 
 export const getActivity = async (req, res) => {
   try {
     const { entity, id } = req.query;
-    const moduleCode = ENTITY_MODULES[entity];
-    if (!moduleCode || !id) {
-      return res.status(400).json({
-        success: false,
-        message: "Provide a valid entity and id.",
-      });
+    if (typeof entity !== "string" || !Object.hasOwn(ENTITIES,entity) || typeof id !== "string" || !id.trim() || id.length > 191) {
+      return res.status(400).json({success:false,message:"Provide a valid entity and id."});
     }
-    if (!canAccessModule(req.user, moduleCode)) {
-      return res.status(403).json({
-        success: false,
-        code: "MODULE_ACCESS_DENIED",
-        message: `You do not have access to ${moduleCode}.`,
-      });
+    const spec=ENTITIES[entity];
+    if (!canDoAction(req.user,spec.module,"VIEW")) {
+      return res.status(403).json({success:false,code:"ACTION_ACCESS_DENIED",message:"You do not have view access to this module."});
     }
-
-    const tenantFilter = getTenantFilter(req);
-    if (!(await entityExists(entity, id, tenantFilter))) {
-      return res.status(404).json({ success: false, message: "Record not found" });
-    }
-
-    const contactIds = await contactIdsFor(entity, id, tenantFilter);
-    if (!contactIds.length) {
-      return res.status(200).json({ success: true, data: [] });
-    }
-
+    const callsAllowed=canDoAction(req.user,"CONTACTS","VIEW");
+    const tasksAllowed=canDoAction(req.user,"TASKS","VIEW");
+    const parent=await prisma[entity].findFirst({
+      where:{...getTenantFilter(req),[spec.key]:id,...(spec.deleted?{[spec.deleted]:null}:{})},
+      select:{tenant_fk:true,...(entity==="opportunity"?{opportunity_contact_fk:true}:{})}
+    });
+    if(!parent)return res.status(404).json({success:false,message:"Record not found"});
+    // Preserve Opportunities' existing stricter contact VIEW requirement.
+    if((entity==="opportunity"&&!callsAllowed)||(!callsAllowed&&!tasksAllowed))return res.status(403).json({success:false,code:"ACTION_ACCESS_DENIED",message:"You do not have access to related activity."});
+    if(entity==="opportunity"&&!parent.opportunity_contact_fk)return res.status(200).json({success:true,data:[]});
+    // Even platform administrators must stay within this parent's tenant.
+    // Relation filters avoid an unbounded intermediate list of contact IDs.
+    const tenantFilter={tenant_fk:parent.tenant_fk};
+    const contactWhere={...tenantFilter,contact_deleted_at:null,...(entity==="opportunity"?{contact_id:parent.opportunity_contact_fk}:{[spec.contactKey]:id})};
+    const employeeScope=isEmployee(req.user)?{task_user_fk:req.user.id}:{};
     const [calls, tasks] = await Promise.all([
-      prisma.call.findMany({
+      callsAllowed ? prisma.call.findMany({
         where: {
-          call_contact_fk: { in: contactIds },
+          contact: { is: contactWhere },
           call_deleted_at: null,
           ...tenantFilter,
         },
@@ -110,13 +49,14 @@ export const getActivity = async (req, res) => {
           call_subject: true,
           call_description: true,
           call_created_at: true,
-          user: { select: { user_name: true } },
+          user: { select: { user_name: true,tenant_fk:true,user_deleted_at:true } },
           contact: { select: { contact_firstname: true, contact_lastname: true } },
         },
-      }),
-      prisma.task.findMany({
+      }) : Promise.resolve([]),
+      tasksAllowed ? prisma.task.findMany({
         where: {
-          task_contact_fk: { in: contactIds },
+          contact: { is: contactWhere },
+          ...employeeScope,
           task_deleted_at: null,
           ...tenantFilter,
         },
@@ -128,12 +68,13 @@ export const getActivity = async (req, res) => {
           task_status: true,
           task_progress: true,
           task_created_at: true,
-          user: { select: { user_name: true } },
-          contact: { select: { contact_firstname: true, contact_lastname: true } },
+          user: { select: { user_name: true,tenant_fk:true,user_deleted_at:true } },
+          ...(callsAllowed?{contact:{select:{contact_firstname:true,contact_lastname:true}}}:{}),
         },
-      }),
+      }) : Promise.resolve([]),
     ]);
 
+    const visibleName=user=>user?.tenant_fk===parent.tenant_fk&&!user.user_deleted_at?user.user_name:null;
     const items = [
       ...calls.map((call) => ({
         type: "call",
@@ -143,7 +84,7 @@ export const getActivity = async (req, res) => {
         status: null,
         progress: null,
         created_at: call.call_created_at,
-        user: call.user?.user_name || null,
+        user: visibleName(call.user),
         contact: [call.contact?.contact_firstname, call.contact?.contact_lastname]
           .filter(Boolean)
           .join(" "),
@@ -156,10 +97,10 @@ export const getActivity = async (req, res) => {
         status: task.task_status,
         progress: task.task_progress,
         created_at: task.task_created_at,
-        user: task.user?.user_name || null,
-        contact: [task.contact?.contact_firstname, task.contact?.contact_lastname]
+        user: visibleName(task.user),
+        contact: callsAllowed?[task.contact?.contact_firstname, task.contact?.contact_lastname]
           .filter(Boolean)
-          .join(" "),
+          .join(" "):"",
       })),
     ]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
@@ -168,6 +109,6 @@ export const getActivity = async (req, res) => {
     res.status(200).json({ success: true, data: items });
   } catch (error) {
     console.error("Error fetching activity:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to load activity" });
   }
 };

@@ -1,6 +1,8 @@
 import { prisma } from "../lib/prisma.js";
 import prismaClientPackage from "@prisma/client";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
+import { buildProjectListQuery, ProjectQueryError } from "../lib/projectListQuery.js";
+import { loadProjectContext } from "../lib/projectContext.js";
 
 // Prisma's generated enums are CommonJS exports; a default import resolves them
 // reliably in ESM, named imports only work once the client has been generated.
@@ -25,40 +27,22 @@ export const getProjectEnums = async (req, res) => {
 // GET /api/projects
 export const getProjects = async (req, res) => {
   try {
-    const { page = 1, limit = 20, search = "" } = req.query;
-    const skip = (Number(page) - 1) * Number(limit);
-    const take = Number(limit);
-
-    const where = {
-      project_deleted_at: null,
-      ...getTenantFilter(req),
-    };
-
-    if (search) {
-      where.OR = [
-        { project_name: { contains: search } },
-        { project_location: { contains: search } }
-      ];
-    }
+    const tenantScope=getTenantFilter(req);
+    const {page,limit:take,skip,where,orderBy,context}=buildProjectListQuery(req.query,tenantScope);
 
     const [projects, totalRecords] = await Promise.all([
       prisma.project.findMany({
         where,
         skip,
         take,
-        orderBy: { project_created_at: "desc" },
-        include: {
-          _count: {
-            select: { contacts: true, opportunities: true }
-          }
-        }
+        orderBy,
       }),
       prisma.project.count({ where }),
     ]);
 
     res.status(200).json({
       success: true,
-      data: projects,
+      data: await loadProjectContext(prisma,projects,req.user,tenantScope,{context}),
       pagination: {
         totalRecords,
         currentPage: Number(page),
@@ -66,8 +50,9 @@ export const getProjects = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof ProjectQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("Error fetching projects:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to load projects" });
   }
 };
 
@@ -116,7 +101,7 @@ export const getProjectById = async (req, res) => {
     const { id } = req.params;
 
     const project = await prisma.project.findUnique({
-      where: { project_id: id, ...getTenantFilter(req) },
+      where: { project_id: id, ...getTenantFilter(req), project_deleted_at:null },
     });
 
     if (!project) {
@@ -145,34 +130,35 @@ export const updateProject = async (req, res) => {
     if (project_date !== undefined) dataToSave.project_date = project_date ? new Date(project_date) : null;
 
     const updatedProject = await prisma.project.update({
-      where: { project_id: id, ...getTenantFilter(req) },
+      where: { project_id: id, ...getTenantFilter(req), project_deleted_at:null },
       data: dataToSave
     });
 
     res.status(200).json({ success: true, message: "Project updated", data: updatedProject });
   } catch (error) {
+    if(error?.code==="P2025")return res.status(404).json({success:false,message:"Project not found"});
     console.error("Error updating project:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to update project" });
   }
 };
 
-// DELETE /api/projects
+// POST /api/projects/delete (legacy route)
 export const deleteProjects = async (req, res) => {
   try {
-    const { ids } = req.body;
+    const { ids } = req.body || {};
 
-    if (!Array.isArray(ids) || ids.length === 0) {
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || ids.some(id=>typeof id!=="string"||!id.trim()||id.length>191)) {
       return res.status(400).json({ success: false, message: "Please provide an array of project IDs" });
     }
 
-    await prisma.project.updateMany({
-      where: { project_id: { in: ids }, ...getTenantFilter(req) },
+    const deleted=await prisma.project.updateMany({
+      where: { project_id: { in: [...new Set(ids)] }, ...getTenantFilter(req), project_deleted_at:null },
       data: { project_deleted_at: new Date() },
     });
 
-    res.status(200).json({ success: true, message: `${ids.length} projects deleted successfully` });
+    res.status(200).json({ success: true, deletedCount:deleted.count, message: `${deleted.count} projects deleted successfully` });
   } catch (error) {
     console.error("Error deleting projects:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to delete projects" });
   }
 };

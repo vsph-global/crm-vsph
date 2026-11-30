@@ -1,0 +1,39 @@
+/* Project-specific sizing. Reuse Contacts listing tokens and motion. */
+.pl-page{position:relative;min-height:320px}
+.pl-table .pl-check-col{width:44px}
+.pl-table .pl-name-col{width:32%}
+.pl-table .pl-status-col{width:14%}
+.pl-table .pl-actions-col{width:74px}
+.pl-avatar{border-radius:8px}
+.pl-name{border:0;background:transparent;padding:0;text-align:left;max-width:100%;cursor:pointer}
+.pl-name:disabled{cursor:wait}
+.pl-status[data-status=ACTIVE]{color:#166534}
+.pl-status[data-status=ACTIVE] i{background:#15803d}
+.pl-status[data-status=INACTIVE]{color:#475569}
+.pl-detail-host{min-width:0;min-height:320px}
+.pl-detail-host>div{position:relative;inset:auto;min-height:320px}
+@media(max-width:900px){.pl-table .cl-check-heading{position:static}.pl-page .cl-selection-bar{margin-block:8px}}
+@media(prefers-reduced-motion:reduce){.pl-page *{animation-duration:0s;transition-duration:0s}}
+
+/* Three project views share the same status filter; the indicator follows that state. */
+.pl-views{grid-template-columns:repeat(3,1fr)}
+.pl-views .cl-view-indicator{width:33.3333%}
+.pl-views[data-status="ACTIVE"] .cl-view-indicator{transform:translateX(100%)}
+.pl-views[data-status="INACTIVE"] .cl-view-indicator{transform:translateX(200%)}
+.pl-views[data-status="unset"] .cl-view-indicator{opacity:0}
+.pl-filter-panel{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pl-date-error{grid-column:1/-1;color:#b91c1c;font-size:12px;margin:0}
+@media(max-width:900px){.pl-filter-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.pl-filter-panel{grid-template-columns:minmax(0,1fr)}.pl-views button{padding-inline:8px}}
+
+.pl-table:has(.pl-relationships-col) .pl-name-col{width:25%}
+.pl-table .pl-relationships-col{width:20%}
+.pl-relationships{display:grid;gap:4px;font-size:12px;color:var(--cl-muted)}
+.pl-relationship{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.pl-relationship strong{font-weight:650;font-variant-numeric:tabular-nums;color:var(--cl-ink)}
+
+.pl-selection-bar{animation:pl-selection-in 140ms ease-out both}
+@keyframes pl-selection-in{from{opacity:.5;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.pl-selection-bar{animation:none}}
+
+.pl-detail-actions button{min-height:44px}.pl-detail-actions button:focus-visible{outline:2px solid #0069c8;outline-offset:-2px}

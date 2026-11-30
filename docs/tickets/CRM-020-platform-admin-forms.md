@@ -1,6 +1,6 @@
 # CRM-020 — Platform administration creation and editing
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation; independent review pending
 - Owner/session: Creation experience implementation session
@@ -50,3 +50,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Direct employee API requires a password for creation but does not apply the invitation acceptance minimum-length validator; this form preserves existing direct-account requirements rather than silently inventing a new password policy. Backend remains authoritative.
 
 Preview evidence: opt-in synthetic platform support harness renders actual TenantManagement, TenantUsers and UsersManagement pages, without modifying real platform layout or using real browser credentials. Three browser regressions and fixture test authored; denied platform role, cross-tenant update and invalid client role covered synthetically. Actual auth HTTP DB test remains gated; independent review pending. Passwords never stored in preview fixture. No real provisioning or email.
+
+## Maintainer verification — c8fe875
+Local production build, all ten scoped lint suites, 115 frontend unit tests, 76 browser tests including all three platform cases, and 86 backend non-DB tests passed. Six DB tests skipped by explicit RUN_DB_TESTS=0. Integrated main regression and independent review remain pending.

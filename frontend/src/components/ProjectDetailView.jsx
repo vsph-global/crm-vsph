@@ -1,21 +1,34 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef, useId } from "react";
 import { api } from "../utils/api";
+import toast from "react-hot-toast";
 import { Layers, Users, Calendar, Edit2, MoreHorizontal } from "lucide-react";
 import Button from "./ui/Button";
 import AddTaskModal from "./modals/AddTaskModal";
 import ActivityFeed from "./ActivityFeed";
 import Breadcrumbs from "./ui/Breadcrumbs";
 import { canDoAction } from "../utils/modules";
+import {projectDateLabel} from "./project/projectListUtils.mjs";
 
 const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
   const canCreateTask = canDoAction("TASKS", "CREATE");
   const canEdit = canDoAction("PROJECTS", "EDIT");
   const canDelete = canDoAction("PROJECTS", "DELETE");
+  const canViewActivity=canDoAction("PROJECTS","VIEW")&&(canDoAction("CONTACTS","VIEW")||canDoAction("TASKS","VIEW"));
   const [projData, setProjData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("Details");
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [deleting,setDeleting]=useState(false);
+  const deleteLock=useRef(false),actionsRoot=useRef(null),actionsTrigger=useRef(null),actionsMenu=useRef(null),actionsId=useId();
+  useEffect(()=>{
+    if(!moreMenuOpen)return;
+    actionsMenu.current?.querySelector("button")?.focus();
+    const outside=event=>{if(!actionsRoot.current?.contains(event.target))setMoreMenuOpen(false);};
+    const escape=event=>{if(event.key==="Escape"){event.preventDefault();setMoreMenuOpen(false);actionsTrigger.current?.focus();}};
+    document.addEventListener("pointerdown",outside);document.addEventListener("keydown",escape);
+    return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);};
+  },[moreMenuOpen]);
 
   useEffect(() => {
     if (isOpen && projectId) {
@@ -73,42 +86,25 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
                     </Button>
                   )}
                   {(canEdit || canDelete) && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => { setMoreMenuOpen(true); }}
-                    className="border-slate-300 px-2 relative"
-                  >
-                    <MoreHorizontal size={16} className="text-slate-600" />
-                    {moreMenuOpen && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
-                        {canEdit && (
-                          <button
-                            onClick={() => { setMoreMenuOpen(false); onEdit?.(projData); }}
-                            className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600"
-                          >
-                            Edit Project
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            onClick={() => {
-                              if (window.confirm(`Delete project "${projData.project_name}"?`)) {
-                                api.post("/api/projects/delete", { ids: [projectId] }).then((res) => {
-                                  if (res.success) {
-                                    onClose();
-                                  }
-                                });
-                              }
-                            }}
-                            className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                          >
-                            Delete Project
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </Button>
+                    <div ref={actionsRoot} className="relative" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
+                      <button ref={actionsTrigger} type="button" className="cl-button" aria-label="Project actions" aria-expanded={moreMenuOpen} aria-controls={moreMenuOpen?actionsId:undefined} disabled={deleting} onClick={()=>setMoreMenuOpen(value=>!value)}>
+                        <MoreHorizontal size={16} aria-hidden="true"/>
+                      </button>
+                      {moreMenuOpen&&<div ref={actionsMenu} id={actionsId} role="group" aria-label="Project actions" className="pl-detail-actions absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
+                        {canEdit&&<button type="button" disabled={deleting} onClick={()=>{setMoreMenuOpen(false);actionsTrigger.current?.focus();onEdit?.(projData);}} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600">Edit Project</button>}
+                        {canDelete&&<button type="button" disabled={deleting} className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={async()=>{
+                          if(deleteLock.current||!window.confirm(`Delete project "${projData.project_name}"?`))return;
+                          deleteLock.current=true;setDeleting(true);
+                          try{
+                            const response=await api.post("/api/projects/delete",{ids:[projectId]});
+                            if(response?.success&&response.deletedCount===1)toast.success("Project deleted");
+                            else toast.error("Deletion could not be confirmed. Returning to refreshed list.");
+                            onClose();
+                          }catch{toast.error("Could not confirm deletion. Please try again.");}
+                          finally{deleteLock.current=false;setDeleting(false);}
+                        }}>Delete Project</button>}
+                      </div>}
+                    </div>
                   )}
                 </div>
               </div>
@@ -126,7 +122,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
                 <div className="flex flex-col min-w-[120px]">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Date</span>
                   <span className="text-[13px] text-slate-800 font-semibold">
-                    {projData.project_date ? new Date(projData.project_date).toLocaleDateString() : "—"}
+                    {projectDateLabel(projData.project_date)}
                   </span>
                 </div>
                 <div className="flex flex-col min-w-[120px]">
@@ -146,7 +142,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
                   <div className="flex border-b border-slate-200 px-4 overflow-x-auto custom-scrollbar">
                     {[
                       { id: "Details", label: "Details" },
-                      { id: "Activity", label: "Activity" },
+                      ...(canViewActivity?[{ id: "Activity", label: "Activity" }]:[]),
                     ].map((tab) => (
                       <button
                         key={tab.id}
@@ -186,7 +182,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
                             <div className="flex flex-col">
                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Date</span>
                               <span className="text-[13px] text-slate-700">
-                                {projData.project_date ? new Date(projData.project_date).toLocaleDateString() : "—"}
+                                {projectDateLabel(projData.project_date)}
                               </span>
                             </div>
                             <div className="flex flex-col">
@@ -206,7 +202,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
                       </div>
                     </div>
                   )}
-                  {activeTab === "Activity" && <ActivityFeed entity="project" id={projectId} />}
+                  {activeTab === "Activity" && (canViewActivity?<ActivityFeed entity="project" id={projectId} />:<p role="status">Activity access restricted.</p>)}
                 </div>
               </div>
 
@@ -227,7 +223,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600">Date</span>
-                      <span className="text-slate-800">{projData.project_date ? new Date(projData.project_date).toLocaleDateString() : "—"}</span>
+                      <span className="text-slate-800">{projectDateLabel(projData.project_date)}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600">Status</span>
@@ -242,7 +238,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
           </div>
         ) : (
           <div className="flex justify-center items-center h-full text-slate-500 font-semibold">
-            Project not found.
+            <div className="flex flex-col items-center gap-3"><span>Project not found or unavailable.</span><button type="button" className="text-vsph-core-blue underline" onClick={onClose}>Back to projects</button></div>
           </div>
         )}
       </div>

@@ -1342,7 +1342,8 @@ test("account progressive panel creates and edits addresses without losing draft
   await expect(dialog.getByLabel("Account name *",{exact:true})).toHaveValue("Preview Company");
   await dialog.getByRole("button",{name:"Create account",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Preview Company",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Preview Company",exact:true}).click();
+  await page.getByRole("group",{name:"Actions for Preview Company",exact:true}).getByRole("button",{name:"Edit account",exact:true}).click();
   const edit=page.getByRole("dialog",{name:"Edit account",exact:true});
   await expect(edit.getByLabel("Account type",{exact:true})).toHaveValue("Prospect");
   await edit.getByText("Shipping address",{exact:true}).click();
@@ -1350,7 +1351,8 @@ test("account progressive panel creates and edits addresses without losing draft
   await edit.locator("#account-field-shipping_city").fill("Mumbai");
   await edit.getByRole("button",{name:"Save account",exact:true}).click();
   await expect(edit).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Preview Company",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Preview Company",exact:true}).click();
+  await page.getByRole("group",{name:"Actions for Preview Company",exact:true}).getByRole("button",{name:"Edit account",exact:true}).click();
   await edit.getByText("Shipping address",{exact:true}).click();
   await expect(edit.locator("#account-field-shipping_city")).toHaveValue("Mumbai");
   await edit.getByRole("button",{name:"Cancel",exact:true}).click();
@@ -1362,7 +1364,11 @@ test("view-only account preview does not expose account mutation actions", async
   await expect(page.getByRole("heading",{name:"Accounts",exact:true})).toBeVisible();
   await expect(page.getByText("Meridian Hospitality Group",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"New account",exact:true})).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"Edit Meridian Hospitality Group",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Actions for Meridian Hospitality Group",exact:true}).click();
+  const actions=page.getByRole("group",{name:"Actions for Meridian Hospitality Group",exact:true});
+  await expect(actions.getByRole("button",{name:"View account",exact:true})).toBeVisible();
+  await expect(actions.getByRole("button",{name:"Edit account",exact:true})).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 
 test("account creation mobile draft dismissal protects unsaved values",async({page})=>{
@@ -1401,13 +1407,15 @@ test("guided opportunity panel validates, retains failed draft and edits saved d
   await expect(dialog.getByLabel("Deal value",{exact:true})).toHaveValue("1500.50");
   await dialog.getByRole("button",{name:"Create opportunity",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Preview deal",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Preview deal",exact:true}).click();
+  await page.getByRole("group",{name:"Actions for Preview deal",exact:true}).getByRole("button",{name:"Edit opportunity",exact:true}).click();
   const edit=page.getByRole("dialog",{name:"Edit opportunity",exact:true});
   await expect(edit.getByLabel("Deal value",{exact:true})).toHaveValue("1500.50");
   await edit.getByLabel("Next step",{exact:true}).fill("Send proposal");
   await edit.getByRole("button",{name:"Save opportunity",exact:true}).click();
   await expect(edit).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Preview deal",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Preview deal",exact:true}).click();
+  await page.getByRole("group",{name:"Actions for Preview deal",exact:true}).getByRole("button",{name:"Edit opportunity",exact:true}).click();
   await expect(edit.getByLabel("Next step",{exact:true})).toHaveValue("Send proposal");
   await edit.getByRole("button",{name:"Cancel",exact:true}).click();
 });
@@ -1463,14 +1471,16 @@ test("project compact panel validates location, retries failed save and edits ex
   await expect(dialog.getByLabel("Project name",{exact:true})).toHaveValue("Preview project");
   await dialog.getByRole("button",{name:"Create project",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Preview project",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Preview project",exact:true}).click();
+  await page.getByRole("group",{name:"Actions for Preview project",exact:true}).getByRole("button",{name:"Edit project",exact:true}).click();
   const edit=page.getByRole("dialog",{name:"Edit project",exact:true});
   await expect(edit.getByLabel("Project date",{exact:true})).toHaveValue("2027-01-15");
   await expect(edit.getByLabel("Type",{exact:true})).toHaveValue("OUTBOUND");
   await edit.getByLabel("Status",{exact:true}).selectOption("INACTIVE");
   await edit.getByRole("button",{name:"Save project",exact:true}).click();
   await expect(edit).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Preview project",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Preview project",exact:true}).click();
+  await page.getByRole("group",{name:"Actions for Preview project",exact:true}).getByRole("button",{name:"Edit project",exact:true}).click();
   await expect(edit.getByLabel("Status",{exact:true})).toHaveValue("INACTIVE");
   await edit.getByRole("button",{name:"Cancel",exact:true}).click();
 });
@@ -1478,7 +1488,11 @@ test("view-only project preview hides create and edit controls",async({page})=>{
   await page.goto("/dev/contacts-preview?clean=1&creationContext=projects&projectAccess=view");
   await expect(page.getByText("Digital Transformation",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"New project",exact:true})).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"Edit Digital Transformation",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Actions for Digital Transformation",exact:true}).click();
+  const actions=page.getByRole("group",{name:"Actions for Digital Transformation",exact:true});
+  await expect(actions.getByRole("button",{name:"View project",exact:true})).toBeVisible();
+  await expect(actions.getByRole("button",{name:"Edit project",exact:true})).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 test("project mobile panel retains dirty draft until confirmed dismissal",async({page})=>{
   await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});
