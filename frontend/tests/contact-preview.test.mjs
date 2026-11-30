@@ -356,7 +356,11 @@ test("team preview denies protected targets and never creates a live invitation"
  assert.equal((await s.request("POST","/api/organization/employees/invite",invitation)).success,false);
  const result=await s.request("POST","/api/organization/employees/invite",{...invitation,role:"USER"});
  assert.equal(result.data.devInvitationUrl,"https://example.invalid/invite/preview-only");
- assert.equal((await s.request("PATCH","/api/organization/employees/preview-user-2",grants)).success,true);
+ const updated=await s.request("PATCH","/api/organization/employees/preview-user-2",grants);
+ assert.equal(updated.success,true);
+ assert.deepEqual(updated.data.moduleActions,grants.permissions);
+ const employees=(await s.request("GET","/api/organization/employees")).data;
+ assert.deepEqual(employees.find(e=>e.user_id==="preview-user-2").moduleActions,grants.permissions);
  const employee=createContactPreviewStore({teamPreviewRole:"EMPLOYEE"});employee.setDelay(0);
  assert.equal((await employee.request("GET","/api/organization/employees")).success,false);
 });

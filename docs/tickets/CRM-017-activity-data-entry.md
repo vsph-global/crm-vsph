@@ -1,6 +1,6 @@
 # CRM-017 — Activity and communication data-entry consistency
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation; independent review pending
 - Owner/session: Creation experience implementation session
@@ -59,3 +59,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 No new endpoints, dependencies, or live sends. Existing contact workflow regressions must be rerun.
 
 Maintainer authorized CRM-018. Pasted output is from 7f25af8 (CRM-016), not a7a8089; no new activity test evidence. Keep IN_PROGRESS pending combined verification.
+
+## Maintainer verification — b565a99
+User local logs: build PASS (850.99 kB chunk warning); contact/activity/template scoped lint PASS; activity 3/3, template 3/3, team 3/3, fixture 26/26; focused browser 7/8 (all CRM-017/018 five cases PASS; two CRM-019 invitation cases PASS, access reopen failed); backend roles-tasks 8/8 PASS. Team scoped lint failed react-hooks/refs in EmployeeAccessModal. Independent review and full regression pending.

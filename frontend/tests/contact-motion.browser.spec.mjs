@@ -1734,8 +1734,9 @@ test("team invitation preserves grants and prevents duplicate send after receipt
   await expect(page.getByText("Preview invitee",{exact:true})).toBeVisible();
 });
 test("team access editor saves exact changes and protects restricted targets",async({page})=>{
-  await page.goto("/dev/contacts-preview?clean=1&creationContext=team");
+  await page.goto("/dev/contacts-preview?creationContext=team");
   await expect(page.getByText("Peer Admin",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
   await expect(page.getByRole("button",{name:"Manage access for Peer Admin",exact:true})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Manage access for Preview Owner",exact:true})).toHaveCount(0);
   const trigger=page.getByRole("button",{name:"Manage access for Maya Rao",exact:true});
@@ -1745,9 +1746,14 @@ test("team access editor saves exact changes and protects restricted targets",as
   await expect(save).toBeDisabled();
   await dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Edit",exact:true}).check();
   await expect(dialog.getByRole("complementary",{name:"Permission review"})).toContainText("2 action grants");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Edit",exact:true})).toBeChecked();
   await save.click();await expect(dialog).toHaveCount(0);
+  // Reopen immediately; no artificial delay or timeout relaxation.
   await trigger.click();
   await expect(dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Edit",exact:true})).toBeChecked();
+  await expect(dialog.getByRole("button",{name:"Save access",exact:true})).toBeDisabled();
   await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
   await page.goto("/dev/contacts-preview?clean=1&creationContext=team&teamAccess=employee");
   await expect(page.getByRole("heading",{name:"Administrator access required"})).toBeVisible();

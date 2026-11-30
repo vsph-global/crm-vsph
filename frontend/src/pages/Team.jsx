@@ -53,6 +53,14 @@ const Team = () => {
     if (canManage) fetchEmployees()
   }, [canManage])
 
+  // The PATCH response contains authoritative grants. Update the row before
+  // closing the editor, so immediate reopening never captures the old grants.
+  const applySavedAccess = (updated) => {
+    if (!updated?.user_id) return;
+    setEmployees(previous => previous.map(employee => employee.user_id === updated.user_id
+      ? { ...employee, ...updated } : employee));
+  };
+
   const updateEmployee = async (employee, patch) => {
     setBusyId(employee.user_id)
     try {
@@ -360,7 +368,7 @@ const Team = () => {
           isOpen
           employee={accessFor}
           onClose={() => setAccessFor(null)}
-          onSaved={fetchEmployees}
+          onSaved={applySavedAccess}
         />
       )}
     </div>

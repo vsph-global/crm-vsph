@@ -9,10 +9,11 @@ import {currentOrgRole} from "../../utils/modules";
 import {api} from "../../utils/api";
 import toast from "react-hot-toast";
 function AccessForm({isOpen,onClose,employee,onSaved}){
+ const [initial]=useState(()=>employeeGrants(employee));
  const [grants,setGrants]=useState(()=>employeeGrants(employee));
  const [saving,setSaving]=useState(false),[error,setError]=useState("");
- const lock=useRef(false),initial=useRef(employeeGrants(employee));
- const dirty=!equalGrants(grants,initial.current);
+ const lock=useRef(false);
+ const dirty=!equalGrants(grants,initial);
  function close(){if(lock.current||saving)return;if(dirty&&!window.confirm("Discard unsaved access changes?"))return;onClose();}
  async function save(e){
   e.preventDefault();if(lock.current||!dirty||!mayManageEmployee(currentOrgRole(),employee))return;
@@ -20,7 +21,8 @@ function AccessForm({isOpen,onClose,employee,onSaved}){
   try{
    const res=await api.patch("/api/organization/employees/"+employee.user_id,grantPayload(grants));
    if(!res.success)throw Error(res.message||"Could not update access");
-   toast.success("Module access updated");onSaved?.();onClose();
+   onSaved?.(res.data);
+   toast.success("Module access updated");onClose();
   }catch(err){setError(err.message||"Could not update access");}
   finally{lock.current=false;setSaving(false);}
  }

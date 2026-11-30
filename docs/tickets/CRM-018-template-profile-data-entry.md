@@ -1,6 +1,6 @@
 # CRM-018 — Email templates and miscellaneous record editors
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted contact foundation
 - Owner/session: Creation experience implementation session
@@ -46,3 +46,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Inventory decisions
 Template inline creation inside campaign email composer retained in CRM-017 (communication-specific confirmation/recipient workflow); profile stays inline, task progress stays inline, dashboard target and custom date range stay specialized; contact search/filter, login/invite acceptance unchanged (CRM-021 review); Team invitations/access CRM-019 and platform forms CRM-020. No HTML rendering added to template editor; raw source never executed. Existing default-template controller updates other defaults separately from record creation/update; atomicity review separate from UI scope.
+
+## Maintainer verification — b565a99
+User local logs: build PASS (850.99 kB chunk warning); contact/activity/template scoped lint PASS; activity 3/3, template 3/3, team 3/3, fixture 26/26; focused browser 7/8 (all CRM-017/018 five cases PASS; two CRM-019 invitation cases PASS, access reopen failed); backend roles-tasks 8/8 PASS. Team scoped lint failed react-hooks/refs in EmployeeAccessModal. Independent review and full regression pending.
