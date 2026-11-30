@@ -1142,3 +1142,46 @@ test("long template and five attachments preserve reading height, scroll reachab
   await expect(dialog.locator(".cw-attachment-count")).toContainText("5/5");
   await cancelActivity(page);
 });
+
+test("contact quick create expands without losing the draft and saves through the actual list", async ({page}) => {
+  await page.goto("/dev/contacts-preview?clean=1");
+  const trigger=page.getByRole("button",{name:"New contact",exact:true}).first();
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"New contact",exact:true});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("First name *",{exact:true})).toBeVisible();
+  await expect(dialog.getByLabel("Middle name",{exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
+  await expect(dialog.getByText("Enter a first name.",{exact:true})).toBeVisible();
+  await dialog.getByLabel("First name *",{exact:true}).fill("Quick");
+  await dialog.getByLabel("Last name *",{exact:true}).fill("Preview");
+  await dialog.getByLabel("Work email",{exact:true}).fill("quick@example.test");
+  await dialog.getByRole("button",{name:"Additional details",exact:true}).click();
+  await expect(dialog.getByLabel("First name *",{exact:true})).toHaveValue("Quick");
+  await dialog.getByLabel("Middle name",{exact:true}).fill("Draft");
+  await dialog.getByRole("button",{name:"Quick view",exact:true}).click();
+  await expect(dialog.getByLabel("Work email",{exact:true})).toHaveValue("quick@example.test");
+  await dialog.getByRole("button",{name:"Additional details",exact:true}).click();
+  await expect(dialog.getByLabel("Middle name",{exact:true})).toHaveValue("Draft");
+  await dialog.getByRole("button",{name:"Quick view",exact:true}).click();
+  await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link",{name:/Quick.*Preview/})).toBeVisible();
+});
+
+test("contact quick create protects a dirty draft and fits mobile", async ({page}) => {
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/dev/contacts-preview?clean=1");
+  await page.getByRole("button",{name:"New contact",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New contact",exact:true});
+  await dialog.getByLabel("First name *",{exact:true}).fill("Unsaved");
+  const bounds=await dialog.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(360);
+  page.once("dialog",prompt=>prompt.dismiss());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog.getByLabel("First name *",{exact:true})).toHaveValue("Unsaved");
+  page.once("dialog",prompt=>prompt.accept());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

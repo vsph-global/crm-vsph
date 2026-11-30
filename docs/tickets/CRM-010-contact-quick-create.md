@@ -37,12 +37,12 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Evidence and review
 - Baseline/implementation revision: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: NOT RUN; container git ls-remote failed DNS resolution; remote source accessible via connector.
-- Acceptance evidence: Pending.
+- Checks: NOT RUN; container git ls-remote failed DNS resolution. Browser regression authored against existing synthetic preview; red/green runtime not executable in this checkout.
+- Acceptance evidence: Source implementation checkpoint: creation-only native side panel and quick/expanded view reuse existing ContactForm state and submit path; new browser cases authored. Runtime acceptance, all entry-point audit and validation parity still pending.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Implement and verify first slice; full runtime checkout unavailable in current container.
-- Next authorized action: Implement first vertical slice on feature branch; verify before review.
+- Remaining work/blockers: Complete and verify first slice; full runtime checkout unavailable. Inspect expanded-mode keyboard focus/validation and account-linked entry; add failed-save and restricted-role coverage.
+- Next authorized action: Pull branch locally, run build/lint and browser regression, fix issues, then record actual evidence before review.
 - Updated: 2026-11-30
