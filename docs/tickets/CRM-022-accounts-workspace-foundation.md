@@ -42,6 +42,6 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Complete isolated preview, mobile selection controls and browser coverage; local Git checkout blocked by DNS in agent runtime.
-- Next authorized action: Complete preview and verify foundation.
+- Remaining work/blockers: Initial DEV-only preview and mobile select-page markup committed; preview fixture checks, full app build/lint/browser and visual acceptance pending. Create/edit writes deliberately unsupported in the preview; existing form integration and permissions remain unverified. Local Git checkout blocked by DNS in agent runtime.
+- Next authorized action: Run isolated fixture tests, full app verification and obtain visual acceptance.
 - Updated: 2026-11-30

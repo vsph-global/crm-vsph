@@ -10,3 +10,4 @@
 .al-status[data-status=ACTIVE] i{background:#15803d}
 .al-status[data-status=INACTIVE]{color:#475569}
 @media(max-width:900px){.al-table .cl-check-heading{position:static}.al-page .cl-selection-bar{margin-block:8px}}
+.al-page{position:relative;min-height:320px}

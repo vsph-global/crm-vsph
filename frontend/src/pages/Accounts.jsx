@@ -160,11 +160,11 @@ export default function Accounts() {
     </header>
     <div className="cl-toolbar"><div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search accounts" placeholder="Search accounts…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16}/></button>}</div></div>
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteAccounts(selected)}><Trash2 size={16}/> Delete selected</button></div></div>}
-    <div className="cl-table-wrap">
-      <table className="cl-table al-table" aria-label="Accounts" role="table">
+    <div className="cl-table-wrap" aria-busy={loading}>
+      <table className="cl-table al-table" data-selectable={canDelete} aria-label="Accounts" role="table">
         <colgroup>{canDelete&&<col className="al-check-col"/>}<col className="al-name-col"/><col/><col/><col/><col className="al-status-col"/><col className="al-actions-col"/></colgroup>
         <thead role="rowgroup"><tr role="row">
-          {canDelete&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all accounts on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.account_id))}/></th>}
+          {canDelete&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all accounts on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.account_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
           {["Account","Industry","Type","Location","Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
         </tr></thead>
         <tbody role="rowgroup">
@@ -186,7 +186,7 @@ export default function Accounts() {
         </tbody>
       </table>
     </div>
-    <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading accounts…":error?"Accounts unavailable":`Showing ${range.first}–${range.last} of ${total} accounts`}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18}/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18}/></button></div></footer>
+    <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading accounts…":error?"Accounts unavailable":`Showing ${range.first}–${range.last} of ${total} accounts`}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||Boolean(error)||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18}/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||Boolean(error)||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18}/></button></div></footer>
     <AddAccountModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setAccountToEdit(null);}} onSuccess={refresh} accountToEdit={accountToEdit}/>
     {viewAccountId&&<AccountDetailView key={viewAccountId} isOpen accountId={viewAccountId} onClose={()=>{closeAccount();refresh();}} onEdit={account=>{closeAccount();editAccount(account);}}/>}
   </section>;
