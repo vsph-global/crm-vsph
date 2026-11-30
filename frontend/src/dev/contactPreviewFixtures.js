@@ -257,6 +257,11 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (path==="/api/tasks") return paginate(tasks.filter(t=>!params.contact_id||t.task_contact_fk===params.contact_id).sort((a,b)=>b.task_created_at.localeCompare(a.task_created_at)).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),params);
       if (path==="/api/users") return ok(previewUsers);
       if (path==="/api/accounts") return paginate(availableAccounts(),params);
+      if (path==="/api/accounts/preview-account-meridian") return ok({
+        ...account, account_code:"ACC-PREVIEW-001", account_created_at:"2026-11-24T12:00:00.000Z",
+        owner:PREVIEW_USER, account_contacts:contacts.filter(c=>c.contact_account_fk===account.account_id),
+        opportunities:[], account_children:[], account_billing_address:[], account_shipping_address:[],
+      });
       if (path==="/api/campaigns") return paginate(campaigns,params);
       if (path==="/api/projects") return paginate([project],params);
       if (path==="/api/search") return contacts.filter(c=>matches(c,query)).map(c=>({type:"contact",id:c.contact_id,title:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" "),subtitle:c.account?.account_name||c.contact_code}));

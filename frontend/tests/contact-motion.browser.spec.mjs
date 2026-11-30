@@ -1297,3 +1297,23 @@ test("save and add another retains failed draft, resets only after success and c
   await expect(page.getByRole("link",{name:/\bRepeat One\b/})).toHaveCount(1);
   await expect(page.getByRole("link",{name:/\bRepeat Two\b/})).toHaveCount(1);
 });
+
+test("account detail rapid entry retains original account context and refreshes both saved contacts", async ({page}) => {
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=account");
+  await expect(page.getByRole("heading",{name:"Meridian Hospitality Group",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"New Contact",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"New contact",exact:true});
+  await expect(dialog.getByLabel("Linked account",{exact:true})).toHaveValue("preview-account-meridian");
+  await dialog.getByLabel("First name *",{exact:true}).fill("Context");
+  await dialog.getByLabel("Last name *",{exact:true}).fill("One");
+  await dialog.getByRole("button",{name:"Save and add another",exact:true}).click();
+  await expect(dialog.getByLabel("First name *",{exact:true})).toHaveValue("");
+  await expect(dialog.getByLabel("Linked account",{exact:true})).toHaveValue("preview-account-meridian");
+  await dialog.getByLabel("First name *",{exact:true}).fill("Context");
+  await dialog.getByLabel("Last name *",{exact:true}).fill("Two");
+  await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:/^Contacts \(/}).click();
+  await expect(page.getByText("Context One",{exact:true})).toBeVisible();
+  await expect(page.getByText("Context Two",{exact:true})).toBeVisible();
+});

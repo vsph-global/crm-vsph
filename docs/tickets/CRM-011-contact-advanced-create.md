@@ -45,3 +45,5 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Remaining work/blockers: Execute full application checks on updated branch, verify responsive layout and repeat entry from contact list and account context, resolve any failures, obtain visual acceptance and independent review.
 - Next authorized action: Pull branch, execute verification gates, then review before advancing to account creation.
 - Updated: 2026-11-30
+
+Follow-up: helper/test blob SHA matches isolated tested source (`310d8a10e72006f4a9851d009eb2659d4321c330`, `755cc2064fc87b8833471ad1e27205d2de2fe25c`). Development-only account context now exercises the real Accounts and AccountDetailView components with synthetic linked contacts; added fixture unit and browser regression for rapid entry from account. Fresh integrated execution remains pending.

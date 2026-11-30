@@ -267,3 +267,17 @@ test("temporary email preview failure is one-shot and independent of write failu
   assert.equal((await s.request("POST","/api/emails/send",draft)).success,false);
   assert.equal((await s.request("POST","/api/emails/send",draft)).success,true);
 });
+
+test("account detail fixture refreshes only contacts linked to the requested account",async()=>{
+  const s=make(), path="/api/accounts/preview-account-meridian";
+  const before=(await s.request("GET",path)).data.account_contacts.length;
+  const linked=await s.request("POST","/api/contacts",{contact_firstname:"Context",contact_lastname:"One",contact_account_fk:"preview-account-meridian"});
+  const unlinked=await s.request("POST","/api/contacts",{contact_firstname:"Other",contact_lastname:"Contact"});
+  assert.equal(linked.success,true);
+  assert.equal(unlinked.success,true);
+  const after=(await s.request("GET",path)).data.account_contacts;
+  assert.equal(after.length,before+1);
+  assert.ok(after.some(c=>c.contact_firstname==="Context"));
+  assert.ok(!after.some(c=>c.contact_firstname==="Other"));
+  assert.equal((await s.request("GET","/api/accounts/not-in-preview")).success,false);
+});

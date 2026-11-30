@@ -49,3 +49,5 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Maintainer local verification — ba81053
 User-provided PowerShell log: fast-forward to `ba81053`, Vite 8.4.0 production build PASS (8.70s; 853 kB chunk warning, not failure), strict `npm run lint:contact` PASS, `npm run test:contact-workspace` 29/29 PASS, `npm run test:contact-browser` 47/47 PASS (3.7m; all five creation regressions pass). Prior container-only limitations remain historical; tests use isolated synthetic preview, not production. Account detail entry and independent review remain pending; repository-wide lint comparison and any required server verification deferred to release gate. User then requested proceeding accordingly with CRM-011. Dependency accepted specifically for next contact slice.
+
+Account-linked regression added to development-only synthetic account context during CRM-011; execution pending. No real account data or server changes.
