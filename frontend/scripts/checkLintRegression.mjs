@@ -5,7 +5,7 @@ function findings(path){
   if(!Array.isArray(files))throw Error("Invalid ESLint report");
   const result=new Map();
   for(const file of files){
-    const name=file.filePath.split("/frontend/").at(-1);
+    const name=file.filePath.replaceAll("\\","/").split("/frontend/").at(-1);
     for(const message of file.messages){
       if(message.fatal)throw Error("Fatal lint error: "+name+" "+message.message);
       const key=[name,message.ruleId||"unknown",message.severity].join("|");

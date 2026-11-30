@@ -170,6 +170,22 @@ test("login, spoofing, expiry, revocation, tenant isolation and role boundaries"
       200
     );
 
+    // Exercise denied writes through the actual routes, not only the list guard.
+    // Empty/invalid targets cannot send mail or provision an account.
+    const json = (headers) => ({ ...headers, "Content-Type": "application/json" });
+    const write = (method, path, headers, data = {}) =>
+      fetch(`${base}${path}`, { method, headers: json(headers), body: JSON.stringify(data) });
+    for (const headers of [auth, employeeAuth]) {
+      assert.equal((await write("POST", "/api/tenants", headers)).status, 403);
+      assert.equal((await write("POST", `/api/tenants/${tenantA.tenant_id}/users`, headers)).status, 403);
+      assert.equal((await write("PUT", `/api/tenants/${tenantA.tenant_id}/users/${adminA.user_id}`, headers)).status, 403);
+    }
+    const platformAuth = { Authorization: `Bearer ${platformToken}` };
+    assert.equal((await write("PUT", `/api/tenants/${tenantA.tenant_id}/users/${userB.user_id}`, platformAuth)).status, 404);
+    assert.equal((await write("PUT", `/api/tenants/${tenantA.tenant_id}/users/${adminA.user_id}`, platformAuth, { user_role: "SUPER_ADMIN" })).status, 400);
+    assert.equal((await prisma.user.findUnique({ where: { user_id: adminA.user_id } })).user_role, "ADMIN");
+    assert.equal((await prisma.user.findUnique({ where: { user_id: userB.user_id } })).tenant_fk, tenantB.tenant_id);
+
     // A client-supplied identity header is ignored.
     const spoofed = await usersRequest(base, { "x-user-id": adminA.user_id });
     assert.equal(spoofed.status, 401);

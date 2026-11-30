@@ -30,7 +30,9 @@
     "test:contact-preview": "node --test tests/contact-preview.test.mjs",
     "test:contact-motion": "node --test tests/contact-motion.test.mjs",
     "test:contact-browser": "playwright test --config=playwright.config.mjs",
-    "lint:contact": "eslint --max-warnings 0 src/components/contact src/components/ConDetailView.jsx src/components/OppDetailView.jsx src/components/modals/AddContactModal.jsx src/components/modals/AddOpportunityModal.jsx src/components/ui/Modal.jsx src/components/ui/CreationSurface.jsx src/components/ui/SearchableSelect.jsx src/pages/Contacts.jsx src/dev/ContactPreview.jsx src/dev/contactPreviewFixtures.js src/main.jsx"
+    "lint:contact": "eslint --max-warnings 0 src/components/contact src/components/ConDetailView.jsx src/components/OppDetailView.jsx src/components/modals/AddContactModal.jsx src/components/modals/AddOpportunityModal.jsx src/components/ui/Modal.jsx src/components/ui/CreationSurface.jsx src/components/ui/SearchableSelect.jsx src/pages/Contacts.jsx src/dev/ContactPreview.jsx src/dev/contactPreviewFixtures.js src/main.jsx",
+    "test:creation-release": "node --test \"tests/*.test.mjs\"",
+    "lint:creation-release": "npm run lint:contact && npm run lint:account-creation && npm run lint:opportunity-creation && npm run lint:project-creation && npm run lint:campaign-creation && npm run lint:task-creation && npm run lint:activity-creation && npm run lint:template-creation && npm run lint:team-creation && npm run lint:platform-creation"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.2",

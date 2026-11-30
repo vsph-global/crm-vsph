@@ -3,8 +3,8 @@
 - Status: BLOCKED
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted, [CRM-011](CRM-011-contact-advanced-create.md) DONE/accepted, [CRM-012](CRM-012-account-create-edit.md) DONE/accepted, [CRM-013](CRM-013-opportunity-create-edit.md) DONE/accepted, [CRM-014](CRM-014-project-create-edit.md) DONE/accepted, [CRM-015](CRM-015-campaign-create-edit.md) DONE/accepted, [CRM-016](CRM-016-task-create-edit.md) DONE/accepted, [CRM-017](CRM-017-activity-data-entry.md) DONE/accepted, [CRM-018](CRM-018-template-profile-data-entry.md) DONE/accepted, [CRM-019](CRM-019-employee-invitation-access.md) DONE/accepted, [CRM-020](CRM-020-platform-admin-forms.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Owner/session: Release preflight by implementation session; independent reviewer unassigned
+- Branch/base revision: feat/creation-experience / 9b71b9797c53841e22df2871ba47726a16b39775
 - Risk: standard
 
 ## Objective
@@ -34,13 +34,13 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. 
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: 9b71b9797c53841e22df2871ba47726a16b39775 (pre-integration audit)
+- Checks: Remote branch/base and overlap verified; current full runtime checks NOT RUN. CRM-010–019 focused evidence recorded in their tickets; CRM-020 integrated checks not supplied.
+- Acceptance evidence: [Release preflight and integration checklist](../creation-release-audit.md); aggregate scripts and additional isolated HTTP denial assertions authored. No acceptance boxes closed without integrated evidence.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Main advanced; reconcile Accounts overlap on feature branch, verify both browser suites and scoped/global lint, complete isolated backend suite and independent review, resolve or explicitly accept inherited security findings.
+- Next authorized action: Maintainer to authorize/perform feature-branch integration and collect verification evidence. No PR/merge into main/deployment authorized.
 - Updated: 2026-11-30
