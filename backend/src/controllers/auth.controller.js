@@ -6,9 +6,11 @@ import { hashPassword, verifyPassword } from "../lib/passwords.js";
 import { signSessionToken, tokenTtlSeconds } from "../lib/session.js";
 
 export const login = async (req, res) => {
-  const { email, password } = req.body;
+  res.set("Cache-Control", "no-store");
+  const { email, password } = req.body ?? {};
 
-  if (!email || !password) {
+  // Reject malformed input before calling Prisma or the password verifier.
+  if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password.length) {
     return res.status(400).json({
       success: false,
       message: "Email and password are required",

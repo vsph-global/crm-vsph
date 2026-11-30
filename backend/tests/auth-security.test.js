@@ -144,3 +144,26 @@ test("CORS reflects only configured origins", async () => {
     });
   }
 });
+
+test("malformed login credentials are rejected before database access", async () => {
+  const { app } = await import("../src/server.js");
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const body of [undefined, {}, { email: {}, password: "fixture" },
+      { email: "fixture@example.invalid", password: 123 }, { email: " ", password: "fixture" }]) {
+      const response = await fetch(base + "/api/auth/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      assert.equal(response.status, 400);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal((await response.json()).success, false);
+    }
+  } finally {
+    await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections?.();
+    });
+  }
+});

@@ -1,20 +1,24 @@
-import React from 'react'
 import { Outlet } from 'react-router-dom'
-import LoginLeftSection from './loginLeftSection'
+import LoginBrandPanel from './loginLeftSection'
+import './login.css'
 
-const LoginLayout = () => {
-    return (
-        <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#F4F7FC] p-0 sm:p-6 lg:p-10">
-            {/* Ambient background */}
-            <div className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-vsph-core-blue/10 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-40 -right-32 h-[460px] w-[460px] rounded-full bg-vsph-light-blue/20 blur-3xl" />
-
-            <div className="relative z-10 flex min-h-screen w-full max-w-6xl overflow-hidden bg-white shadow-[0_30px_80px_-30px_rgba(2,37,90,0.35)] sm:min-h-[680px] sm:rounded-3xl sm:border sm:border-white/60">
-                <LoginLeftSection />
-                <Outlet />
+const LoginLayout = () => (
+    <div className="crm-login">
+        <LoginBrandPanel />
+        <main className="crm-login-main">
+            <div className="crm-login-content">
+                <div className="crm-login-panel">
+                    <header className="crm-login-header">
+                        <img src="/vsph-logo-dark.png" alt="VSPH" className="crm-login-logo" />
+                    </header>
+                    <Outlet />
+                </div>
             </div>
-        </div>
-    )
-}
+            <footer className="crm-login-footer">
+                © {new Date().getFullYear()} VSPH
+            </footer>
+        </main>
+    </div>
+)
 
 export default LoginLayout
