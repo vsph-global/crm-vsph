@@ -70,6 +70,30 @@ test("accounts HTTP discovery respects tenant and module boundaries", {skip:proc
     assert.deepEqual(partial.body.data[0].relationshipContext.contacts,{status:"available",count:1});
     assert.deepEqual(partial.body.data[0].relationshipContext.openOpportunities,{status:"restricted"});
     assert.equal((await list(reader,"context=bad")).status,400);
+    // The detail endpoint must not bypass the list's relationship permission boundary.
+    const detailPath="/api/accounts/"+alpha.account_id;
+    const deniedDetail=await request(reader,detailPath);
+    assert.equal(deniedDetail.status,200);
+    assert.equal("account_contacts" in deniedDetail.body.data,false);
+    assert.equal("opportunities" in deniedDetail.body.data,false);
+    const contactDetail=await request(contactsOnly,detailPath);
+    assert.equal(contactDetail.status,200);
+    assert.equal(contactDetail.body.data.account_contacts.length,1);
+    assert.equal("opportunities" in contactDetail.body.data,false);
+    const fullDetail=await request(full,detailPath);
+    assert.equal(fullDetail.status,200);
+    assert.equal(fullDetail.body.data.account_contacts.length,1);
+    assert.equal(fullDetail.body.data.opportunities.length,4);
+    assert.ok(fullDetail.body.data.opportunities.every(row=>row.opportunity_name!=="Foreign"));
+    assert.equal((await request(foreign,detailPath)).status,404);
+    assert.equal((await request(denied,detailPath)).status,403);
+    // A corrupt foreign industry FK must not expose a tenant's label in list or detail.
+    await prisma.account.update({where:{account_id:beta.account_id},data:{account_industry_fk:ib.industry_id}});
+    const corrupt=await list(reader,"search="+beta.account_code);
+    assert.equal(corrupt.body.data[0].industry,null);assert.equal(corrupt.body.data[0].account_industry,"");
+    const corruptDetail=await request(reader,"/api/accounts/"+beta.account_id);
+    assert.equal(corruptDetail.body.data.industry,null);
+    await prisma.account.update({where:{account_id:beta.account_id},data:{account_industry_fk:ia.industry_id}});
     const writer=await user(a,"writer","ACCOUNTS:VIEW,DELETE");
     const foreignAccount=await prisma.account.findFirst({where:{tenant_fk:b.tenant_id}});
     const remove=async(actor,ids)=>{const r=await fetch(base+"/api/accounts",{method:"DELETE",headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},body:JSON.stringify({ids})});return {status:r.status,body:await r.json()};};

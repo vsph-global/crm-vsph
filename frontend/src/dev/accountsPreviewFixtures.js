@@ -50,7 +50,11 @@ export function createAccountsPreviewStore({empty=false,failFirst=false,relation
     if(method==="GET"&&url.pathname==="/api/accounts/types")return ok(["Customer","Prospect","Partner","Reseller","Distributor","Competitor"]);
     if(method==="GET"&&url.pathname==="/api/search")return ok([]);
     const id=/^\/api\/accounts\/([^/]+)$/.exec(url.pathname)?.[1];
-    if(id&&method==="GET"){const row=records.find(item=>item.account_id===id);if(!row)throw Error("Account not found");return ok(row);}
+    if(id&&method==="GET"){
+      const row=records.find(item=>item.account_id===id);if(!row)throw Error("Account not found");
+      const {account_contacts,opportunities,...rest}=row;
+      return ok({...rest,...(relationshipAccess!=="none"?{account_contacts}:{}),...(!["none","contacts"].includes(relationshipAccess)?{opportunities}:{})});
+    }
     // Listing preview permits fixture deletion; create/edit form integration is intentionally not simulated.
     if(method==="DELETE"&&url.pathname==="/api/accounts"&&Array.isArray(body?.ids)){
       if(["none","contacts"].includes(relationshipAccess))throw Error("DELETE not permitted");

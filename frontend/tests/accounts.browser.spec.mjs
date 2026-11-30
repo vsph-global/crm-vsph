@@ -114,3 +114,22 @@ test("partial delete leaves failed selection available for retry",async({page})=
   await page.getByRole("button",{name:"Delete selected",exact:true}).click();
   await expect(page.getByText("Showing 1–20 of 26 accounts")).toBeVisible();
 });
+
+test("account detail entry, breadcrumb return and restricted relationship tabs",async({page})=>{
+  await page.goto(path+"&relationships=none");
+  await page.getByRole("button",{name:"Apex Technologies",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Apex Technologies",exact:true})).toBeVisible();
+  await expect(page.getByRole("table",{name:"Accounts"})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/^Contacts \(/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/^Opportunities \(/})).toHaveCount(0);
+  await expect(page.getByText("RELATED CONTACTS",{exact:true})).toHaveCount(0);
+  await page.getByRole("navigation",{name:"Breadcrumb"}).getByRole("link",{name:"Accounts"}).click();
+  await expect(page.getByRole("heading",{name:"Accounts",exact:true})).toBeVisible();
+  await page.goto(path+"&account_id=preview-account-1");
+  await expect(page.getByRole("heading",{name:"Apex Technologies",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:/^Contacts \(/})).toBeVisible();
+  await page.goto(path+"&account_id=unknown");
+  await expect(page.getByRole("button",{name:"Back to accounts",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Back to accounts",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Accounts",exact:true})).toBeVisible();
+});

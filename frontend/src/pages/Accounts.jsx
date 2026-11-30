@@ -170,6 +170,7 @@ export default function Accounts() {
       else toast.success(deleted.length===1?"Account deleted":deleted.length+" accounts deleted");
     }finally{deleteLock.current=false;setBusy(false);}
   };
+  if(viewAccountId)return <div className="al-detail-host"><AccountDetailView key={viewAccountId} isOpen accountId={viewAccountId} onClose={()=>{closeAccount();refresh();}} onEdit={account=>{closeAccount();editAccount(account);}}/></div>;
   const columns=(canSelect?7:6)+1+Number(showRelationships);
   return <section className="cl-page al-page" aria-labelledby="al-heading">
     <header className="cl-header">
@@ -211,6 +212,5 @@ export default function Accounts() {
     </div>
     <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading accounts…":error?"Accounts unavailable":`Showing ${range.first}–${range.last} of ${total} accounts`}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||Boolean(error)||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18}/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||Boolean(error)||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18}/></button></div></footer>
     <AddAccountModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setAccountToEdit(null);}} onSuccess={refresh} accountToEdit={accountToEdit}/>
-    {viewAccountId&&<AccountDetailView key={viewAccountId} isOpen accountId={viewAccountId} onClose={()=>{closeAccount();refresh();}} onEdit={account=>{closeAccount();editAccount(account);}}/>}
   </section>;
 }

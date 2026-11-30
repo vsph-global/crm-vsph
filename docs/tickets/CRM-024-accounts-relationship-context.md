@@ -41,8 +41,8 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 
 ## Evidence and review
 - Baseline: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: authored aggregate, fixture, browser and isolated database HTTP tests; fresh CI pending. Source changes only; no local runtime claim.
-- Acceptance evidence: implementation committed; independent review and runtime evidence pending.
+- Checks: authored aggregate, fixture, browser and isolated database HTTP tests; combined CI run 46398703555 SUCCESS at 00bf6de; integration detail hardening requires fresh CI. Source changes only; no local runtime claim.
+- Acceptance evidence: implementation committed; combined automated verification passed; integration review and visual acceptance remain pending.
 - Independent review: Pending
 - PR/integration: Pending
 

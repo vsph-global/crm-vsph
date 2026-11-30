@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { api } from "../utils/api";
-import { Users, Target, MoreHorizontal, Edit2, Menu } from "lucide-react";
+import { Users, Target, MoreHorizontal, Edit2 } from "lucide-react";
 import Button from "./ui/Button";
 import AddContactModal from "./modals/AddContactModal";
 import AddOpportunityModal from "./modals/AddOpportunityModal";
@@ -15,6 +16,8 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
   const canDelete = canDoAction("ACCOUNTS", "DELETE");
   const showMoreMenu = canEdit || canDelete;
   const [accountData, setAccountData] = useState(null);
+  const canViewContacts=canDoAction("CONTACTS","VIEW")&&Array.isArray(accountData?.account_contacts);
+  const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW")&&Array.isArray(accountData?.opportunities);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("Details");
   const [addContactOpen, setAddContactOpen] = useState(false);
@@ -111,10 +114,9 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                             onClick={() => {
                               if (window.confirm(`Delete account "${accountData.account_name}"?`)) {
                                 api.delete("/api/accounts", { ids: [accountId] }).then((res) => {
-                                  if (res.success) {
-                                    onClose();
-                                  }
-                                });
+                                  if (res.success && res.deletedCount===1) {toast.success("Account deleted");onClose();}
+                                  else toast.error("Deletion could not be confirmed. Return to accounts and refresh.");
+                                }).catch(()=>toast.error("Deletion could not be confirmed. Please try again."));
                               }
                             }}
                             className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
@@ -150,8 +152,8 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                   <div className="flex border-b border-slate-200 px-4 overflow-x-auto custom-scrollbar">
                     {[
                       { id: 'Details', label: 'Details' },
-                      { id: 'Contacts', label: `Contacts (${accountData.account_contacts?.length || 0})` },
-                      { id: 'Opportunities', label: `Opportunities (${accountData.opportunities?.length || 0})` },
+                      ...(canViewContacts?[{ id: 'Contacts', label: `Contacts (${accountData.account_contacts.length})` }]:[]),
+                      ...(canViewOpportunities?[{ id: 'Opportunities', label: `Opportunities (${accountData.opportunities.length})` }]:[]),
                       { id: 'Member Accounts', label: `Member Accounts (${accountData.account_children?.length || 0})` },
                       { id: 'Activity', label: 'Activity' },
                     ].map((tab) => (
@@ -211,7 +213,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
 
                     </div>
                   )}
-                  {activeTab === "Contacts" && (
+                  {activeTab === "Contacts" && canViewContacts && (
                     <div className="p-0">
                       {accountData.account_contacts?.length > 0 ? (
                         <div className="divide-y divide-slate-200">
@@ -244,7 +246,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                       )}
                     </div>
                   )}
-                  {activeTab === "Opportunities" && (
+                  {activeTab === "Opportunities" && canViewOpportunities && (
                     <div className="p-0">
                       {accountData.opportunities?.length > 0 ? (
                         <div className="divide-y divide-slate-200">
@@ -302,7 +304,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
               <div className="lg:w-[320px] flex-shrink-0 space-y-4">
                 
                 {/* Related Card */}
-                <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+                {canViewContacts&&<div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
                   <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider bg-slate-50">
                     <Users size={14} className="text-[#0066cc]" /> RELATED CONTACTS
                   </div>
@@ -318,7 +320,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                       <div className="px-4 py-3 text-sm text-slate-500">No related contacts found.</div>
                     )}
                   </div>
-                </div>
+                </div>}
 
                 {/* Recent Card */}
                 <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
@@ -326,11 +328,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                     RECENT
                   </div>
                   <div className="p-4 text-xs space-y-3 font-semibold">
-                    <RecentItem type="ACCOUNT" name="Swiss GRC" />
-                    <RecentItem type="CONTACT" name="Aarti Samant" />
-                    <RecentItem type="CONTACT" name="Aarti A" />
-                    <RecentItem type="CONTACT" name="Aarti Vishal Patil" />
-                    <RecentItem type="CONTACT" name="Aarti Kulkarni Bahulikar" />
+                    <p className="text-slate-500 font-normal">Recent activity is not available.</p>
                   </div>
                 </div>
 
@@ -339,8 +337,9 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
             </div>
           </div>
         ) : (
-          <div className="flex justify-center items-center h-full text-slate-500 font-semibold">
-            Account not found.
+          <div className="flex flex-col justify-center items-center gap-3 p-8 text-slate-500 font-semibold" role="alert">
+            Account not found or unavailable.
+            <Button variant="secondary" onClick={onClose}>Back to accounts</Button>
           </div>
         )}
       </div>
@@ -429,13 +428,6 @@ const RelatedItem = ({ name }) => (
       <span className="text-[13px] text-blue-600 font-semibold group-hover:underline">{name}</span>
     </div>
     <span className="text-slate-400">›</span>
-  </div>
-);
-
-const RecentItem = ({ type, name }) => (
-  <div className="flex items-center gap-2 cursor-pointer group">
-    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{type}</span>
-    <span className="text-[13px] text-blue-600 group-hover:underline font-semibold">{name}</span>
   </div>
 );
 

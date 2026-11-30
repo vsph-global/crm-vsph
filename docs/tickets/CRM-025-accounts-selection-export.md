@@ -39,8 +39,8 @@ Node 22; frontend npm ci, scoped ESLint, npm run build, focused account tests an
 
 ## Evidence and review
 - Baseline: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
-- Checks: new unit, OOXML CRC/structure, fixture, browser and isolated HTTP tests authored; fresh CI pending. Prior CRM-022/023 successful CI verified.
-- Acceptance evidence: source committed; fresh runtime verification and independent review pending.
+- Checks: new unit, OOXML CRC/structure, fixture, browser and isolated HTTP tests authored; combined CI run 46398703555 SUCCESS at 00bf6de; integration hardening requires fresh CI. Prior CRM-022/023 successful CI verified.
+- Acceptance evidence: source committed; combined automated verification passed; independent review and visual acceptance remain pending.
 - Independent review: Pending
 - PR/integration: Pending
 

@@ -20,3 +20,5 @@ Opt-in context=1 enriches only the returned page, with tenant-scoped owner name 
 
 ## CRM-025 selection and export
 VIEW allows current-page selection and CSV/XLSX downloads; DELETE separately gates destructive actions. Export selected visible rows (otherwise current page) only. Nine fixed account fields; no relationship counts in exports. Shared branded OOXML writer retains the Contacts wrapper. Listing delete confirms actual affected rows and retains failed visible selections after reload. No new packages.
+
+Final integration audit: [accounts-list-release-audit.md](accounts-list-release-audit.md). Existing detail design is retained; relation authorization and safe return navigation hardened so detail cannot bypass listing restrictions.

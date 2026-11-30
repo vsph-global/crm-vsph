@@ -20,6 +20,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -34,6 +36,18 @@ jobs:
       - name: Scoped Accounts lint
         if: always()
         run: npx eslint --max-warnings 0 src/pages/Accounts.jsx src/components/account src/dev/AccountsPreview.jsx src/dev/accountsPreviewFixtures.js src/utils/session.js src/main.jsx
+      - name: Full repository lint regression gate
+        if: always()
+        run: |
+          baseline_dir="$(mktemp -d)"
+          baseline=f59a9ff5c10d73a7d230f1d9863e48e76d613a59
+          git merge-base --is-ancestor "$baseline" HEAD
+          git worktree add --detach "$baseline_dir" "$baseline"
+          trap 'git worktree remove --force "$baseline_dir"' EXIT
+          ln -s "$PWD/node_modules" "$baseline_dir/frontend/node_modules"
+          (cd "$baseline_dir/frontend"; ./node_modules/.bin/eslint . --format json --output-file "$RUNNER_TEMP/legacy-lint.json") || test "$?" -eq 1
+          ./node_modules/.bin/eslint . --format json --output-file "$RUNNER_TEMP/current-lint.json" || test "$?" -eq 1
+          node scripts/checkLintRegression.mjs "$RUNNER_TEMP/legacy-lint.json" "$RUNNER_TEMP/current-lint.json"
       - name: Install pinned browser test runner
         if: always()
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium

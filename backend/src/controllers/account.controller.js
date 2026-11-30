@@ -3,6 +3,7 @@ import { findOrCreateIndustry } from "../lib/industries.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { AccountQueryError, buildAccountListQuery, buildAccountFilterOptions } from "../lib/accountListQuery.js";
 import {loadAccountContext} from "../lib/accountContext.js";
+import {canDoAction} from "../lib/modules.js";
 
 // The DB enum stores uppercase values; the form shows friendly labels.
 const ACCOUNT_TYPES = ["Customer", "Prospect", "Partner", "Reseller", "Distributor", "Competitor"];
@@ -45,7 +46,7 @@ export const getAccounts = async (req, res) => {
             select: { user_id: true }, // Fetch the owner's name so we can display it in the table
           },
           industry: {
-            select: { industry_name: true },
+            select: { industry_name: true, tenant_fk: true },
           },
           account_billing_address: true,
           account_shipping_address: true,
@@ -61,7 +62,8 @@ export const getAccounts = async (req, res) => {
       success: true,
       data: enriched.map((acc) => ({
         ...acc,
-        account_industry: acc.industry?.industry_name || "",
+        industry: acc.industry?.tenant_fk===acc.tenant_fk?{industry_name:acc.industry.industry_name}:null,
+        account_industry: acc.industry?.tenant_fk===acc.tenant_fk?acc.industry.industry_name:"",
         account_city: acc.account_city || acc.account_billing_address?.[0]?.billing_city || "",
         account_country: acc.account_country || acc.account_billing_address?.[0]?.billing_country || "",
       })),
@@ -96,61 +98,38 @@ export const getAccountFilterOptions = async (req,res) => {
 // Fetches a single account by ID (useful for the "View" action)
 export const getAccountById = async (req, res) => {
   try {
-    const { id } = req.params;
-    const account = await prisma.account.findUnique({
-      where: { account_id: id, ...getTenantFilter(req) },
-      include: {
-        owner: {
-          select: { user_name: true, user_email: true },
-        },
-        industry: {
-          select: { industry_name: true },
-        },
-        account_billing_address: true,
-        account_shipping_address: true,
-        account_contacts: true,
-        account_children: {
-          select: {
-            account_id: true,
-            account_name: true,
-            account_code: true,
-            account_account_status: true,
-          },
-          orderBy: { account_name: "asc" },
-        },
-        opportunities: {
-          where: { opportunity_account_fk: id },
-          select: {
-            opportunity_id: true,
-            opportunity_name: true,
-            opportunity_stage: true,
-            opportunity_close_date: true,
-          },
-          orderBy: { opportunity_created_at: "desc" },
-        },
+    const {id}=req.params;
+    const account=await prisma.account.findUnique({
+      where:{account_id:id,...getTenantFilter(req)},
+      include:{
+        owner:{select:{user_name:true,user_email:true,tenant_fk:true}},
+        industry:{select:{industry_name:true,tenant_fk:true}},
+        account_billing_address:true,account_shipping_address:true,
       },
     });
-
-    if (!account || account.account_deleted_at) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Account not found" });
-    }
-
-    res.status(200).json({
-      success: true,
-      data: {
-        ...account,
-        account_industry: account.industry?.industry_name || "",
-        account_city: account.account_city || account.account_billing_address?.[0]?.billing_city || "",
-        account_country: account.account_country || account.account_billing_address?.[0]?.billing_country || "",
-      },
-    });
-  } catch (error) {
-    console.error("Error fetching account:", error);
-    res
-      .status(500)
-      .json({ success: false, message: "Server Error", error: error.message });
+    if(!account||account.account_deleted_at)return res.status(404).json({success:false,message:"Account not found"});
+    // Parent account determines relation tenant, even for platform administrators.
+    const tenant_fk=account.tenant_fk;
+    const canViewContacts=canDoAction(req.user,"CONTACTS","VIEW");
+    const canViewOpportunities=canDoAction(req.user,"OPPORTUNITIES","VIEW");
+    const [contacts,children,opportunities]=await Promise.all([
+      canViewContacts?prisma.contact.findMany({where:{tenant_fk,contact_account_fk:id,contact_deleted_at:null}}):Promise.resolve(undefined),
+      prisma.account.findMany({where:{tenant_fk,account_parent_fk:id,account_deleted_at:null},select:{account_id:true,account_name:true,account_code:true,account_account_status:true},orderBy:{account_name:"asc"}}),
+      canViewOpportunities?prisma.opportunity.findMany({where:{tenant_fk,opportunity_account_fk:id},select:{opportunity_id:true,opportunity_name:true,opportunity_stage:true,opportunity_close_date:true},orderBy:{opportunity_created_at:"desc"}}):Promise.resolve(undefined),
+    ]);
+    const owner=account.owner?.tenant_fk===tenant_fk?{user_name:account.owner.user_name,user_email:account.owner.user_email}:null;
+    const industry=account.industry?.tenant_fk===tenant_fk?{industry_name:account.industry.industry_name}:null;
+    res.status(200).json({success:true,data:{
+      ...account,owner,industry,account_children:children,
+      ...(canViewContacts?{account_contacts:contacts}:{}),
+      ...(canViewOpportunities?{opportunities}:{}),
+      account_industry:industry?.industry_name||"",
+      account_city:account.account_city||account.account_billing_address?.[0]?.billing_city||"",
+      account_country:account.account_country||account.account_billing_address?.[0]?.billing_country||"",
+    }});
+  }catch(error){
+    console.error("Error fetching account:",error);
+    return res.status(500).json({success:false,message:"Failed to load account"});
   }
 };
 

@@ -20,3 +20,6 @@
 .al-relationships{display:grid;gap:4px;font-size:12px;color:var(--cl-muted)}
 .al-relationship{display:flex;align-items:baseline;justify-content:space-between;gap:5px}
 .al-relationship strong{font-weight:650;font-variant-numeric:tabular-nums;color:var(--cl-ink)}
+
+.al-detail-host{min-width:0;min-height:320px}
+.al-detail-host>div{position:relative;inset:auto;min-height:320px}

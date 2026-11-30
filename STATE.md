@@ -12,10 +12,10 @@ Branch `feat/accounts-redesign` from synchronized fork/upstream main `f59a9ff5c1
 | --- | --- | --- |
 | [CRM-022](docs/tickets/CRM-022-accounts-workspace-foundation.md) | IN_REVIEW | CI 46395713510 SUCCESS; progression authorized; independent review pending |
 | [CRM-023](docs/tickets/CRM-023-accounts-discovery.md) | IN_REVIEW | CI 46397138891 SUCCESS; independent review and visual acceptance pending |
-| [CRM-024](docs/tickets/CRM-024-accounts-relationship-context.md) | IN_REVIEW | Relationship context implemented; fresh CI and independent review pending |
-| [CRM-025](docs/tickets/CRM-025-accounts-selection-export.md) | IN_REVIEW | Selection/export/bulk implemented; fresh CI and independent review pending |
+| [CRM-024](docs/tickets/CRM-024-accounts-relationship-context.md) | IN_REVIEW | Combined CI 46398703555 SUCCESS; detail authorization hardening pending fresh CI |
+| [CRM-025](docs/tickets/CRM-025-accounts-selection-export.md) | IN_REVIEW | Combined CI 46398703555 SUCCESS; integration audit fixes pending fresh CI |
 
-No form changes, schema changes or deployment. Integrator must reconcile STATE.md with concurrent branch at integration.
+[Integration audit](docs/accounts-list-release-audit.md): combined baseline CI passed; new hardening and full lint gate require fresh results, independent review and maintainer visual acceptance. No form changes, schema changes or deployment. Integrator must reconcile STATE.md with concurrent branch at integration.
 
 ## Contact email preview (PR #12/#13 merged; fullscreen follow-up)
 

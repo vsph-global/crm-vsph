@@ -23,6 +23,6 @@ function Banner(){
 }
 function OutsideScope(){return <section><h1>Outside the Accounts listing preview</h1><Link to="/v2/accounts">Return to accounts</Link></section>;}
 export default function AccountsPreview(){
-  const [router]=useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={clean?null:<Banner/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/accounts",element:<Accounts/>},{path:"*",element:<OutsideScope/>}]}],{initialEntries:["/v2/accounts"]}));
+  const [router]=useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={clean?null:<Banner/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/accounts",element:<Accounts/>},{path:"*",element:<OutsideScope/>}]}],{initialEntries:["/v2/accounts"+(options.get("account_id")?"?account_id="+encodeURIComponent(options.get("account_id")):"")]}));
   return <RouterProvider router={router}/>;
 }
