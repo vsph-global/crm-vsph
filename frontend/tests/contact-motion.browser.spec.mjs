@@ -1314,6 +1314,10 @@ test("account detail rapid entry retains original account context and refreshes 
   await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button",{name:/^Contacts \(/}).click();
-  await expect(page.getByText("Context One",{exact:true})).toBeVisible();
-  await expect(page.getByText("Context Two",{exact:true})).toBeVisible();
+  const accountContacts=page.getByRole("region",{name:"Account contacts",exact:true});
+  for (const name of ["Context One","Context Two"]) {
+    const row=accountContacts.getByText(name,{exact:true});
+    await expect(row).toHaveCount(1);
+    await expect(row).toBeVisible();
+  }
 });

@@ -212,7 +212,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                     </div>
                   )}
                   {activeTab === "Contacts" && (
-                    <div className="p-0">
+                    <div role="region" aria-label="Account contacts" className="p-0">
                       {accountData.account_contacts?.length > 0 ? (
                         <div className="divide-y divide-slate-200">
                           {accountData.account_contacts.map(contact => (

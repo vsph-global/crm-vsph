@@ -47,3 +47,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Updated: 2026-11-30
 
 Follow-up: helper/test blob SHA matches isolated tested source (`310d8a10e72006f4a9851d009eb2659d4321c330`, `755cc2064fc87b8833471ad1e27205d2de2fe25c`). Development-only account context now exercises the real Accounts and AccountDetailView components with synthetic linked contacts; added fixture unit and browser regression for rapid entry from account. Fresh integrated execution remains pending.
+
+## Maintainer local verification — 2a8db89
+User-supplied PowerShell log: build PASS (856.68 kB chunk warning), strict contact lint PASS, workspace 32/32 PASS, preview fixture 20/20 PASS, browser 49/50 (3.6m). Advanced navigation/live preview and list repeat entry passed. Account-context test failed at final unscoped `getByText` strict-mode assertion; both main list and sidebar matched `Context One`. Added a named region to the existing account contacts tab and scoped exact-one visible assertions for each new contact. No save logic change. Corrected browser test NOT RUN; rerun required. CRM-011 remains IN_PROGRESS pending focused rerun and review; no release approval implied.
