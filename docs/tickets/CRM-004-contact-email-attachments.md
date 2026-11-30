@@ -1,0 +1,37 @@
+# CRM-004 — Contact email attachments
+
+- Status: IN_PROGRESS
+- Feature/spec: user-approved contact email composer attachments (2026-11-30)
+- Blocked by: None
+- Owner/session: ChatGPT implementation session
+- Branch/base revision: feat/contact-links-email-attachments / b375a2974224c9e492bac54fbbd9f09ec0e6de2d
+- Risk: High (email delivery and untrusted file input)
+
+## Objective
+Attach local files to a contact email by drag-and-drop or file picker without persistent CRM file storage.
+
+## Required reading
+AGENTS.md, ENGINEERING.md, STATE.md, PRODUCT.md, design guidance, contact composer, existing campaign attachment flow, email routes/controller/service and tests. Skills: to-tickets, React best practices, API design principles, verification-before-completion.
+
+## Scope
+Accessible file picker and drop target; file names/sizes/removal and clear errors. Keep File objects in the draft until send, encode only at send, forward bounded validated inline content via existing Resend transport. Initial policy: up to five files, 10 MiB each and 10 MiB combined, below existing 25 MB JSON request limit; no remote URLs, storage, DB persistence or attachment-content logging. Preserve both template and custom email behavior, sender rules, permission checks, pending/retry and timeline semantics.
+
+## Out of scope
+Campaign changes, new file storage, email timeline logging, production sending or changes to sender permissions.
+
+## Acceptance criteria
+- [ ] Multiple local files can be selected/dropped, displayed, removed and sent with template or custom email.
+- [ ] Invalid payloads, unsafe names, empty/malformed or oversized files and excess count are rejected client/server as applicable; failure retains draft; successful send clears it.
+- [ ] Existing authenticated CONTACTS CREATE gate remains; provider errors do not expose attachment content; no real email is sent during testing.
+- [ ] Mocked provider and browser regressions, existing tests, build and lint pass.
+
+## Verification plan
+Backend npm test with mocked fetch, no live delivery; frontend contact suites, scoped lint, build and isolated browser interaction checks. Independent review of resource bounds and provider request shape. Rollback by reverting this feature; no migration.
+
+## Evidence and review
+- Baseline: b375a2974224c9e492bac54fbbd9f09ec0e6de2d
+- Checks: NOT RUN
+- Independent review: Pending
+
+## Handoff
+Next authorized action: implement and verify composer-to-provider slice. Updated: 2026-11-30.

@@ -4,6 +4,13 @@ Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
+## Contact links and email attachments (feat/contact-links-email-attachments)
+
+- [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_PROGRESS; canonical contact-code route, UUID compatibility and tenant-scoped lookup.
+- [CRM-004](docs/tickets/CRM-004-contact-email-attachments.md) — IN_PROGRESS; transient local attachments through existing Resend transport.
+- Base: upstream and fork main `b375a29` after fast-forward. User authorized both slices; no dependencies between them, shared feature branch requested.
+- Next action: implement, run applicable regression gates and record review evidence. No production email, DB write or deployment.
+
 ## Dashboard scroll hotfix (fix/dashboard-scroll-overflow)
 
 Base: upstream main `ee9acfa` (merged dashboard PR #8). User confirmed live dashboard loads, then reported a second vertical scrollbar and excessive blank space below the final cards. Source inspection identifies the compact viewport shell missing outer overflow containment. Scope: dashboard/preview shell only; contain outer overflow, contain inner overscroll, reset document scroll when switching shell modes. Desktop/mobile authenticated mocked browser checks assert bounded document, accessible inner scrolling and normal bottom padding. Existing CI extended to hotfix branch; fresh results pending. No backend, schema, hosting or production changes. Original production issue not independently reproduced in this environment; verify after deployment.
