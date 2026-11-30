@@ -199,7 +199,7 @@ const TenantUsers = () => {
                         <button onClick={() => openEdit(u)} className="p-2 rounded-md text-slate-500 hover:text-vsph-core-blue hover:bg-vsph-light-blue/20 transition-colors" title="Edit employee" aria-label={"Edit "+u.user_name}>
                           <Edit3 size={16} />
                         </button>
-                        <button onClick={() => deleteUser(u)} className="p-2 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete employee">
+                        <button disabled={u.user_is_tenant_owner} onClick={() => deleteUser(u)} className="p-2 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete employee">
                           <Trash2 size={16} />
                         </button>
                       </div>

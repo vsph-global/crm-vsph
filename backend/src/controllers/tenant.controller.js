@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
-import { CLIENT_ROLES } from "../lib/onboarding.logic.js";
+import { clientUserSelect, protectedEmployeeError } from "../lib/employeeSecurity.js";
+import { CLIENT_ROLES, isEmail, validateNewPassword } from "../lib/onboarding.logic.js";
 import { hashPassword } from "../lib/passwords.js";
 import { upsertCrmEntitlement } from "../services/entitlement.service.js";
 import { sendInvitationEmail } from "../services/email.service.js";
@@ -256,13 +257,16 @@ export const createTenantUser = async (req, res) => {
     const { id } = req.params;
     const { user_name, user_email, user_password, user_role, user_department, user_status } = req.body;
 
-    if (!user_name || !user_email || !user_password) {
+    if (typeof user_name !== "string" || !user_name.trim() || !isEmail(user_email) || !user_password) {
       return res.status(400).json({
         success: false,
         message: "Name, email and password are required",
       });
     }
 
+    const passwordError = validateNewPassword(user_password);
+    if (passwordError) return res.status(400).json({ success:false, message:passwordError });
+    if (user_status !== undefined && typeof user_status !== "boolean") return res.status(400).json({success:false,message:"Invalid status"});
     if (!CLIENT_ROLES.includes(user_role || "ADMIN")) {
       return res.status(400).json({ success: false, message: "Invalid role for a client user" });
     }
@@ -294,9 +298,10 @@ export const createTenantUser = async (req, res) => {
         user_is_tenant_owner: role === "ADMIN" && !tenantHasOwner,
         tenant_fk: id,
       },
+      select: clientUserSelect,
     });
 
-    // Send welcome email with login credentials (direct account creation, no invitation token)
+    // Notify without including credentials; normal onboarding uses single-use invitations.
     try {
       const loginUrl = `${process.env.INVITATION_BASE_URL || "http://localhost:5173"}/v2/login/client`;
       await sendInvitationEmail({
@@ -305,16 +310,15 @@ export const createTenantUser = async (req, res) => {
         organizationName: tenant.tenant_name || "your organization",
         inviteUrl: loginUrl,
         isDirectAccount: true,
-        password: user_password,
       });
     } catch (emailError) {
-      console.error("Welcome email failed (user still created):", emailError.message);
+      console.error("Welcome notification failed (user still created):", emailError.status || "delivery-error");
     }
 
     res.status(201).json({ success: true, message: "User created successfully", data: user });
   } catch (error) {
-    console.error("Error creating tenant user:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    console.error("Error creating tenant user:", error.code || "write-error");
+    res.status(500).json({ success: false, message: "Could not create employee." });
   }
 };
 
@@ -328,7 +332,12 @@ export const updateTenantUser = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found for this client" });
     }
 
-    if (user_role && !CLIENT_ROLES.includes(user_role)) {
+    const protectedError = protectedEmployeeError(target, req.body);
+    if (protectedError) return res.status(400).json({success:false,message:protectedError});
+    if (user_status !== undefined && typeof user_status !== "boolean") return res.status(400).json({success:false,message:"Invalid status"});
+    if (user_password) { const passwordError = validateNewPassword(user_password); if (passwordError) return res.status(400).json({success:false,message:passwordError}); }
+    if (user_email !== undefined && !isEmail(user_email)) return res.status(400).json({success:false,message:"Invalid email address"});
+    if (user_role !== undefined && !CLIENT_ROLES.includes(user_role)) {
       return res.status(400).json({ success: false, message: "Invalid role for a client user" });
     }
 
@@ -347,12 +356,12 @@ export const updateTenantUser = async (req, res) => {
     if (user_status !== undefined) data.user_status = Boolean(user_status);
     if (user_password) data.user_password = await hashPassword(user_password);
 
-    const user = await prisma.user.update({ where: { user_id: userId }, data });
+    const user = await prisma.user.update({ where: { user_id: userId, tenant_fk: id }, data, select: clientUserSelect });
 
     res.status(200).json({ success: true, message: "User updated successfully", data: user });
   } catch (error) {
-    console.error("Error updating tenant user:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    console.error("Error updating tenant user:", error.code || "write-error");
+    res.status(500).json({ success: false, message: "Could not update employee." });
   }
 };
 
@@ -365,7 +374,9 @@ export const deleteTenantUser = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found for this client" });
     }
 
-    await prisma.user.delete({ where: { user_id: userId } });
+    const protectedError = protectedEmployeeError(target, {}, true);
+    if (protectedError) return res.status(400).json({success:false,message:protectedError});
+    await prisma.user.delete({ where: { user_id: userId, tenant_fk: id } });
 
     res.status(200).json({ success: true, message: "User deleted successfully" });
   } catch (error) {

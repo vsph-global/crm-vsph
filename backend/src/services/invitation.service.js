@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js";
+import { invitationTargetError } from "../lib/employeeSecurity.js";
 import { hashPassword } from "../lib/passwords.js";
 import {
   buildInviteUrl,
@@ -127,19 +128,21 @@ export const acceptInvitation = async (rawToken, password) => {
     const email = invitation.invitation_email;
     const existing = await tx.user.findUnique({ where: { user_email: email } });
 
-    if (existing) {
-      if (existing.user_role === "SUPER_ADMIN") {
-        const err = new Error("This email belongs to an internal account and cannot be invited.");
-        err.status = 409;
-        throw err;
-      }
-      if (existing.tenant_fk && existing.tenant_fk !== invitation.tenant_fk) {
-        // Never move an account between organizations.
-        const err = new Error("This email is already linked to another organization.");
-        err.status = 409;
-        throw err;
-      }
+    const targetError = invitationTargetError(existing, invitation.tenant_fk, invitation.invitation_role, {
+      requireMatchingRole:true,
+      allowPendingOwner:invitation.invitation_source==="central_provisioning",
+    });
+    if (targetError) {
+      const err = new Error(targetError);
+      err.status = 409;
+      throw err;
     }
+    // Claim the pending token before changing the account. Transaction rollback restores it on failure.
+    const claimed = await tx.invitation.updateMany({
+      where:{invitation_id:invitation.invitation_id,invitation_status:"PENDING",invitation_token_hash:hashInvitationToken(rawToken),invitation_expires_at:{gt:new Date()}},
+      data:{invitation_status:"ACCEPTED",invitation_accepted_at:new Date()},
+    });
+    if(claimed.count!==1){const err=new Error("This invitation has already been used or revoked.");err.status=400;throw err;}
 
     const becomesOwner =
       invitation.invitation_role === "ADMIN" &&
@@ -167,14 +170,6 @@ export const acceptInvitation = async (rawToken, password) => {
             tenant_fk: invitation.tenant_fk,
           },
         });
-
-    await tx.invitation.update({
-      where: { invitation_id: invitation.invitation_id },
-      data: {
-        invitation_status: "ACCEPTED",
-        invitation_accepted_at: new Date(),
-      },
-    });
 
     return user;
   });

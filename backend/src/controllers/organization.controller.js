@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js";
+import { invitationTargetError } from "../lib/employeeSecurity.js";
 import { isClientRole, isEmail } from "../lib/onboarding.logic.js";
 import {
   parseModuleGrants,
@@ -112,9 +113,8 @@ export const inviteEmployee = async (req, res) => {
     if (existing && (existing.user_is_tenant_owner || existing.user_role === "ADMIN") && !actorIsOwner) {
       return res.status(403).json({ success: false, message: "Only the organization Super Admin can manage admin accounts." });
     }
-    if (existing && existing.user_password && existing.user_status) {
-      return res.status(409).json({ success: false, message: "This person is already an employee." });
-    }
+    const targetError = invitationTargetError(existing, req.user.tenantFk, role);
+    if (targetError) return res.status(409).json({ success:false,message:targetError });
 
     const tenant = await prisma.tenant.findUnique({
       where: { tenant_id: req.user.tenantFk },
@@ -194,15 +194,17 @@ export const resendEmployeeInvitation = async (req, res) => {
         message: "Only the organization Super Admin can manage admin invitations.",
       });
     }
-    if (user.user_password) {
-      return res.status(409).json({ success: false, message: "This employee has already activated their account." });
-    }
+    const targetError = invitationTargetError(user, req.user.tenantFk, user.user_role);
+    if (targetError) return res.status(409).json({ success:false,message:targetError });
 
     const existingInvite = await prisma.invitation.findFirst({
       where: { tenant_fk: req.user.tenantFk, invitation_email: user.user_email },
       orderBy: { created_at: "desc" },
     });
 
+    if (existingInvite && (existingInvite.invitation_role !== user.user_role || !isClientRole(existingInvite.invitation_role))) {
+      return res.status(409).json({success:false,message:"Invitation role changed; create a new invitation."});
+    }
     const result = existingInvite
       ? await reissueInvitation({ invitationId: existingInvite.invitation_id, tenantFk: req.user.tenantFk })
       : await createInvitation({
@@ -299,7 +301,7 @@ export const updateEmployee = async (req, res) => {
 
     const updated = await prisma.user.update({ where: { user_id: userId }, data });
 
-    if (user_status === false) {
+    if (user_status === false || (user_role !== undefined && user_role !== target.user_role)) {
       await prisma.invitation.updateMany({
         where: { tenant_fk: req.user.tenantFk, invitation_email: target.user_email, invitation_status: "PENDING" },
         data: { invitation_status: "REVOKED" },

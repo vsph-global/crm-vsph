@@ -197,7 +197,6 @@ export const sendInvitationEmail = async ({
   organizationName,
   inviteUrl,
   isDirectAccount = false,
-  password,
 }) => {
   // Tenant names often already say "CRM" or "VSPH CRM"; avoid "VSPH CRM CRM".
   const org = String(organizationName || "").trim() || "your organization";
@@ -213,10 +212,9 @@ export const sendInvitationEmail = async ({
         `Hello${name ? ` ${name}` : ""},`,
         "",
         `Your account has been created on ${orgCrm}.`,
-        "Sign in with the following credentials:",
+        "Sign in using the password provided through your approved secure channel.",
         "",
         `Email: ${to}`,
-        `Password: ${password}`,
         "",
         `Open this link to sign in: ${inviteUrl}`,
         "",
@@ -238,13 +236,10 @@ export const sendInvitationEmail = async ({
         `${heading("Your account is ready", "28px")}
         ${line(`Hello${name ? ` ${name}` : ""}!`, "#334155", "17px", "500")}
         ${line(`Your account has been created on <b>${orgCrm}</b>.`)}
-        ${line("Sign in with these credentials:")}
+        ${line("Sign in using the password provided through your approved secure channel.")}
         <table width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="padding:0 0 14px 0;font-size:16px;color:#334155;"><b>Email:</b> ${to}</td>
-          </tr>
-          <tr>
-            <td style="padding:0 0 14px 0;font-size:16px;color:#334155;"><b>Password:</b> ${password}</td>
           </tr>
         </table>
         ${btn("Sign in to CRM", inviteUrl)}
@@ -253,11 +248,10 @@ export const sendInvitationEmail = async ({
           `Hello${name ? ` ${name}` : ""},`,
           "",
           `Your account has been created on ${orgCrm}.`,
-          "Sign in with the following credentials:",
+          "Sign in using the password provided through your approved secure channel.",
           "",
           `Email: ${to}`,
-          `Password: ${password}`,
-          "",
+            "",
           `Open this link to sign in: ${inviteUrl}`,
           "",
           "You can change your password after signing in.",
@@ -298,8 +292,7 @@ export const sendInvitationEmail = async ({
       }),
     });
     if (!response.ok) {
-      const err = await response.text();
-      throw new Error(`Resend rejected: ${response.status} ${err}`);
+      throw new Error(`Invitation email rejected (${response.status})`);
     }
     return { delivered: true, transport: "resend" };
   }
@@ -328,6 +321,6 @@ export const sendInvitationEmail = async ({
   }
 
   // Development-only fallback. Never log the token in production.
-  console.log(`[invite:dev] ${to} -> ${inviteUrl}`);
+  // The caller receives the development link; never print bearer tokens to logs.
   return { delivered: false, transport: "console", devInviteUrl: inviteUrl };
 };

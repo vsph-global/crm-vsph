@@ -22,6 +22,8 @@ export function userErrors(draft,record,tenantId){
  if(!draft.user_name.trim())errors.user_name="Enter a full name.";
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.user_email.trim()))errors.user_email="Enter a valid email address.";
  if(!record&&!draft.user_password)errors.user_password="Enter a password.";
+ else if(draft.user_password&&draft.user_password.length<8)errors.user_password="Password must be at least 8 characters long.";
+ if(record?.user_is_tenant_owner&&(draft.user_role!=="ADMIN"||draft.user_status!==true))errors.user_role="The organization owner must remain an active administrator.";
  if(!CLIENT_ROLES.includes(draft.user_role))errors.user_role="Select a client role.";
  return errors;
 }
