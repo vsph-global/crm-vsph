@@ -245,7 +245,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                     </div>
                   )}
                   {activeTab === "Opportunities" && (
-                    <div className="p-0">
+                    <div role="region" aria-label="Account opportunities" className="p-0">
                       {accountData.opportunities?.length > 0 ? (
                         <div className="divide-y divide-slate-200">
                           {accountData.opportunities.map(opportunity => (

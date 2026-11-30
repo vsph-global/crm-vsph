@@ -158,8 +158,8 @@ function populatedContacts() {
   return [...base,...additional];
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites;
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false } = {}) {
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -172,6 +172,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       }
     }
     accountWrites = new Map();
+    opportunityWrites = new Map();
     serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
   }
   reset();
@@ -186,6 +187,19 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     account_billing_address:[], account_shipping_address:[], ...record,
     account_contacts:contacts.filter(c=>c.contact_account_fk===record.account_id),
   });
+  const previewOpportunities=()=>Array.from(opportunityWrites.values());
+  function materializeOpportunity(payload,previous={}){
+    const record={...previous,...payload};
+    const contact=contactById(record.opportunity_contact_fk);
+    return {...record,
+      opportunity_owner:previewUsers.find(u=>u.user_id===record.opportunity_owner_fk)||null,
+      opportunity_account:availableAccounts().find(a=>a.account_id===record.opportunity_account_fk)||null,
+      opportunity_contact:contact?{contact_firstname:contact.contact_firstname,contact_lastname:contact.contact_lastname}:null,
+      opportunity_close_date:new Date(record.opportunity_close_date).toISOString(),
+      opportunity_value:record.opportunity_value===""?null:record.opportunity_value,
+      opportunity_currency:record.opportunity_value===""||record.opportunity_value==null?null:record.opportunity_currency,
+    };
+  }
   function materializeAccount(payload, previous={}) {
     const fields=Object.fromEntries(Object.entries(payload).filter(([key])=>["account_name","account_type","account_phone","account_website","account_email","account_city","account_country","account_industry","account_employees_size","account_description","account_account_status","account_annual_revenue"].includes(key)));
     const address=prefix=>{
@@ -274,6 +288,11 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (taskRoute) return task ? ok(task) : fail("Task not found");
       if (path==="/api/tasks") return paginate(tasks.filter(t=>!params.contact_id||t.task_contact_fk===params.contact_id).sort((a,b)=>b.task_created_at.localeCompare(a.task_created_at)).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),params);
       if (path==="/api/users") return ok(previewUsers);
+      if(opportunityPreview&&path==="/api/opportunities")return paginate(previewOpportunities().filter(o=>o.opportunity_name.toLowerCase().includes(query)&&(!params.stage||o.opportunity_stage===params.stage)),params);
+      if(opportunityPreview&&path.startsWith("/api/opportunities/")){
+        const record=opportunityWrites.get(path.slice("/api/opportunities/".length));
+        return record?ok(record):fail("Opportunity not found");
+      }
       if (path==="/api/accounts/types"&&accountPreview) return ok(["Customer","Prospect","Partner","Reseller","Distributor","Competitor"]);
       if (path==="/api/accounts") return paginate(availableAccounts().filter(a=>!accountPreview||a.account_name.toLowerCase().includes(query)),params);
       if(accountPreview&&path.startsWith("/api/accounts/")){
@@ -283,7 +302,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (path==="/api/accounts/preview-account-meridian") return ok({
         ...account, account_code:"ACC-PREVIEW-001", account_created_at:"2026-11-24T12:00:00.000Z",
         owner:PREVIEW_USER, account_contacts:contacts.filter(c=>c.contact_account_fk===account.account_id),
-        opportunities:[], account_children:[], account_billing_address:[], account_shipping_address:[],
+        opportunities:opportunityPreview?previewOpportunities().filter(o=>o.opportunity_account_fk===account.account_id):[], account_children:[], account_billing_address:[], account_shipping_address:[],
       });
       if (path==="/api/campaigns") return paginate(campaigns,params);
       if (path==="/api/projects") return paginate([project],params);
@@ -304,6 +323,16 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       return ok({from,to,subject:payload.subject.trim(),text:payload.body});
     }
     if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");if(!validPreviewAttachments(payload.attachments))return fail("Invalid email attachments.");return {success:true,message:"Simulated email sent; no external request."};}
+    if(opportunityPreview&&((method==="POST"&&path==="/api/opportunities")||(method==="PUT"&&path.startsWith("/api/opportunities/")))){
+      const existing=method==="PUT"?opportunityWrites.get(path.slice("/api/opportunities/".length)):null;
+      if(method==="PUT"&&!existing)return fail("Opportunity not found");
+      const draft={...existing,...payload};
+      if(!String(draft.opportunity_name||"").trim()||!draft.opportunity_owner_fk||!draft.opportunity_close_date||!Number.isFinite(new Date(draft.opportunity_close_date).getTime()))return fail("Name, owner and close date are required.");
+      if(draft.opportunity_value!=null&&draft.opportunity_value!==""&&(!/^\d{1,16}(\.\d{1,2})?$/.test(String(draft.opportunity_value))||!/^[A-Z]{3}$/.test(draft.opportunity_currency||"")))return fail("Enter a nonnegative amount and a three-letter currency code.");
+      const record=materializeOpportunity(draft,{opportunity_id:existing?.opportunity_id||id("opportunity")});
+      opportunityWrites.set(record.opportunity_id,record);
+      return ok(record);
+    }
     if(accountPreview&&method==="POST"&&path==="/api/accounts"){
       if(!String(payload.account_name||"").trim())return fail("Account name is required");
       const account_id=id("account");

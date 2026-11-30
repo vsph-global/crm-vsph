@@ -43,3 +43,5 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Remaining work/blockers: Complete synthetic preview coverage and run build/lint/unit/browser checks. Verify account-linked flow and independent review; CRM-012 runtime gates remain open.
 - Next authorized action: Verify CRM-012 and CRM-013 before subsequent module migration.
 - Updated: 2026-11-30
+
+Opt-in development opportunity list/account-context previews and unit/browser cases added. Browser cases exercise failed save, edit, account prefill/refresh, view-only access, navigation and mobile draft handling; no production access. All new tests remain unexecuted. No full repo runtime checkout available in current session. Existing 100-record relationship limit retained.

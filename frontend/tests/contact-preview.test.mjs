@@ -293,3 +293,15 @@ test("opt-in account fixture creates and updates accounts and preserves addresse
   assert.equal((await s.request("GET","/api/accounts?search=Synthetic")).data.length,1);
   assert.equal((await make().request("POST","/api/accounts",{account_name:"Denied outside opted preview"})).success,false);
 });
+
+test("opt-in opportunity fixture validates writes and refreshes linked account",async()=>{
+  const s=createContactPreviewStore({opportunityPreview:true});s.setDelay(0);
+  const payload={opportunity_name:"Synthetic deal",opportunity_owner_fk:"preview-user",opportunity_account_fk:"preview-account-meridian",opportunity_close_date:"2027-01-15",opportunity_value:"5.25",opportunity_currency:"INR"};
+  assert.equal((await s.request("POST","/api/opportunities",{...payload,opportunity_value:"-1"})).success,false);
+  const created=await s.request("POST","/api/opportunities",payload);
+  assert.equal(created.success,true);
+  assert.equal((await s.request("GET","/api/accounts/preview-account-meridian")).data.opportunities.length,1);
+  await s.request("PUT","/api/opportunities/"+created.data.opportunity_id,{opportunity_next_step:"Proposal"});
+  assert.equal((await s.request("GET","/api/opportunities")).data[0].opportunity_next_step,"Proposal");
+  assert.equal((await make().request("POST","/api/opportunities",payload)).success,false);
+});

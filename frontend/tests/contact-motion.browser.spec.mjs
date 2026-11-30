@@ -1380,3 +1380,68 @@ test("account creation mobile draft dismissal protects unsaved values",async({pa
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("guided opportunity panel validates, retains failed draft and edits saved deal",async({page})=>{
+  await page.goto("/dev/contacts-preview?creationContext=opportunities");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("button",{name:"New opportunity",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New opportunity",exact:true});
+  await expect(dialog.getByLabel("Opportunity name *",{exact:true})).toBeFocused();
+  await dialog.getByRole("button",{name:"Create opportunity",exact:true}).click();
+  await expect(dialog.getByText("Enter an opportunity name.",{exact:true})).toBeVisible();
+  await dialog.getByLabel("Opportunity name *",{exact:true}).fill("Preview deal");
+  await dialog.getByLabel("Close date *",{exact:true}).fill("2027-01-15");
+  await dialog.getByRole("navigation",{name:"Opportunity creation sections"}).getByRole("button",{name:"Commercial details",exact:true}).click();
+  await expect(dialog.getByRole("heading",{name:"Commercial details",exact:true})).toBeFocused();
+  await dialog.getByLabel("Deal value",{exact:true}).fill("1500.50");
+  await dialog.getByLabel("Currency code",{exact:true}).fill("INR");
+  await expect(dialog.getByRole("complementary",{name:"Opportunity preview"})).toContainText("INR 1500.50");
+  await dialog.getByRole("button",{name:"Create opportunity",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("Deal value",{exact:true})).toHaveValue("1500.50");
+  await dialog.getByRole("button",{name:"Create opportunity",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Preview deal",exact:true}).click();
+  const edit=page.getByRole("dialog",{name:"Edit opportunity",exact:true});
+  await expect(edit.getByLabel("Deal value",{exact:true})).toHaveValue("1500.50");
+  await edit.getByLabel("Next step",{exact:true}).fill("Send proposal");
+  await edit.getByRole("button",{name:"Save opportunity",exact:true}).click();
+  await expect(edit).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Preview deal",exact:true}).click();
+  await expect(edit.getByLabel("Next step",{exact:true})).toHaveValue("Send proposal");
+  await edit.getByRole("button",{name:"Cancel",exact:true}).click();
+});
+
+test("account opportunity entry retains context and refreshes account opportunities",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=account-opportunity");
+  await expect(page.getByRole("heading",{name:"Meridian Hospitality Group",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"New Opportunity",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"New opportunity",exact:true});
+  await expect(dialog.getByLabel("Linked account",{exact:true})).toHaveValue("preview-account-meridian");
+  await dialog.getByLabel("Opportunity name *",{exact:true}).fill("Account-linked deal");
+  await dialog.getByLabel("Close date *",{exact:true}).fill("2027-01-15");
+  await dialog.getByRole("button",{name:"Create opportunity",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Opportunities (1)",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Opportunities (1)",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Account opportunities",exact:true}).getByText("Account-linked deal",{exact:true})).toBeVisible();
+});
+
+test("view-only opportunity preview hides creation and mobile draft can be discarded",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=opportunities&opportunityAccess=view");
+  await expect(page.getByRole("heading",{name:"Opportunities",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"New opportunity",exact:true})).toHaveCount(0);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=opportunities");
+  await page.getByRole("button",{name:"New opportunity",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New opportunity",exact:true});
+  await dialog.getByLabel("Opportunity name *",{exact:true}).fill("Unsaved");
+  expect(await dialog.locator(".creation-body").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  page.once("dialog",prompt=>prompt.dismiss());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog.getByLabel("Opportunity name *",{exact:true})).toHaveValue("Unsaved");
+  page.once("dialog",prompt=>prompt.accept());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
