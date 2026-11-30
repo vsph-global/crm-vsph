@@ -7,6 +7,7 @@ test('authenticated dashboard consumes overview, persists real API actions and a
   const updates=[];
   const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,PATCH,PUT,OPTIONS','access-control-allow-headers':'authorization,content-type'};
   await page.addInitScript(()=>{localStorage.setItem('vsph_auth_token','mock-token');localStorage.setItem('vsph_user_role','SALES');localStorage.setItem('vsph_user_name','Live Tester');});
+  await page.route('**/api/**',route=>route.fulfill({status:404,json:{success:false,message:'Unmocked API route'},headers}));
   await page.route('**/api/dashboard/overview',route=>route.fulfill({json:{success:true,data:sample},headers}));
   await page.route('**/api/tasks/task-1',async route=>{
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});

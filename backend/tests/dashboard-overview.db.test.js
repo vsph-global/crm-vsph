@@ -8,10 +8,10 @@ import { signSessionToken } from "../src/lib/session.js";
 
 const requested=process.env.RUN_DB_TESTS==="1";
 const local=["localhost","127.0.0.1","::1"].includes(process.env.DATABASE_HOST);
-const isolated=/^crm_dashboard_test(?:_[a-z0-9]+)?$/i.test(process.env.DATABASE_NAME||"");
+const isolated=/^(?:crm_dashboard_test(?:_[a-z0-9]+)?|crm_release_test)$/i.test(process.env.DATABASE_NAME||"");
 process.env.AUTH_TOKEN_SECRET||="dashboard-overview-local-test-secret-32";
 test("authenticated overview uses actual MySQL rows, enforces tenant and VIEW scope, persists target",{skip:!requested},async()=>{
-  assert.ok(local&&isolated,"Refusing DB test: use loopback and an isolated crm_dashboard_test database.");
+  assert.ok(local&&isolated,"Refusing DB test: use loopback and an isolated crm_dashboard_test or crm_release_test database.");
   const stamp=Date.now(),tenants=[];
   let server;
   try{
