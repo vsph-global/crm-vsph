@@ -34,7 +34,7 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Evidence and review
 - Baseline/implementation revision: d73137740f51d53ebf48be0e39690aabfd8fb268
-- Checks: New helper and browser tests to verify; no integrated runtime execution yet.
+- Checks: Isolated Node v22.16.0 helper suite 3/3 PASS (Asia/Kolkata); reconstructed source and test verified against committed Git blob hashes 05fd801aa52db39141ffedcc0e98ebb1270886ad and 077d9ef233aac3ba066b8c04d73612e4e3ee0638. Build, lint, fixture and browser NOT RUN: git ls-remote failed DNS resolution for github.com. No red/green baseline executed.
 - Acceptance evidence: standalone shared instant composer used by Tasks, TaskDetailView and ProjectDetailView; dashboard New Task link still routes to Tasks. Existing contact-specific editor and reschedule/work-state paths preserved, not migrated; standalone uses same local date/time semantics and omits unchanged edit fields to preserve precise deadlines/audit history. Employee creation omits assignment/status/progress (server defaults); admin must choose employee rather than unsupported self-assignment; organization owner can self-assign and select existing permitted roles. No backend changes.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
