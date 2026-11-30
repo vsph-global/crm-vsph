@@ -1,6 +1,6 @@
 # CRM-015 — Campaign instant creation
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted contact foundation; independent review pending
 - Owner/session: Creation experience implementation session
@@ -42,3 +42,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Remaining work/blockers: Verify CRM-014 and CRM-015 locally, including campaign detail edit entry and integrated regression. Existing campaign controller does not explicitly validate owner tenant membership; record for separate security review, not modified in this UI slice.
 - Next authorized action: Run project and campaign gates, then continue to CRM-016.
 - Updated: 2026-11-30
+
+## Maintainer verification — d731377
+User local output: build PASS (846.26 kB warning), project/campaign scoped lint PASS, project 3/3, campaign 3/3, fixture 24/24 PASS. Full browser 61/62; all six project/campaign cases PASS. Contact quick-create case timed out before opening dialog; focused repeat 5/5 PASS, original trace cleared by rerun. Root cause unconfirmed; full regression required at release. Independent review pending.

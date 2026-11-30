@@ -291,6 +291,7 @@ const Tasks = () => {
                               <button
                                 className="btn-icon"
                                 title="Edit"
+                                aria-label={"Edit "+(task.task_subject||"task")}
                                 onClick={(e) => { e.stopPropagation(); setTaskToEdit(task); setIsAddModalOpen(true); }}
                               >
                                 <Edit2 size={16} />

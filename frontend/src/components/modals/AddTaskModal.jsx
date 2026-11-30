@@ -1,305 +1,84 @@
-import React, { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import {useEffect,useRef,useState} from "react";
+import {Loader2} from "lucide-react";
 import Button from "../ui/Button";
-import Modal from "../ui/Modal";
-import { api } from "../../utils/api";
-import { canManageOrganization, currentOrgRole } from "../../utils/modules";
+import CreationSurface from "../ui/CreationSurface";
+import {api} from "../../utils/api";
+import {currentOrgRole,canManageOrganization} from "../../utils/modules";
+import {readSessionValue} from "../../utils/session.js";
+import {assignableTaskUser} from "../contact/contactMotionUtils.js";
+import {taskDraft,taskErrors,taskPayload} from "../task/taskCreationUtils.js";
 import toast from "react-hot-toast";
 
-const STATUSES = ["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"];
-
-const AddTaskModal = ({ isOpen, onClose, onSuccess, taskToEdit }) => {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [ownerName, setOwnerName] = useState("");
-  const [ownerId, setOwnerId] = useState("");
-  const [users, setUsers] = useState([]);
-
-  const isEmployee = currentOrgRole() === "EMPLOYEE";
-  const canAssignOthers = canManageOrganization();
-
-  const defaultFormData = {
-    task_subject: "",
-    task_description: "",
-    task_priority: "NORMAL",
-    task_due_date: "",
-    task_status: "TODO",
-    task_progress: 0,
-  };
-
-  const [formData, setFormData] = useState(defaultFormData);
-
-  useEffect(() => {
-    if (taskToEdit) {
-      setFormData({
-        ...defaultFormData,
-        task_subject: taskToEdit.task_subject || "",
-        task_description: taskToEdit.task_description || "",
-        task_priority: taskToEdit.task_priority || "NORMAL",
-        task_status: taskToEdit.task_status || "TODO",
-        task_progress: taskToEdit.task_progress || 0,
-        task_due_date: taskToEdit.task_due_date
-          ? new Date(taskToEdit.task_due_date).toISOString().split("T")[0]
-          : "",
-      });
-      setOwnerId(taskToEdit.task_user_fk || "");
-      setOwnerName(taskToEdit.user?.user_name || "Unknown");
-    } else {
-      setFormData(defaultFormData);
-      setOwnerId("");
-      setOwnerName("");
-    }
-  }, [taskToEdit, isOpen]);
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const res = await api.get("/api/users?limit=100");
-        if (res.success) {
-          // Admins can only assign work to employees; the owner may also
-          // assign to other admins.
-          const assignable = res.data.filter((user) => {
-            if (user.user_role === "SUPER_ADMIN" || user.user_is_tenant_owner) return false;
-            if (user.user_role === "ADMIN") return currentOrgRole() === "ORG_SUPER_ADMIN";
-            return true;
-          });
-          setUsers(assignable);
-        }
-      } catch (err) {
-        console.error("Failed to fetch users:", err);
-      }
-    };
-    if (isOpen) fetchUsers();
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-
-    try {
-      if (!formData.task_subject.trim()) {
-        toast.error("Task subject is required.");
-        setLoading(false);
-        return;
-      }
-
-      const payload = {
-        ...formData,
-        task_progress: Number(formData.task_progress) || 0,
-        task_user_fk: ownerId || undefined,
-      };
-
-      let response;
-      if (taskToEdit) {
-        response = await api.put(`/api/tasks/${taskToEdit.task_id}`, payload);
-      } else {
-        response = await api.post("/api/tasks", payload);
-      }
-
-      if (response.success) {
-        toast.success(taskToEdit ? "Task updated!" : "Task created!");
-        onSuccess();
-        onClose();
-      } else {
-        toast.error(response.message || "Failed to save.");
-        setError(response.message || "Failed to save.");
-      }
-    } catch (err) {
-      toast.error(err.message || "An error occurred.");
-      setError(err.message || "An error occurred.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const footerActions = (
-    <>
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={onClose}
-        className="text-vsph-navy hover:bg-vsph-grey"
-      >
-        Cancel
-      </Button>
-      <Button
-        type="submit"
-        form="add-task-form"
-        variant="primary"
-        disabled={loading}
-        className="min-w-[120px]"
-      >
-        {loading ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
-        {loading ? "Saving..." : "Save Task"}
-      </Button>
-    </>
-  );
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={taskToEdit ? "Edit Task" : "Add New Task"}
-      widthClass="w-[40vw]"
-      footer={footerActions}
-    >
-      <form id="add-task-form" onSubmit={handleSubmit} noValidate>
-        {error && (
-          <div className="m-6 mb-0 p-3 bg-rose-50 text-rose-700 text-sm rounded-lg border border-rose-100">
-            {error}
-          </div>
-        )}
-
-        <div className="space-y-6 p-6 max-h-[70vh] overflow-y-auto">
-          <div className="bg-vsph-grey p-6 rounded-lg border border-slate-200">
-            <h3 className="text-sm font-semibold text-vsph-navy mb-4 pb-2 border-b border-slate-200 flex items-center gap-2">
-              <span className="w-1.5 h-4 bg-vsph-core-blue rounded-full"></span>
-              Task Details
-            </h3>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Subject *
-                </label>
-                <input
-                  type="text"
-                  name="task_subject"
-                  required
-                  value={formData.task_subject}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue focus-visible:border-vsph-core-blue"
-                  placeholder="e.g. Follow up with client"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Description
-                </label>
-                <textarea
-                  name="task_description"
-                  value={formData.task_description}
-                  onChange={handleChange}
-                  rows="3"
-                  className="w-full px-4 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue focus-visible:border-vsph-core-blue resize-none"
-                  placeholder="Enter task description..."
-                ></textarea>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Priority
-                  </label>
-                  <select
-                    name="task_priority"
-                    value={formData.task_priority}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
-                  >
-                    <option value="NORMAL">Normal</option>
-                    <option value="HIGH">High</option>
-                    <option value="LOW">Low</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Due date
-                  </label>
-                  <input
-                    type="date"
-                    name="task_due_date"
-                    value={formData.task_due_date}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
-                  />
-                </div>
-              </div>
-
-              {!isEmployee && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      Status
-                    </label>
-                    <select
-                      name="task_status"
-                      value={formData.task_status}
-                      onChange={handleChange}
-                      className="w-full px-4 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
-                    >
-                      {STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status.replace(/_/g, " ")}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      Progress %
-                    </label>
-                    <input
-                      type="number"
-                      name="task_progress"
-                      min="0"
-                      max="100"
-                      value={formData.task_progress}
-                      onChange={handleChange}
-                      className="w-full px-4 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {canAssignOthers ? (
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Assigned to
-                  </label>
-                  <select
-                    value={ownerId}
-                    onChange={(e) => {
-                      const user = users.find((u) => u.user_id === e.target.value);
-                      if (user) {
-                        setOwnerId(user.user_id);
-                        setOwnerName(user.user_name);
-                      }
-                    }}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
-                  >
-                    <option value="">Assign to me</option>
-                    {users.map((u) => (
-                      <option key={u.user_id} value={u.user_id}>
-                        {u.user_name} {u.user_role === "ADMIN" ? "(Admin)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {currentOrgRole() === "ORG_SUPER_ADMIN"
-                      ? "You can assign tasks to admins and employees of your organization."
-                      : "Admins can assign tasks to employees."}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500">
-                  This task will be assigned to you as a personal task. You can update its progress from the task page.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </form>
-    </Modal>
-  );
-};
-
-export default AddTaskModal;
+const statuses=["TODO","IN_PROGRESS","BLOCKED","COMPLETED"];
+const priorities=["NORMAL","HIGH","LOW"];
+const label=value=>value.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
+function TaskForm({isOpen,onClose,onSuccess,taskToEdit}){
+  const role=currentOrgRole(),actor=readSessionValue("vsph_user_id")||"",manager=canManageOrganization();
+  const [draft,setDraft]=useState(()=>taskDraft(taskToEdit,role,actor));
+  const initial=useRef(JSON.stringify(draft)),lock=useRef(false);
+  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[errors,setErrors]=useState({});
+  const [users,setUsers]=useState([]),[lookup,setLookup]=useState("loading"),[attempt,setAttempt]=useState(0);
+  useEffect(()=>{
+    if(!manager)return;
+    let active=true;
+    api.get("/api/users?limit=100").then(result=>{
+      if(!result.success||!Array.isArray(result.data))throw Error("Assignees unavailable");
+      if(active){setUsers(result.data.filter(user=>assignableTaskUser(user,role,taskToEdit?.tenant_fk)));setLookup("ready");}
+    }).catch(()=>{if(active)setLookup("error");});
+    return ()=>{active=false;};
+  },[manager,role,taskToEdit?.tenant_fk,attempt]);
+  function change(key,value){setDraft(prev=>({...prev,[key]:value}));setErrors(prev=>({...prev,[key]:undefined}));}
+  function close(){if(lock.current||busy)return;if(initial.current!==JSON.stringify(draft)&&!window.confirm("Discard unsaved task changes?"))return;onClose();}
+  async function submit(event){
+    event.preventDefault();if(lock.current||busy)return;
+    const invalid=taskErrors(draft,role);
+    setErrors(invalid);setError("");
+    if(Object.keys(invalid).length){document.getElementById("task-field-"+Object.keys(invalid)[0])?.focus();return;}
+    if(taskToEdit&&role==="EMPLOYEE"){setError("Use the task work-state or reschedule controls to update this task.");return;}
+    lock.current=true;setBusy(true);
+    try{
+      const payload=taskPayload(draft,taskToEdit,role,actor);
+      if(taskToEdit&&!Object.keys(payload).length){onClose();return;}
+      const result=taskToEdit?await api.put("/api/tasks/"+taskToEdit.task_id,payload):await api.post("/api/tasks",payload);
+      if(!result.success){setError(result.message||"Could not save task.");return;}
+      toast.success(taskToEdit?"Task updated!":"Task created!");onSuccess();onClose();
+    }catch(err){setError(err.message||"Could not save task.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  const field=(name,title,type="text",extra={})=><div className="creation-field"><label htmlFor={"task-field-"+name}>{title}</label>
+    <input id={"task-field-"+name} name={name} type={type} value={draft[name]} onChange={e=>change(name,e.target.value)}
+      aria-required={name==="task_subject"||undefined} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name]?"task-error-"+name:undefined}
+      data-creation-initial-focus={name==="task_subject"?"":undefined} {...extra}/>
+    {errors[name]&&<p role="alert" id={"task-error-"+name}>{errors[name]}</p>}
+  </div>;
+  const choice=(name,title,values)=><div className="creation-field"><label htmlFor={"task-field-"+name}>{title}</label><select id={"task-field-"+name} value={draft[name]} onChange={e=>change(name,e.target.value)}>{values.map(value=><option key={value} value={value}>{label(value)}</option>)}</select></div>;
+  const assignee=draft.task_user_fk;
+  return <CreationSurface isOpen={isOpen} busy={busy} variant="instant" onClose={close} title={taskToEdit?"Edit task":"New task"}
+    footer={<><Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancel</Button><Button type="submit" form="add-task-form" disabled={busy}>{busy?<><Loader2 size={16} className="animate-spin mr-2"/>Saving...</>:taskToEdit?"Save task":"Create task"}</Button></>}>
+    <form id="add-task-form" onSubmit={submit} noValidate>
+      {error&&<div role="alert" className="creation-account-error">{error}</div>}
+      <fieldset disabled={busy} inert={busy||undefined} className="creation-quick-fields account-creation-fields task-creation-fields">
+        {field("task_subject","Subject *","text",{placeholder:"e.g. Follow up with client"})}
+        <div className="creation-field"><label htmlFor="task-field-task_description">Description</label><textarea id="task-field-task_description" rows={3} value={draft.task_description} onChange={e=>change("task_description",e.target.value)}/></div>
+        {choice("task_priority","Priority",priorities)}
+        {field("task_due_date","Due date and time","datetime-local")}
+        {manager?<div className="creation-field"><label htmlFor="task-field-task_user_fk">Assigned to</label>
+          <select id="task-field-task_user_fk" value={assignee} disabled={lookup!=="ready"} aria-invalid={Boolean(errors.task_user_fk)} aria-describedby={errors.task_user_fk?"task-error-task_user_fk":undefined} onChange={e=>change("task_user_fk",e.target.value)}>
+            <option value="" disabled>Choose an employee</option>
+            {role==="ORG_SUPER_ADMIN"&&actor&&<option value={actor}>Assign to me</option>}
+            {assignee&&!(role==="ORG_SUPER_ADMIN"&&assignee===actor)&&!users.some(u=>u.user_id===assignee)&&<option value={assignee}>{taskToEdit?.user?.user_name||"Current assignee"}</option>}
+            {users.filter(u=>!(role==="ORG_SUPER_ADMIN"&&u.user_id===actor)).map(u=><option key={u.user_id} value={u.user_id}>{u.user_name}{u.user_role==="ADMIN"?" (Admin)":""}</option>)}
+          </select>
+          {errors.task_user_fk&&<p id="task-error-task_user_fk" role="alert">{errors.task_user_fk}</p>}
+          {lookup==="loading"&&<span role="status" className="creation-help">Loading assignees…</span>}
+          {lookup==="error"&&<div className="creation-lookup-error"><span role="status">Assignees unavailable. Current selection retained.</span><button type="button" onClick={()=>{setLookup("loading");setAttempt(a=>a+1);}}>Retry assignees</button></div>}
+        </div>:<span className="creation-help">This task will be assigned to you.</span>}
+        {role!=="EMPLOYEE"&&<div className="creation-field-row">{choice("task_status","Status",statuses)}{field("task_progress","Progress %","number",{min:0,max:100,step:1})}</div>}
+      </fieldset>
+    </form>
+  </CreationSurface>;
+}
+export default function AddTaskModal(props){
+  if(!props.isOpen)return null;
+  return <TaskForm key={props.taskToEdit?.task_id||"new"} {...props}/>;
+}

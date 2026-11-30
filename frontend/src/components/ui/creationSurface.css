@@ -100,3 +100,6 @@
 .creation-surface[data-variant="instant"] .creation-shell {height:auto;max-height:calc(100dvh - 32px);}
 @keyframes creation-instant-enter {from{transform:translateY(6px);opacity:.7;}to{transform:translateY(0);opacity:1;}}
 @media(prefers-reduced-motion:reduce){.creation-surface[data-variant="instant"]{animation:none;}}
+
+.creation-surface[data-variant="instant"]:has(.task-creation-fields){width:min(calc(100vw - 32px),520px);}
+.task-creation-fields{gap:14px;}

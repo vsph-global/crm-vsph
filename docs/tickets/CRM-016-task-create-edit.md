@@ -1,10 +1,10 @@
 # CRM-016 — Task composer and task edit parity
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation, independent review pending
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / d73137740f51d53ebf48be0e39690aabfd8fb268
 - Risk: standard
 
 ## Objective
@@ -33,13 +33,13 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. 
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: d73137740f51d53ebf48be0e39690aabfd8fb268
+- Checks: New helper and browser tests to verify; no integrated runtime execution yet.
+- Acceptance evidence: standalone shared instant composer used by Tasks, TaskDetailView and ProjectDetailView; dashboard New Task link still routes to Tasks. Existing contact-specific editor and reschedule/work-state paths preserved, not migrated; standalone uses same local date/time semantics and omits unchanged edit fields to preserve precise deadlines/audit history. Employee creation omits assignment/status/progress (server defaults); admin must choose employee rather than unsupported self-assignment; organization owner can self-assign and select existing permitted roles. No backend changes.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Verify role variants, create/edit, due-date preservation, existing contact task editor and project-detail entry, then independent review.
+- Next authorized action: Run verification gates before CRM-017.
 - Updated: 2026-11-30

@@ -1,6 +1,6 @@
 # CRM-014 — Project compact panel
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation, verified bae73e5; independent review pending
 - Owner/session: Creation experience implementation session
@@ -44,3 +44,6 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Updated: 2026-11-30
 
 Maintainer approved visual direction and requested next slice. No new project test logs supplied; retain IN_PROGRESS pending full runtime checks.
+
+## Maintainer verification — d731377
+User local output: build PASS (846.26 kB warning), project/campaign scoped lint PASS, project 3/3, campaign 3/3, fixture 24/24 PASS. Full browser 61/62; all six project/campaign cases PASS. Contact quick-create case timed out before opening dialog; focused repeat 5/5 PASS, original trace cleared by rerun. Root cause unconfirmed; full regression required at release. Independent review pending.
