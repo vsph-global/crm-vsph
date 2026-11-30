@@ -1,3 +1,4 @@
+import { resolveCampaignOwner } from "../lib/campaignOwnership.js";
 import { prisma } from "../lib/prisma.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 
@@ -60,11 +61,13 @@ export const createCampaign = async (req, res) => {
       return res.status(400).json({ success: false, message: "No tenant context for this campaign" });
     }
 
+    const owner = await resolveCampaignOwner(prisma, tenantId, req.body?.campaign_user_fk);
+    if (!owner.ok) return res.status(400).json({success:false,message:"Select a campaign owner from this organization."});
     const campaign = await prisma.campaign.create({
       data: {
         tenant_fk: tenantId,
         campaign_name: name,
-        campaign_user_fk: req.body?.campaign_user_fk || null,
+        campaign_user_fk: owner.owner,
       },
     });
 
@@ -126,12 +129,16 @@ export const updateCampaign = async (req, res) => {
       return res.status(400).json({ success: false, message: "Campaign name is required" });
     }
 
+    const existing = await prisma.campaign.findFirst({where:{campaign_id:id,...getTenantFilter(req)},select:{tenant_fk:true}});
+    if (!existing) return res.status(404).json({success:false,message:"Campaign not found"});
+    const owner = req.body.campaign_user_fk === undefined ? null : await resolveCampaignOwner(prisma, existing.tenant_fk, req.body.campaign_user_fk);
+    if (owner && !owner.ok) return res.status(400).json({success:false,message:"Select a campaign owner from this organization."});
     const campaign = await prisma.campaign.update({
-      where: { campaign_id: id, ...getTenantFilter(req) },
+      where: { campaign_id: id, tenant_fk:existing.tenant_fk, ...getTenantFilter(req) },
       data: {
         campaign_name: name,
         ...(req.body.campaign_user_fk !== undefined
-          ? { campaign_user_fk: req.body.campaign_user_fk || null }
+          ? { campaign_user_fk: owner.owner }
           : {}),
       },
     });

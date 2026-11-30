@@ -1,3 +1,4 @@
+import { writeTemplate } from "../lib/templateWrites.js";
 import { prisma } from "../lib/prisma.js";
 import { prepareContactEmail } from "../lib/contact-email.js";
 import { sendMail, senderBlockedReason } from "../services/email.service.js";
@@ -95,17 +96,8 @@ export const createEmailTemplate = async (req, res) => {
 
     const tenantId = req.user.tenantFk;
 
-    // If marking as default, unset other defaults for this tenant.
-    if (is_default) {
-      await prisma.email_template.updateMany({
-        where: { tenant_fk: tenantId, is_default: true },
-        data: { is_default: false },
-      });
-    }
-
-    const template = await prisma.email_template.create({
+    const template = await writeTemplate(prisma, tenantId, {
       data: {
-        tenant_fk: tenantId,
         name: String(name).trim(),
         subject: String(subject).trim(),
         body_html: String(body_html).trim(),
@@ -116,7 +108,8 @@ export const createEmailTemplate = async (req, res) => {
 
     return res.status(201).json({ success: true, message: "Template created.", data: template });
   } catch (error) {
-    console.error("Create email template failed:", error);
+    if(error.status===404)return res.status(404).json({success:false,message:error.message});
+    console.error("Create email template failed:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Server Error" });
   }
 };
@@ -144,22 +137,8 @@ export const updateEmailTemplate = async (req, res) => {
     const { id } = req.params;
     const { name, subject, body_html, body_text, is_default } = req.body || {};
 
-    const template = await prisma.email_template.findFirst({
-      where: { email_template_id: id, tenant_fk: req.user.tenantFk },
-    });
-    if (!template) {
-      return res.status(404).json({ success: false, message: "Template not found." });
-    }
-
-    if (is_default) {
-      await prisma.email_template.updateMany({
-        where: { tenant_fk: req.user.tenantFk, is_default: true },
-        data: { is_default: false },
-      });
-    }
-
-    const updated = await prisma.email_template.update({
-      where: { email_template_id: id },
+    const updated = await writeTemplate(prisma, req.user.tenantFk, {
+      id,
       data: {
         ...(name !== undefined ? { name: String(name).trim() } : {}),
         ...(subject !== undefined ? { subject: String(subject).trim() } : {}),
@@ -171,7 +150,8 @@ export const updateEmailTemplate = async (req, res) => {
 
     return res.status(200).json({ success: true, message: "Template updated.", data: updated });
   } catch (error) {
-    console.error("Update email template failed:", error);
+    if(error.status===404||error.code==="P2025")return res.status(404).json({success:false,message:"Template not found."});
+    console.error("Update email template failed:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Server Error" });
   }
 };

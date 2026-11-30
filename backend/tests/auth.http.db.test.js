@@ -186,6 +186,21 @@ test("login, spoofing, expiry, revocation, tenant isolation and role boundaries"
     assert.equal((await prisma.user.findUnique({ where: { user_id: adminA.user_id } })).user_role, "ADMIN");
     assert.equal((await prisma.user.findUnique({ where: { user_id: userB.user_id } })).tenant_fk, tenantB.tenant_id);
 
+    // Credential and ownership regressions. No live transport: direct creation is not exercised here.
+    const ownerPath = `/api/tenants/${tenantA.tenant_id}/users/${adminA.user_id}`;
+    assert.equal((await write("PUT",ownerPath,platformAuth,{user_role:"USER"})).status,400);
+    assert.equal((await write("PUT",ownerPath,platformAuth,{user_status:false})).status,400);
+    assert.equal((await write("DELETE",ownerPath,platformAuth)).status,400);
+    const safeUpdate = await write("PUT",ownerPath,platformAuth,{user_name:"Admin A"});
+    assert.equal(safeUpdate.status,200);
+    assert.equal(Object.hasOwn((await safeUpdate.json()).data,"user_password"),false);
+    assert.equal((await write("POST","/api/invitations",employeeAuth,{})).status,403);
+    assert.equal((await write("POST","/api/invitations/reissue",employeeAuth,{})).status,403);
+    assert.equal((await write("POST","/api/invitations",auth,{email:adminA.user_email,role:"USER"})).status,409);
+    assert.equal((await write("POST","/api/organization/employees/invite",auth,{email:adminA.user_email,role:"USER"})).status,409);
+    assert.equal((await write("POST","/api/campaigns",auth,{campaign_name:"Denied owner",campaign_user_fk:userB.user_id})).status,400);
+    assert.equal((await write("POST","/api/campaigns",platformAuth,{tenant_fk:tenantA.tenant_id,campaign_name:"Denied platform owner",campaign_user_fk:platform.user_id})).status,400);
+
     // A client-supplied identity header is ignored.
     const spoofed = await usersRequest(base, { "x-user-id": adminA.user_id });
     assert.equal(spoofed.status, 401);
