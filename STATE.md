@@ -10,12 +10,12 @@ Approved 2026-11-30. Fork branch created directly from upstream main ee9acfaa78c
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-003](docs/tickets/CRM-003-contacts-workspace-foundation.md) | IN_PROGRESS | Initial listing implementation; local and browser verification pending |
+| [CRM-003](docs/tickets/CRM-003-contacts-workspace-foundation.md) | IN_PROGRESS | Initial listing implementation; four new listing utility tests PASS in isolated Node 22 harness; integration verification pending |
 | [CRM-004](docs/tickets/CRM-004-contacts-discovery.md) | BLOCKED | Verify CRM-003 |
 | [CRM-005](docs/tickets/CRM-005-contacts-outreach-context.md) | BLOCKED | Verify CRM-004 and task visibility |
 | [CRM-006](docs/tickets/CRM-006-contacts-selection-export.md) | BLOCKED | Verify CRM-003 |
 
-No backend or migration changes, independent review, PR or deployment. Local git fetch unavailable (DNS failure); build, lint and browser tests NOT RUN. Existing dashboard and login evidence below is historical; upstream merge verified in Git, hosted deployment not verified.
+No backend or migration changes, independent review, PR or deployment. Local git fetch unavailable (DNS failure); build, lint and browser tests NOT RUN. Listing utility tests 4/4 PASS on exact committed blobs ae36fb9f and 6da5593d (verified via git hash-object); no full project runtime available. Existing dashboard and login evidence below is historical; upstream merge verified in Git, hosted deployment not verified.
 
 ## Dashboard redesign (merged upstream; historical evidence)
 

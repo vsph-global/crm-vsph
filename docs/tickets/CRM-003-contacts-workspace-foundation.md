@@ -34,12 +34,12 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 
 ## Evidence and review
 - Baseline: ee9acfaa78c38a218c47c9b30b69916b7d8140d4
-- Checks: NOT RUN — remote connector only; local git cannot resolve github.com in this environment.
+- Checks: Node 22.16.0 isolated harness, node --test tests/contact-list.test.mjs: PASS (4/4). Both source and test git hash-object values matched committed blobs ae36fb9f43f6ac55e1e93c09a20470cde26bb844 and 6da5593d7e3d200aecd6c475e59c256068022b86. Full Vite build, lint, existing regression and browser checks: NOT RUN (local git cannot resolve github.com).
 - Acceptance evidence: Initial source implementation staged; runtime validation pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Run new listing unit tests, lint/build/browser suite and manual QA; reconcile findings before review.
+- Remaining work/blockers: Run lint/build/browser suite and manual QA; reconcile findings before review.
 - Next authorized action: Verify foundation and resolve regressions.
 - Updated: 2026-11-30
