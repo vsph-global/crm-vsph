@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../utils/api";
+import toast from "react-hot-toast";
 import { Layers, Users, Calendar, Edit2, MoreHorizontal } from "lucide-react";
 import Button from "./ui/Button";
 import AddTaskModal from "./modals/AddTaskModal";
@@ -16,6 +17,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
   const [activeTab, setActiveTab] = useState("Details");
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [deleting,setDeleting]=useState(false);
 
   useEffect(() => {
     if (isOpen && projectId) {
@@ -92,14 +94,16 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
                         )}
                         {canDelete && (
                           <button
-                            onClick={() => {
-                              if (window.confirm(`Delete project "${projData.project_name}"?`)) {
-                                api.post("/api/projects/delete", { ids: [projectId] }).then((res) => {
-                                  if (res.success) {
-                                    onClose();
-                                  }
-                                });
-                              }
+                            disabled={deleting}
+                            onClick={async () => {
+                              if(deleting||!window.confirm(`Delete project "${projData.project_name}"?`))return;
+                              setDeleting(true);
+                              try{
+                                const response=await api.post("/api/projects/delete",{ids:[projectId]});
+                                if(response?.success&&response.deletedCount===1){toast.success("Project deleted");onClose();}
+                                else{toast.error("Deletion could not be confirmed. Returning to refreshed list.");onClose();}
+                              }catch{toast.error("Could not confirm deletion. Please try again.");}
+                              finally{setDeleting(false);}
                             }}
                             className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                           >

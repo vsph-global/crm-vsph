@@ -142,23 +142,23 @@ export const updateProject = async (req, res) => {
   }
 };
 
-// DELETE /api/projects
+// POST /api/projects/delete (legacy route)
 export const deleteProjects = async (req, res) => {
   try {
-    const { ids } = req.body;
+    const { ids } = req.body || {};
 
-    if (!Array.isArray(ids) || ids.length === 0) {
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || ids.some(id=>typeof id!=="string"||!id.trim()||id.length>191)) {
       return res.status(400).json({ success: false, message: "Please provide an array of project IDs" });
     }
 
-    await prisma.project.updateMany({
-      where: { project_id: { in: ids }, ...getTenantFilter(req) },
+    const deleted=await prisma.project.updateMany({
+      where: { project_id: { in: [...new Set(ids)] }, ...getTenantFilter(req), project_deleted_at:null },
       data: { project_deleted_at: new Date() },
     });
 
-    res.status(200).json({ success: true, message: `${ids.length} projects deleted successfully` });
+    res.status(200).json({ success: true, deletedCount:deleted.count, message: `${deleted.count} projects deleted successfully` });
   } catch (error) {
     console.error("Error deleting projects:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to delete projects" });
   }
 };

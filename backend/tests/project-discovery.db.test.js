@@ -64,6 +64,15 @@ test("projects HTTP discovery validates input and applies full tenant-scoped fil
     assert.equal((await request(full,beta.project_id,"PUT")).status,200);
     assert.equal((await prisma.project.findUnique({where:{project_id:deleted.project_id}})).project_name,"Atlas Deleted");
     for(const bad of ["context=bad","context=1&context=1","sort=invalid","status=ACTIVE&status=INACTIVE","page=0","limit=1001","dateFrom=2026-02-30","dateFrom=2026-12-01&dateTo=2026-11-01"])assert.equal((await list(reader,bad)).status,400,bad);
+    const writer=await user(a,"writer","PROJECTS:VIEW,DELETE");
+    const remove=async(actor,ids)=>{const r=await fetch(base+"/api/projects/delete",{method:"POST",headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},body:JSON.stringify({ids})});return {status:r.status,body:await r.json()};};
+    assert.equal((await remove(reader,[alpha.project_id])).status,403);
+    for(const ids of [[],[{}],[null],[" "],["x".repeat(192)],Array(1001).fill("x")])assert.equal((await remove(writer,ids)).status,400);
+    const deletedBefore=await prisma.project.findUnique({where:{project_id:deleted.project_id}});
+    const removal=await remove(writer,[alpha.project_id,alpha.project_id,deleted.project_id,foreignProject.project_id,"missing"]);
+    assert.equal(removal.status,200,JSON.stringify(removal.body));assert.equal(removal.body.deletedCount,1);
+    assert.equal((await remove(writer,[alpha.project_id])).body.deletedCount,0);assert.equal((await request(full,alpha.project_id)).status,404);
+    assert.equal((await prisma.project.findUnique({where:{project_id:deleted.project_id}})).project_deleted_at.getTime(),deletedBefore.project_deleted_at.getTime());assert.equal((await prisma.project.findUnique({where:{project_id:foreignProject.project_id}})).project_deleted_at,null);
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));
     if(tenants.length){

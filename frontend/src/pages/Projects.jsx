@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { Search, Edit2, Trash2, Layers, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle, Download } from "lucide-react";
+import { Search, Edit2, Trash2, Layers, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle } from "lucide-react";
 import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv.js";
+import ContactExport from "../components/contact/ContactExport.jsx";
 import AddProjectModal from "../components/modals/AddProjectModal";
 import ProjectDetailView from "../components/ProjectDetailView";
 import { canDoAction } from "../utils/modules";
-import { pageRange, safeSpreadsheetValue } from "../components/contact/contactListUtils.js";
-import { projectLabel, projectDateLabel, visibleProjectSelection } from "../components/project/projectListUtils.mjs";
+import { pageRange } from "../components/contact/contactListUtils.js";
+import { projectLabel, projectDateLabel, visibleProjectSelection, projectsForExport, deleteProjectIds } from "../components/project/projectListUtils.mjs";
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./projectsList.css";
@@ -23,7 +23,7 @@ const exportColumns = [
   {label:"Location",value:row=>row.project_location},
   {label:"Date",value:row=>projectDateLabel(row.project_date)},
   {label:"Status",value:row=>projectLabel(row.project_is_active)},
-].map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))}));
+];
 function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current) ref.current.indeterminate = mixed; }, [mixed]);
@@ -139,7 +139,7 @@ export default function Projects() {
         if(!active)return;
         const total = response.pagination.totalRecords;
         const last = Math.max(1,Math.ceil(total/LIMIT));
-        if(page>last){setPage(last);return;}
+        if(page>last){setSelection([]);setPage(last);return;}
         setResult({key,data:response.data,total});
       } catch {if(active)setResult({key,error:"Could not load projects. Please try again."});}
     },300);
@@ -161,14 +161,11 @@ export default function Projects() {
     if(!window.confirm(message))return;
     deleteLock.current=true;setBusy(true);
     try{
-      const response=await api.post("/api/projects/delete",{ids:targets});
-      if(!response?.success)throw Error("Delete request rejected");
-      // Legacy API does not report affected rows. Do not assert a deletion count.
-      setSelection([]);setRevision(value=>value+1);
-      toast.success("Delete request accepted. Refreshing project list.");
-    }catch{
+      const {deleted,failed}=await deleteProjectIds(targets,id=>api.post("/api/projects/delete",{ids:[id]}));
+      setSelection(previous=>visibleProjectSelection([...previous,...failed],rows).filter(id=>!deleted.includes(id)));
       setRevision(value=>value+1);
-      toast.error("Could not confirm deletion. Check the refreshed list.");
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed");
+      else toast.success(deleted.length===1?"Project deleted":deleted.length+" projects deleted");
     }finally{deleteLock.current=false;setBusy(false);}
   };
   if(viewProjectId)return <div className="pl-detail-host"><ProjectDetailView key={viewProjectId} isOpen projectId={viewProjectId} onClose={()=>{closeProject();refresh();}} onEdit={project=>{closeProject();editProject(project);}}/></div>;
@@ -177,12 +174,12 @@ export default function Projects() {
     <header className="cl-header">
       <div className="cl-heading-line"><h1 id="pl-heading">Projects</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
       <div className="cl-header-actions">
-        {canSelect&&<button type="button" className="cl-button" disabled={loading||Boolean(error)||!rows.length||busy} onClick={()=>{try{exportCsv("projects-page-"+page+".csv",rows,exportColumns);}catch{toast.error("Could not export projects.");}}}><Download size={17} aria-hidden="true"/> Export page</button>}
+        {canSelect&&<ContactExport resource="projects" rows={projectsForExport(rows,selected)} selectedCount={selected.length} page={page} columns={exportColumns} disabled={loading||Boolean(error)||!rows.length||busy}/>} 
         {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newProject}><Plus size={18} aria-hidden="true"/> New project</button>}
       </div>
     </header>
     <ProjectListFilters filters={filters} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} dateError={dateError} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search projects" placeholder="Search projects…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>}/>
-    {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteProjects(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
+    {selected.length>0&&<div className="cl-selection-bar pl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteProjects(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
       <table className="cl-table pl-table" data-selectable={canSelect} aria-label="Projects" role="table">
         <colgroup>{canSelect&&<col className="pl-check-col"/>}<col className="pl-name-col"/><col/><col/><col/>{showRelationships&&<col className="pl-relationships-col"/>}<col className="pl-status-col"/><col className="pl-actions-col"/></colgroup>
@@ -192,7 +189,7 @@ export default function Projects() {
         </tr></thead>
         <tbody role="rowgroup">
           {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading projects" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
-            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>{dateError?"Invalid date range":"Unable to load projects"}</strong><p>{error}</p>{dateError?<button type="button" className="cl-button" onClick={resetFilters}>Clear filters</button>:<button type="button" className="cl-button" onClick={refresh}>Retry</button>}</div></td></tr>:
+            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>{dateError?"Invalid date range":"Unable to load projects"}</strong><p>{error}</p>{dateError?<button type="button" className="cl-button" onClick={resetFilters}>Clear filters</button>:<button type="button" className="cl-button" onClick={()=>setRevision(value=>value+1)}>Retry</button>}</div></td></tr>:
             !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Layers size={28}/><strong>{query||filtered?"No matching projects":"No projects yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create a project to start managing delivery initiatives."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");resetFilters();}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newProject}>New project</button>}</div></td></tr>:
             rows.map(project=>{
               const id=project.project_id,name=project.project_name||"Unnamed project",checked=selected.includes(id);

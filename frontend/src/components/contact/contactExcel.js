@@ -8,6 +8,7 @@ const PKG="http://schemas.openxmlformats.org/package/2006/relationships";
 const MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const contactWidths=[18,22,24,36,45,24];
 const accountWidths=[18,38,20,28,22,22,24,18,16];
+const projectWidths=[40,20,36,22,18];
 const encoder=new TextEncoder();
 const crcTable=Uint32Array.from({length:256},(_,index)=>{
   let c=index;
@@ -87,8 +88,8 @@ const styles=XML+'<styleSheet xmlns="'+NS+'">'+
   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
 function buildListExcel(rows,columns,{selected=false,page=1,now=new Date()}={},resource){
-  const accounts=resource==="Accounts",widths=accounts?accountWidths:contactWidths;
-  const noun=accounts?"account":"contact",lastCol=String.fromCharCode(64+widths.length);
+  const accounts=resource==="Accounts",projects=resource==="Projects",widths=projects?projectWidths:accounts?accountWidths:contactWidths;
+  const noun=projects?"project":accounts?"account":"contact",lastCol=String.fromCharCode(64+widths.length);
   if(!Array.isArray(rows)||rows.length<1||rows.length>20||!Array.isArray(columns)||columns.length!==widths.length)throw new Error("Invalid list export scope.");
   const scope=selected?"Selected "+noun+"s":"Current page "+page;
   const metadata=scope+" | "+rows.length+" "+(rows.length===1?noun:noun+"s")+" | Exported "+now.toISOString().slice(0,10)+" UTC";
@@ -118,6 +119,8 @@ function buildListExcel(rows,columns,{selected=false,page=1,now=new Date()}={},r
 }
 export function buildContactExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Contacts");}
 export function buildAccountExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Accounts");}
+export function buildProjectExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Projects");}
+export function exportProjectExcel(filename,rows,columns,options){downloadExcel(filename,buildProjectExcel(rows,columns,options));}
 export function exportContactExcel(filename,rows,columns,options){downloadExcel(filename,buildContactExcel(rows,columns,options));}
 export function exportAccountExcel(filename,rows,columns,options){downloadExcel(filename,buildAccountExcel(rows,columns,options));}
 function downloadExcel(filename,bytes){

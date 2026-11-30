@@ -1,7 +1,7 @@
 // Synthetic fixtures only; every unsupported request fails closed.
 export const PROJECT_PREVIEW_SESSION={vsph_user_id:"preview-project-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createProjectsPreviewStore({empty=false,failFirst=false,relationshipAccess="all"}={}){
-  let failed=failFirst;
+export function createProjectsPreviewStore({empty=false,failFirst=false,relationshipAccess="all",failDeleteId=""}={}){
+  let failed=failFirst,deleteFailure=failDeleteId;
   let rows=empty?[]:Array.from({length:28},(_,i)=>({project_id:"preview-project-"+(i+1),project_name:["Atlas","Meridian","Horizon","Vertex"][i]||"Example project "+(i+1),project_location:["Mumbai","Delhi","Pune","Bengaluru"][i%4],project_type:i===27?null:i%2?"OUTBOUND":"INBOUND",project_is_active:i===27?null:i%5===3?"INACTIVE":"ACTIVE",project_date:i===27?null:new Date(Date.UTC(2026,10,28-i)).toISOString(),project_updated_at:new Date(Date.UTC(2026,10,28-i)).toISOString(),project_created_at:new Date(Date.UTC(2026,10,28-i)).toISOString()}));
   const ok=data=>({success:true,data:structuredClone(data)});
   async function request(method,endpoint,body){
@@ -34,7 +34,10 @@ export function createProjectsPreviewStore({empty=false,failFirst=false,relation
       const row=rows.find(row=>row.project_id===url.pathname.split("/").at(-1));if(row)return ok(row);
     }
     if(method==="POST"&&url.pathname==="/api/projects/delete"&&Array.isArray(body?.ids)){
-      rows=rows.filter(row=>!body.ids.includes(row.project_id));return {success:true};
+      if(["none","contacts","opportunities"].includes(relationshipAccess))throw Error("Delete not permitted");
+      if(deleteFailure&&body.ids.includes(deleteFailure)){deleteFailure="";throw Error("Simulated delete failure");}
+      const before=rows.length;
+      rows=rows.filter(row=>!body.ids.includes(row.project_id));return {success:true,deletedCount:before-rows.length};
     }
     throw Error("Request outside project preview scope");
   }

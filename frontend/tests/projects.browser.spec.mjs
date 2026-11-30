@@ -1,3 +1,4 @@
+import {readFile} from "node:fs/promises";
 import {test,expect} from "@playwright/test";
 const path="/dev/projects-preview?clean=1";
 test("native project listing searches from page two and resets selection",async({page})=>{
@@ -80,4 +81,30 @@ test("project relationship context respects independent grants and unavailable v
    await expect(row.locator('[aria-label="Contacts: Unavailable"]')).toBeVisible();
    expect(await page.locator(".pl-page").evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
  }
+});
+
+test("read-only project export has exact page and selected scope in both formats",async({page})=>{
+ await page.goto(path+"&readonly=1");
+ const select=page.getByRole("checkbox",{name:"Select Atlas",exact:true});await expect(select).toBeVisible();
+ await page.getByRole("button",{name:"Export page",exact:true}).click();
+ const [full]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
+ expect(full.suggestedFilename()).toBe("projects-page-1.csv");
+ const fullText=await readFile(await full.path(),"utf8");
+ expect(fullText).toContain('"Name","Type","Location","Date","Status"');expect(fullText).toContain("Atlas");expect(fullText).toContain("Meridian");expect(fullText).not.toContain("Example project 21");
+ await select.check();expect(await page.getByRole("checkbox",{name:"Select all projects on this page"}).evaluate(node=>node.indeterminate)).toBe(true);
+ await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+ const selected=page.getByRole("button",{name:"Export selected",exact:true});
+ await selected.click();await page.keyboard.press("Escape");await expect(selected).toBeFocused();await selected.click();
+ const [xlsx]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click()]);
+ expect(xlsx.suggestedFilename()).toBe("projects-selected.xlsx");
+ const bytes=await readFile(await xlsx.path());expect(bytes.readUInt32LE(0)).toBe(0x04034b50);expect(bytes.toString()).toContain("VSPH | Projects");expect(bytes.toString()).toContain("Atlas");expect(bytes.toString()).not.toContain("Meridian");
+ await selected.click();const [csv]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
+ expect(csv.suggestedFilename()).toBe("projects-selected.csv");const text=await readFile(await csv.path(),"utf8");expect(text).toContain("Atlas");expect(text).not.toContain("Meridian");
+});
+test("partial project deletion retains failed visible selection and retries",async({page})=>{
+ await page.goto(path+"&failDelete=1");await page.getByRole("checkbox",{name:"Select Atlas",exact:true}).check();await page.getByRole("checkbox",{name:"Select Meridian",exact:true}).check();
+ page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 27 projects")).toBeVisible();await expect(page.getByRole("checkbox",{name:"Select Meridian",exact:true})).toBeChecked();await expect(page.getByText("1 selected",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Atlas",exact:true})).toHaveCount(0);
+ page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 26 projects")).toBeVisible();await expect(page.getByRole("button",{name:"Meridian",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
 });
