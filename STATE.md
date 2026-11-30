@@ -57,3 +57,6 @@ No approved implementation ticket is currently ready. Do not manufacture a featu
 - Next authorized action: review the infrastructure documentation changes and confirm whether to integrate the branch.
 - After explicit approval for dashboard discovery, create a scoped spec and propose a dependency-aware ticket breakdown. Do not implement until approved.
 - When resuming, verify HEAD, worktree status, scope and ticket dependencies. Record actual results and blockers in the ticket; keep this ledger concise.
+
+### Contact feature verification follow-up (2026-11-30)
+Developer reports 101 unit tests passed, 5 database-dependent tests skipped, 0 test failures. Scoped frontend lint failed on attachment filename regex; corrected without weakening validation. Re-run frontend contact tests and scoped lint, confirm build output, run browser and isolated database regression before review/merge. No deployment authorized.

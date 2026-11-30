@@ -3,7 +3,11 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 export function validAttachmentName(name) {
   return typeof name === "string" && name.length > 0 && name.length <= 255 &&
-    name.trim() === name && name !== "." && name !== ".." && !/[\\/\x00-\x1f\x7f]/.test(name);
+    name.trim() === name && name !== "." && name !== ".." && !/[\\/]/.test(name) &&
+    !Array.from(name).some(character => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    });
 }
 
 export function addEmailAttachments(current, incoming) {

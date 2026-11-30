@@ -37,3 +37,7 @@ Backend npm test with mocked fetch, no live delivery; frontend contact suites, s
 
 ## Handoff
 Next authorized action: fetch the branch locally and execute full regression gates; review provider transport and UI. Remains IN_PROGRESS until initial integration checks are recorded. Updated: 2026-11-30.
+
+## Developer-reported local verification (2026-11-30)
+
+At the prior branch revision (developer did not print HEAD): backend npm test 64 passed, 5 database-dependent tests skipped, 0 failed; frontend workspace 15/15, preview 13/13 and motion 9/9 passed. Scoped lint failed on intentional ASCII-control regex in emailAttachments.js (no-control-regex); replaced with equivalent character-code checks and added exhaustive control-character regression coverage. Fresh post-fix lint/tests, frontend build result, browser and isolated database integration remain pending. Independent review pending.
