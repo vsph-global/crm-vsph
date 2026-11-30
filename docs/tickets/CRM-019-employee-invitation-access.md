@@ -1,10 +1,10 @@
 # CRM-019 — Employee invitations and access workflows
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) accepted foundation
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / 8d36b7ac60bbcb355edf7417514a63510566dc67
 - Risk: high
 
 ## Objective
@@ -33,13 +33,15 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. Independent security/authorization review required; never use live invitations/provisioning.
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: 8d36b7ac60bbcb355edf7417514a63510566dc67
+- Checks: Source and unit tests authored; runtime checks not yet executed.
+- Acceptance evidence: Both invitation and access editors use shared expanded native dialog with explicit live permission review, preserved USER/SALES/full grants defaults, admin effective full-access explanation, draft protection and synchronous submit lock. Existing server routes, token delivery and grant serialization unchanged. Success callbacks called once; delivery warnings retained; dev-link copy failure visible. Team UI now hides access/resend for protected targets.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Add isolated preview regressions and verify runtime/backend role tests. Independent authorization review required before integration.
+- Next authorized action: Verify CRM-017/018/019, then platform admin slice.
 - Updated: 2026-11-30
+
+Security review scope: organization routes require authentication and tenant-admin middleware; controller enforces tenant scoped lookup, owner-only ADMIN invite/management, immutable owner role and no self-demotion/deactivation. Server is authoritative. No changes to invitation tokens, passwords, delivery, tenant or authorization code. Existing full grants default retained explicitly; least-privilege default change requires product approval. Existing admin grants are stored but effective access is full. Review existing invitation-controller edge case for owner re-invite by owner separately; no backend changes in this slice.

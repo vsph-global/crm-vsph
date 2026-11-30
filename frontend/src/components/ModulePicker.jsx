@@ -35,6 +35,7 @@ const ModulePicker = ({ value = {}, onChange, disabled = false }) => {
         return (
           <div
             key={module.code}
+            role="group" aria-label={module.label+" permissions"}
             className={`rounded-lg border px-3 py-2.5 transition-colors ${
               enabled ? 'border-vsph-core-blue bg-[#F7FBFF]' : 'border-slate-200 bg-white'
             }`}

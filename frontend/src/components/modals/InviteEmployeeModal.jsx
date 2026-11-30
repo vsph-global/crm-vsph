@@ -1,141 +1,61 @@
-import { useState } from 'react'
-import { Check, Copy, Loader2 } from 'lucide-react'
-import Modal from '../ui/Modal'
-import Button from '../ui/Button'
-import ModulePicker from '../ModulePicker'
-import { CRM_MODULES, MODULE_ACTIONS, currentOrgRole, userRoleLabel } from '../../utils/modules'
-import { api } from '../../utils/api'
-
-const EMPLOYEE_ROLES = ['USER', 'SALES', 'DATA', 'PRODUCTION', 'SPONSORSHIP', 'OPERATION']
-const OWNER_ROLES = ['ADMIN', ...EMPLOYEE_ROLES]
-const DEPARTMENTS = ['SALES', 'MARKETING', 'FINANCE', 'IT', 'HUMAN_RESOURCES']
-const ALL_ACTIONS = MODULE_ACTIONS.map((a) => a.code)
-const ALL_GRANTS = Object.fromEntries(CRM_MODULES.map((m) => [m.code, [...ALL_ACTIONS]]))
-
-const empty = { name: '', email: '', role: 'USER', department: 'SALES' }
-
-const InviteEmployeeModal = ({ isOpen = true, onClose, onSaved }) => {
-  const roles = currentOrgRole() === 'ORG_SUPER_ADMIN' ? OWNER_ROLES : EMPLOYEE_ROLES
-  const [form, setForm] = useState(empty)
-  const [grants, setGrants] = useState(ALL_GRANTS)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [devLink, setDevLink] = useState('')
-  const [copied, setCopied] = useState(false)
-
-  const change = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }))
-
-  const submit = async (e) => {
-    e.preventDefault()
-    setError('')
-    setSaving(true)
-    try {
-      const res = await api.post('/api/organization/employees/invite', {
-        ...form,
-        modules: Object.keys(grants),
-        permissions: grants,
-      })
-      if (!res.success) throw new Error(res.message || 'Could not create the invitation.')
-      if (res.data?.devInvitationUrl) {
-        setDevLink(res.data.devInvitationUrl)
-      } else {
-        onSaved?.()
-        onClose()
-      }
-      onSaved?.()
-    } catch (err) {
-      setError(err.message || 'Could not create the invitation.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(devLink)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
-  const input = 'w-full px-3.5 py-2.5 border border-slate-200 rounded-lg text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue focus-visible:border-vsph-core-blue'
-  const label = 'block text-[13px] font-semibold text-[#253F60] mb-1.5'
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Invite employee"
-      widthClass="w-full max-w-xl"
-      footer={
-        <>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {devLink ? 'Close' : 'Cancel'}
-          </Button>
-          {!devLink && (
-            <Button type="submit" form="invite-employee-form" variant="primary" disabled={saving} className="min-w-[140px]">
-              {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
-              {saving ? 'Sending...' : 'Send invitation'}
-            </Button>
-          )}
-        </>
-      }
-    >
-      {devLink ? (
-        <div className="p-6 space-y-4">
-          <p className="text-sm text-slate-600">
-            Invitation created. No email provider is configured in development, so share this one-time link:
-          </p>
-          <div className="flex items-start gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <code className="text-xs break-all flex-1 text-vsph-navy">{devLink}</code>
-            <button onClick={copy} className="p-1.5 rounded text-slate-500 hover:text-vsph-core-blue shrink-0" title="Copy link">
-              {copied ? <Check size={16} className="text-emerald-500" /> : <Copy size={16} />}
-            </button>
-          </div>
-          <p className="text-xs text-slate-500">
-            The employee opens this link, sets their own password, then signs in with their email.
-          </p>
-        </div>
-      ) : (
-        <form id="invite-employee-form" onSubmit={submit} className="p-6 space-y-5">
-          {error && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-100 text-sm text-rose-700">{error}</div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div>
-              <label className={label} htmlFor="name">Full name</label>
-              <input id="name" name="name" value={form.name} onChange={change} className={input} placeholder="e.g. Priya Sharma" />
-            </div>
-            <div>
-              <label className={label} htmlFor="email">Work email *</label>
-              <input id="email" name="email" type="email" value={form.email} onChange={change} className={input} required placeholder="name@company.com" />
-            </div>
-            <div>
-              <label className={label} htmlFor="role">CRM role</label>
-              <select id="role" name="role" value={form.role} onChange={change} className={input}>
-                {roles.map((r) => <option key={r} value={r}>{userRoleLabel(r)}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={label} htmlFor="department">Department</label>
-              <select id="department" name="department" value={form.department} onChange={change} className={input}>
-                {DEPARTMENTS.map((d) => <option key={d} value={d}>{d.replace(/_/g, ' ')}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <p className={label}>Module access</p>
-            <ModulePicker value={grants} onChange={setGrants} />
-            <p className="text-xs text-slate-500 mt-2">Dashboard is always available. You can change this later.</p>
-          </div>
-
-          <p className="text-xs text-slate-500">
-            The employee receives a single-use link to set their own password. You never see or set their password.
-          </p>
-        </form>
-      )}
-    </Modal>
-  )
+import {useRef,useState} from "react";
+import {Check,Copy,Loader2} from "lucide-react";
+import CreationSurface from "../ui/CreationSurface";
+import Button from "../ui/Button";
+import ModulePicker from "../ModulePicker";
+import PermissionReview from "../team/PermissionReview";
+import {inviteRoles,allGrants,grantPayload,equalGrants} from "../team/accessDraft.js";
+import {currentOrgRole,userRoleLabel} from "../../utils/modules";
+import {api} from "../../utils/api";
+const empty={name:"",email:"",role:"USER",department:"SALES"};
+const departments=["SALES","MARKETING","FINANCE","IT","HUMAN_RESOURCES"];
+function InviteForm({isOpen,onClose,onSaved}){
+ const roles=inviteRoles(currentOrgRole());
+ const [form,setForm]=useState(empty),[grants,setGrants]=useState(allGrants),[saving,setSaving]=useState(false),[error,setError]=useState(""),[receipt,setReceipt]=useState(null),[copied,setCopied]=useState(false);
+ const lock=useRef(false);
+ const dirty=Object.keys(empty).some(key=>form[key]!==empty[key])||!equalGrants(grants,allGrants());
+ function close(){if(lock.current||saving)return;if(!receipt&&dirty&&!window.confirm("Discard unsaved invitation changes?"))return;onClose();}
+ function change(e){setForm(prev=>({...prev,[e.target.name]:e.target.value}));}
+ async function submit(e){
+  e.preventDefault();if(lock.current||receipt||!roles.includes(form.role))return;
+  if(!form.email.trim()){setError("Enter a work email.");document.getElementById("invite-email")?.focus();return;}
+  lock.current=true;setSaving(true);setError("");
+  try{
+   const res=await api.post("/api/organization/employees/invite",{...form,...grantPayload(grants)});
+   if(!res.success)throw Error(res.message||"Could not create the invitation.");
+   const warnings=Array.isArray(res.warnings)?res.warnings:[];
+   if(res.data?.devInvitationUrl||warnings.length)setReceipt({link:res.data?.devInvitationUrl||"",warnings});
+   else onClose();
+   onSaved?.();
+  }catch(err){setError(err.message||"Could not create the invitation.");}
+  finally{lock.current=false;setSaving(false);}
+ }
+ async function copy(){try{await navigator.clipboard.writeText(receipt.link);setCopied(true);setError("");}catch{setError("Could not copy the link. Select and copy it manually.");}}
+ return <CreationSurface isOpen={isOpen} expanded busy={saving} onClose={close} title="Invite employee" headerActions={<p>Identity and module access</p>}
+ footer={<><Button type="button" variant="secondary" disabled={saving} onClick={close}>{receipt?"Close":"Cancel"}</Button>{!receipt&&<Button type="submit" form="invite-employee-form" disabled={saving}>{saving?<><Loader2 size={16} className="animate-spin mr-2"/>Sending...</>:"Send invitation"}</Button>}</>}>
+ {receipt?<div className="creation-quick-fields">
+   <p role="status">Invitation created.</p>
+   {receipt.warnings.map((warning,index)=><p key={index} role="alert" className="text-sm text-amber-800">{warning}</p>)}
+   {receipt.link&&<><p className="creation-help">Development only: share this single-use link. No password is set by the administrator.</p><div className="flex gap-2 items-start min-w-0"><code className="break-all flex-1 text-xs">{receipt.link}</code><Button type="button" variant="ghost" onClick={copy} aria-label="Copy link">{copied?<Check size={16}/>:<Copy size={16}/>}</Button></div>{copied&&<p role="status">Link copied</p>}</>}
+   {error&&<p role="alert">{error}</p>}
+ </div>:<form id="invite-employee-form" onSubmit={submit}>
+ {error&&<div role="alert" className="creation-account-error">{error}</div>}
+ <fieldset disabled={saving} inert={saving||undefined} className="team-creation-layout">
+  <div className="team-creation-main">
+   <div className="creation-field"><label htmlFor="invite-name">Full name</label><input id="invite-name" name="name" data-creation-initial-focus="" value={form.name} onChange={change} placeholder="e.g. Priya Sharma"/></div>
+   <div className="creation-field"><label htmlFor="invite-email">Work email *</label><input id="invite-email" name="email" type="email" required value={form.email} onChange={change} placeholder="name@company.com"/></div>
+   <div className="creation-field-row">
+   <div className="creation-field"><label htmlFor="invite-role">CRM role</label><select id="invite-role" name="role" value={form.role} onChange={change}>{roles.map(role=><option key={role} value={role}>{userRoleLabel(role)}</option>)}</select></div>
+   <div className="creation-field"><label htmlFor="invite-department">Department</label><select id="invite-department" name="department" value={form.department} onChange={change}>{departments.map(d=><option key={d} value={d}>{d.replace(/_/g," ")}</option>)}</select></div></div>
+   <h3 className="text-sm font-semibold text-vsph-navy">Module access</h3>
+   <ModulePicker value={grants} onChange={setGrants} disabled={saving}/>
+   <p className="creation-help">The employee receives a single-use link to set their own password.</p>
+  </div>
+  <PermissionReview grants={grants} role={form.role}/>
+ </fieldset></form>}
+ </CreationSurface>;
 }
-
-export default InviteEmployeeModal
+export default function InviteEmployeeModal({isOpen=true,...props}){
+ if(!isOpen||!inviteRoles(currentOrgRole()).length)return null;
+ return <InviteForm isOpen={isOpen} {...props}/>;
+}

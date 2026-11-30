@@ -115,3 +115,12 @@
 .template-variables button:hover {background:var(--color-border-light);}
 .template-variables code {color:var(--color-vsph-core-blue);overflow-wrap:anywhere;}
 @media(max-width:760px){.template-editor {grid-template-columns:minmax(0,1fr);padding:16px;gap:16px;}.template-variables {position:static;}}
+
+.team-creation-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;padding:24px;border:0;min-width:0;margin:0;}
+.team-creation-main{display:grid;gap:16px;min-width:0;}
+.team-permission-review{display:grid;gap:12px;padding:18px;border:1px solid var(--color-border);border-radius:8px;position:sticky;top:16px;align-self:start;min-width:0;}
+.team-permission-review h3{font-size:15px;font-weight:600;color:var(--color-vsph-navy);}
+.team-permission-review p,.team-permission-review dd{font-size:12px;color:var(--color-text-secondary);overflow-wrap:anywhere;}
+.team-permission-review dl{display:grid;gap:10px;}
+.team-permission-review dt{font-size:13px;font-weight:500;color:var(--color-vsph-navy);}
+@media(max-width:760px){.team-creation-layout{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px;}.team-permission-review{position:static;}.team-creation-layout .creation-field-row{grid-template-columns:minmax(0,1fr);}}
