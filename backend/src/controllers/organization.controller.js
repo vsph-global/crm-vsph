@@ -202,11 +202,11 @@ export const resendEmployeeInvitation = async (req, res) => {
       orderBy: { created_at: "desc" },
     });
 
-    if (existingInvite && (existingInvite.invitation_role !== user.user_role || !isClientRole(existingInvite.invitation_role))) {
+    if (existingInvite && (existingInvite.invitation_role !== user.user_role || !isClientRole(existingInvite.invitation_role) || !["PENDING","EXPIRED"].includes(existingInvite.invitation_status))) {
       return res.status(409).json({success:false,message:"Invitation role changed; create a new invitation."});
     }
     const result = existingInvite
-      ? await reissueInvitation({ invitationId: existingInvite.invitation_id, tenantFk: req.user.tenantFk })
+      ? await reissueInvitation({ invitationId: existingInvite.invitation_id, tenantFk: req.user.tenantFk, invitedBy:req.user.id })
       : await createInvitation({
           tenantFk: req.user.tenantFk,
           email: user.user_email,

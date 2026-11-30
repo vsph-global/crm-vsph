@@ -36,7 +36,7 @@ function UserForm({isOpen,onClose,onSaved,tenants=[],tenantId,userToEdit}){
  const props=key=>({id:"support-"+key,name:key,value:form[key],onChange:e=>change(key,e.target.value),"aria-invalid":Boolean(errors[key]),"aria-describedby":errors[key]?"support-error-"+key:undefined});
  const fieldError=key=>errors[key]?<p role="alert" id={"support-error-"+key}>{errors[key]}</p>:null;
  const field=(key,label,type="text",extra={})=><div className="creation-field"><label htmlFor={"support-"+key}>{label}</label><input {...props(key)} type={type} {...extra}/>{fieldError(key)}</div>;
- const choice=(key,label,values)=><div className="creation-field"><label htmlFor={"support-"+key}>{label}</label><select {...props(key)} disabled={isOwner&&key==="user_role"}>{values.map(value=><option key={value} value={value}>{value.replace(/_/g," ")}</option>)}</select>{fieldError(key)}</div>;
+ const choice=(key,label,values)=><div className="creation-field"><label htmlFor={"support-"+key}>{label}</label><select {...props(key)} disabled={isOwner&&key==="user_role"&&form.user_role==="ADMIN"}>{values.map(value=><option key={value} value={value}>{value.replace(/_/g," ")}</option>)}</select>{fieldError(key)}</div>;
  return <CreationSurface isOpen={isOpen} expanded busy={saving} title={userToEdit?"Edit employee":"Create employee"} onClose={close} headerActions={<p>Platform administration · internal support</p>}
  footer={<><Button type="button" variant="secondary" disabled={saving} onClick={close}>Cancel</Button><Button type="submit" form="client-user-form" disabled={saving}>{saving?<><Loader2 size={16} className="animate-spin mr-2"/>Saving...</>:userToEdit?"Save changes":"Create employee"}</Button></>}>
  <form id="client-user-form" onSubmit={submit} noValidate>
@@ -48,8 +48,8 @@ function UserForm({isOpen,onClose,onSaved,tenants=[],tenantId,userToEdit}){
    {field("user_name","Full name *","text",{placeholder:"e.g. Priya Sharma","aria-required":true,...(fixedTenant?{"data-creation-initial-focus":""}:{})})}
    {field("user_email","Email address *","email",{"aria-required":true,placeholder:"name@company.com"})}
    {field("user_password",userToEdit?"Password (leave blank to keep)":"Password *","password",{autoComplete:"new-password","aria-required":!userToEdit,placeholder:userToEdit?"Unchanged":"Set a login password"})}
-   <div className="creation-field-row">{choice("user_role","Role",CLIENT_ROLES)}{choice("user_department","Department",Array.from(new Set([...DEPARTMENTS,form.user_department])))}</div>
-   <div className="creation-field"><label htmlFor="support-user_status">Status</label><select id="support-user_status" disabled={isOwner} value={String(form.user_status)} onChange={e=>change("user_status",e.target.value==="true")}><option value="true">Active</option><option value="false">Inactive</option></select></div>
+   <div className="creation-field-row">{choice("user_role","Role",isOwner?Array.from(new Set([form.user_role,"ADMIN"])):CLIENT_ROLES)}{choice("user_department","Department",Array.from(new Set([...DEPARTMENTS,form.user_department])))}</div>
+   <div className="creation-field"><label htmlFor="support-user_status">Status</label><select id="support-user_status" disabled={isOwner&&form.user_status} value={String(form.user_status)} onChange={e=>change("user_status",e.target.value==="true")}><option value="true">Active</option><option value="false">Inactive</option></select></div>
   </div>
   <aside className="team-permission-review" aria-label="Support review"><h3>Review employee</h3><p>{tenantLabel||"No organization selected"}</p><p>{form.user_role} · {form.user_status?"Active":"Inactive"}</p>
   {form.user_role==="ADMIN"&&<p>Administrators have full CRM access. The first administrator may become the organization owner.</p>}

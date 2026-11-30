@@ -21,7 +21,7 @@ User approved CRM-wide adaptive creation/data-entry modernization and requested 
 | [CRM-018](docs/tickets/CRM-018-template-profile-data-entry.md) | IN_REVIEW | Build/lint, helper 3/3 and focused browser 3/3 PASS at b565a99; full regression and independent review pending |
 | [CRM-019](docs/tickets/CRM-019-employee-invitation-access.md) | IN_REVIEW | Local build/lint, helper 3/3, fixture 26/26, focused browser 3/3 PASS at 8043ec1; independent review pending |
 | [CRM-020](docs/tickets/CRM-020-platform-admin-forms.md) | IN_PROGRESS | Platform support editors; isolated helper 3/3 PASS; synthetic browser, real backend checks and independent security review pending |
-| [CRM-021](docs/tickets/CRM-021-creation-release-review.md) | BLOCKED | Preflight recorded; main advanced to 3cc49c0, reconcile Accounts overlap, CRM-020/full regression and independent review pending |
+| [CRM-021](docs/tickets/CRM-021-creation-release-review.md) | BLOCKED | Security fixes committed with 5 isolated helper tests PASS; main reconciliation, full frontend/backend regression and independent review pending |
 
 Connector-only checkout; GitHub DNS unavailable in local container. No PR/merge/deploy authorized. Existing ledger entries retained.
 

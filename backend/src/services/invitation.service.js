@@ -40,7 +40,7 @@ export const createInvitation = async ({
     orderBy: { created_at: "desc" },
   });
 
-  if (pending && isInvitationUsable(pending) && reusePending) {
+  if (pending && isInvitationUsable(pending) && reusePending && pending.invitation_role===role && pending.invitation_source===source && pending.invited_by===invitedBy) {
     return { invitation: pending, token: null, reused: true };
   }
 
@@ -125,6 +125,13 @@ export const acceptInvitation = async (rawToken, password) => {
       throw err;
     }
 
+    // Old tokens must not bypass the current issuer authorization boundary.
+    if(invitation.invitation_source!=="central_provisioning"){
+      const issuer=invitation.invited_by?await tx.user.findFirst({where:{user_id:invitation.invited_by,tenant_fk:invitation.tenant_fk,user_role:"ADMIN",user_status:true,user_deleted_at:null},select:{user_is_tenant_owner:true}}):null;
+      if(!issuer||(invitation.invitation_role==="ADMIN"&&!issuer.user_is_tenant_owner)){
+        const err=new Error("This invitation is no longer authorized. Ask an administrator for a new invitation.");err.status=403;throw err;
+      }
+    }
     const email = invitation.invitation_email;
     const existing = await tx.user.findUnique({ where: { user_email: email } });
 
@@ -150,7 +157,7 @@ export const acceptInvitation = async (rawToken, password) => {
 
     const user = existing
       ? await tx.user.update({
-          where: { user_id: existing.user_id },
+          where: { user_id: existing.user_id, tenant_fk:existing.tenant_fk, user_password:existing.user_password, user_role:existing.user_role },
           data: {
             user_password: passwordHash,
             user_status: true,
@@ -176,20 +183,21 @@ export const acceptInvitation = async (rawToken, password) => {
 };
 
 /** Reissues a pending/expired invitation without creating a duplicate row. */
-export const reissueInvitation = async ({ invitationId, tenantFk, tx = prisma }) => {
+export const reissueInvitation = async ({ invitationId, tenantFk, invitedBy, tx = prisma }) => {
   const invitation = await tx.invitation.findFirst({
     where: { invitation_id: invitationId, tenant_fk: tenantFk },
   });
-  if (!invitation) return null;
+  if (!invitation || !["PENDING","EXPIRED"].includes(invitation.invitation_status)) return null;
 
   const token = generateInvitationToken();
   const updated = await tx.invitation.update({
-    where: { invitation_id: invitation.invitation_id },
+    where: { invitation_id: invitation.invitation_id, tenant_fk:tenantFk, invitation_token_hash:invitation.invitation_token_hash, invitation_status:{in:["PENDING","EXPIRED"]} },
     data: {
       invitation_token_hash: hashInvitationToken(token),
       invitation_status: "PENDING",
       invitation_expires_at: invitationExpiry(),
       invitation_accepted_at: null,
+      ...(invitedBy!==undefined?{invited_by:invitedBy}:{}),
     },
   });
   return { invitation: updated, token };

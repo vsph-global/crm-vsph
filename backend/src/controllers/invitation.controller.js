@@ -82,7 +82,7 @@ export const reissue = async (req, res) => {
     if (!owner && (prior.invitation_role === "ADMIN" || existing?.user_role === "ADMIN")) return res.status(403).json({success:false,message:"Only the organization owner may manage administrators."});
     const targetError = invitationTargetError(existing,tenantFk,prior.invitation_role,{requireMatchingRole:true});
     if (targetError || prior.invitation_status === "ACCEPTED" || prior.invitation_status === "REVOKED") return res.status(409).json({success:false,message:targetError || "Invitation cannot be reissued."});
-    const result = await reissueInvitation({ invitationId, tenantFk });
+    const result = await reissueInvitation({ invitationId, tenantFk, invitedBy:req.user.id });
     if (!result) {
       return res.status(404).json({ success: false, message: "Invitation not found." });
     }

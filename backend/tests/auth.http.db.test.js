@@ -201,6 +201,39 @@ test("login, spoofing, expiry, revocation, tenant isolation and role boundaries"
     assert.equal((await write("POST","/api/campaigns",auth,{campaign_name:"Denied owner",campaign_user_fk:userB.user_id})).status,400);
     assert.equal((await write("POST","/api/campaigns",platformAuth,{tenant_fk:tenantA.tenant_id,campaign_name:"Denied platform owner",campaign_user_fk:platform.user_id})).status,400);
 
+    const campaign = await write("POST","/api/campaigns",auth,{campaign_name:"Synthetic security campaign",campaign_user_fk:employee.user_id});
+    assert.equal(campaign.status,201);
+    const campaignId = (await campaign.json()).data.campaign_id;
+    assert.equal((await write("PUT",`/api/campaigns/${campaignId}`,auth,{campaign_name:"Denied update",campaign_user_fk:userB.user_id})).status,400);
+    assert.equal((await write("PUT",`/api/campaigns/${campaignId}`,platformAuth,{campaign_name:"Denied platform update",campaign_user_fk:userB.user_id})).status,400);
+    const unchangedCampaign=await prisma.campaign.findUnique({where:{campaign_id:campaignId}});
+    assert.equal(unchangedCampaign.campaign_user_fk,employee.user_id);
+    assert.equal((await write("PUT",`/api/campaigns/${campaignId}`,auth,{campaign_name:"Unassigned",campaign_user_fk:null})).status,200);
+
+    // The actual direct-create endpoint must never return or email credentials.
+    // Intercept every non-loopback fetch so no provider is contacted.
+    const savedFetch=globalThis.fetch, savedResendKey=process.env.RESEND_API_KEY;
+    const syntheticPassword="Synthetic-direct-password-123";
+    let notificationSeen=false;
+    try{
+      process.env.RESEND_API_KEY="synthetic-test-only";
+      globalThis.fetch=async(url,options)=>{
+        if(String(url).startsWith(base+"/"))return savedFetch(url,options);
+        assert.equal(String(url),"https://api.resend.com/emails");
+        const message=JSON.parse(options.body);
+        notificationSeen=true;
+        assert.equal(JSON.stringify(message).includes(syntheticPassword),false);
+        return new Response("{}",{status:200});
+      };
+      const direct=await write("POST",`/api/tenants/${tenantA.tenant_id}/users`,platformAuth,{user_name:"Synthetic Direct",user_email:email("direct"),user_password:syntheticPassword,user_role:"USER"});
+      assert.equal(direct.status,201);
+      assert.equal(Object.hasOwn((await direct.json()).data,"user_password"),false);
+      assert.equal(notificationSeen,true);
+    }finally{
+      globalThis.fetch=savedFetch;
+      if(savedResendKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=savedResendKey;
+    }
+
     // A client-supplied identity header is ignored.
     const spoofed = await usersRequest(base, { "x-user-id": adminA.user_id });
     assert.equal(spoofed.status, 401);
@@ -232,6 +265,7 @@ test("login, spoofing, expiry, revocation, tenant isolation and role boundaries"
       server.close(resolve);
       server.closeAllConnections?.();
     });
+    await prisma.campaign.deleteMany({where:{tenant_fk:{in:[tenantA.tenant_id,tenantB.tenant_id]}}});
     await prisma.invitation.deleteMany({ where: { tenant_fk: { in: [tenantA.tenant_id, tenantB.tenant_id] } } });
     await prisma.user.deleteMany({
       where: {
