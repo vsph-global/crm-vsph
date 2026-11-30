@@ -2,6 +2,7 @@ import { prisma } from "../lib/prisma.js";
 import { isEmail } from "../lib/onboarding.logic.js";
 import { interpolate } from "../lib/email-render.js";
 import { sendMail, senderBlockedReason } from "../services/email.service.js";
+import { validateEmailAttachments } from "../lib/email-attachments.js";
 
 const DEFAULT_COMPANY_TAGLINE = "Innovation. Technology. People.";
 
@@ -11,7 +12,7 @@ const DEFAULT_COMPANY_TAGLINE = "Innovation. Technology. People.";
  */
 export const sendContactEmail = async (req, res) => {
   try {
-    const { to, subject, body, template_id, template_vars = {} } = req.body || {};
+    const { to, subject, body, template_id, template_vars = {}, attachments } = req.body || {};
 
     const sender = req.user.email;
     const blocked = senderBlockedReason(sender);
@@ -19,6 +20,7 @@ export const sendContactEmail = async (req, res) => {
       return res.status(400).json({ success: false, message: blocked });
     }
 
+    const validatedAttachments = validateEmailAttachments(attachments);
     let finalTo = String(to || "").trim();
     let finalSubject = "";
     let finalBody = "";
@@ -81,14 +83,17 @@ export const sendContactEmail = async (req, res) => {
       text: plainTextBody,
       ...(isTemplate ? { html: finalBody } : {}),
       replyTo: sender,
+      ...(validatedAttachments.length ? { attachments: validatedAttachments } : {}),
     });
 
     return res.status(200).json({ success: true, message: "Email sent." });
   } catch (error) {
-    console.error("Send email failed:", error.message);
-    return res.status(error.status || 500).json({
+    // Provider responses can contain message or attachment data; do not echo or log them.
+    const status = error.status || 500;
+    if (status >= 500) console.error("Send contact email failed:", status);
+    return res.status(status).json({
       success: false,
-      message: error.status ? error.message : "Could not send the email.",
+      message: status === 502 ? "Email provider rejected the message. Check your attachments and try again." : error.status ? error.message : "Could not send the email.",
     });
   }
 };

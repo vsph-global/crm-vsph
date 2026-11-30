@@ -38,7 +38,7 @@ export const senderBlockedReason = (email) => {
   return null;
 };
 
-export const sendMail = async ({ from, to, subject, text, html, replyTo }) => {
+export const sendMail = async ({ from, to, subject, text, html, replyTo, attachments }) => {
   if (!process.env.RESEND_API_KEY) {
     const error = new Error("Email sending is not configured. Set RESEND_API_KEY.");
     error.status = 503;
@@ -58,6 +58,7 @@ export const sendMail = async ({ from, to, subject, text, html, replyTo }) => {
       text,
       ...(html ? { html } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(attachments?.length ? { attachments } : {}),
     }),
   });
 

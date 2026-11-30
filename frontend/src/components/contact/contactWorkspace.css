@@ -621,3 +621,16 @@
 @media(max-width:480px){.cw-contact-caution{margin-inline:16px;}}
 
 .cw-destructive { background:var(--cw-danger); border-color:var(--cw-danger); color:white; }
+
+/* Contact composer: local attachments, no upload until send. */
+.cw-attachments { display:grid; gap:8px; min-width:0; }
+.cw-attachment-heading { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:14px; font-weight:500; }
+.cw-attachment-drop { display:flex; min-height:64px; align-items:center; justify-content:center; gap:8px; padding:12px; border:1px dashed var(--cw-control-border); border-radius:6px; background:white; color:var(--cw-secondary); font-size:14px; text-align:center; transition:background-color var(--motion-fast),border-color var(--motion-fast); }
+.cw-attachment-drop strong { color:var(--cw-accent); font-weight:600; }
+.cw-attachment-drop[data-dragging="true"],.cw-attachment-drop:not(:disabled):hover { background:#e2edf4; border-color:var(--cw-accent); }
+.cw-attachment-list { display:grid; gap:6px; list-style:none; margin:0; padding:0; }
+.cw-attachment-list li { display:flex; align-items:center; gap:8px; min-width:0; padding:4px 8px; border:1px solid var(--cw-divider); border-radius:6px; }
+.cw-attachment-list li > svg { flex-shrink:0; color:var(--cw-secondary); }
+.cw-attachment-name { flex:1; min-width:0; overflow-wrap:anywhere; font-size:14px; }
+.cw-attachment-list .cw-icon { flex-shrink:0; }
+@media (prefers-reduced-motion: reduce) { .cw-attachment-drop { transition:none; } }

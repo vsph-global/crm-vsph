@@ -47,3 +47,18 @@ test("sending fails loudly when Resend is not configured", async () => {
     );
   });
 });
+
+test("contact mail forwards inline attachments to Resend, using a mock transport", async () => {
+  await withEnv({RESEND_API_KEY:"test-only"},async()=>{
+    const previous=globalThis.fetch;
+    const attachments=[{filename:"proposal.txt",content:"YQ=="}];
+    try {
+      globalThis.fetch=async(url,options)=>{
+        assert.equal(url,"https://api.resend.com/emails");
+        assert.deepEqual(JSON.parse(options.body).attachments,attachments);
+        return {ok:true};
+      };
+      assert.equal((await sendMail({from:"a@example.test",to:"b@example.test",subject:"Test",text:"Test",attachments})).delivered,true);
+    } finally {globalThis.fetch=previous;}
+  });
+});
