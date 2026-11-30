@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { clientUserSelect, protectedEmployeeError } from "../lib/employeeSecurity.js";
+import { withMembership, membershipError, revokePendingInvitations } from "../lib/membershipWrites.js";
 import { CLIENT_ROLES, isEmail, validateNewPassword } from "../lib/onboarding.logic.js";
 import { hashPassword } from "../lib/passwords.js";
 import { upsertCrmEntitlement } from "../services/entitlement.service.js";
@@ -276,29 +277,25 @@ export const createTenantUser = async (req, res) => {
       return res.status(404).json({ success: false, message: "Client not found" });
     }
 
-    const existing = await prisma.user.findUnique({ where: { user_email } });
-    if (existing) {
-      return res.status(409).json({ success: false, message: "A user with this email already exists" });
-    }
-
     const role = user_role || "ADMIN";
-    const tenantHasOwner = await prisma.user.findFirst({
-      where: { tenant_fk: id, OR: [{ user_is_tenant_owner: true }, { user_role: "ADMIN" }] },
-      select: { user_id: true },
-    });
-
-    const user = await prisma.user.create({
-      data: {
-        user_name,
-        user_email,
-        user_password: await hashPassword(user_password),
-        user_role: role,
-        user_department: user_department || "SALES",
-        user_status: user_status === undefined ? true : Boolean(user_status),
-        user_is_tenant_owner: role === "ADMIN" && !tenantHasOwner,
-        tenant_fk: id,
-      },
-      select: clientUserSelect,
+    const passwordHash = await hashPassword(user_password);
+    const user = await withMembership(prisma, id, async tx => {
+      const existing = await tx.user.findUnique({ where: { user_email } });
+      if (existing) throw membershipError(409, "A user with this email already exists");
+      const tenantHasOwner = await tx.user.findFirst({
+        where: { tenant_fk: id, OR: [{ user_is_tenant_owner: true }, { user_role: "ADMIN" }] },
+        select: { user_id: true },
+      });
+      const becomesOwner = role === "ADMIN" && !tenantHasOwner;
+      if (becomesOwner && user_status === false) throw membershipError(400, "The first administrator must be active.");
+      return tx.user.create({
+        data: {
+          user_name, user_email, user_password: passwordHash, user_role: role,
+          user_department: user_department || "SALES", user_status: user_status ?? true,
+          user_is_tenant_owner: becomesOwner, tenant_fk: id,
+        },
+        select: clientUserSelect,
+      });
     });
 
     // Notify without including credentials; normal onboarding uses single-use invitations.
@@ -317,6 +314,8 @@ export const createTenantUser = async (req, res) => {
 
     res.status(201).json({ success: true, message: "User created successfully", data: user });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    if (error.code === "P2002") return res.status(409).json({ success: false, message: "A user with this email already exists" });
     console.error("Error creating tenant user:", error.code || "write-error");
     res.status(500).json({ success: false, message: "Could not create employee." });
   }
@@ -327,24 +326,25 @@ export const updateTenantUser = async (req, res) => {
     const { id, userId } = req.params;
     const { user_name, user_email, user_password, user_role, user_department, user_status } = req.body;
 
-    const target = await prisma.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
+    const user = await withMembership(prisma, id, async tx => {
+    const target = await tx.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
     if (!target) {
-      return res.status(404).json({ success: false, message: "User not found for this client" });
+      throw membershipError(404, "User not found for this client");
     }
 
     const protectedError = protectedEmployeeError(target, req.body);
-    if (protectedError) return res.status(400).json({success:false,message:protectedError});
-    if (user_status !== undefined && typeof user_status !== "boolean") return res.status(400).json({success:false,message:"Invalid status"});
-    if (user_password) { const passwordError = validateNewPassword(user_password); if (passwordError) return res.status(400).json({success:false,message:passwordError}); }
-    if (user_email !== undefined && !isEmail(user_email)) return res.status(400).json({success:false,message:"Invalid email address"});
+    if (protectedError) throw membershipError(400, protectedError);
+    if (user_status !== undefined && typeof user_status !== "boolean") throw membershipError(400, "Invalid status");
+    if (user_password) { const passwordError = validateNewPassword(user_password); if (passwordError) throw membershipError(400, passwordError); }
+    if (user_email !== undefined && !isEmail(user_email)) throw membershipError(400, "Invalid email address");
     if (user_role !== undefined && !CLIENT_ROLES.includes(user_role)) {
-      return res.status(400).json({ success: false, message: "Invalid role for a client user" });
+      throw membershipError(400, "Invalid role for a client user");
     }
 
     if (user_email && user_email !== target.user_email) {
-      const existing = await prisma.user.findUnique({ where: { user_email } });
+      const existing = await tx.user.findUnique({ where: { user_email } });
       if (existing) {
-        return res.status(409).json({ success: false, message: "A user with this email already exists" });
+        throw membershipError(409, "A user with this email already exists");
       }
     }
 
@@ -356,10 +356,16 @@ export const updateTenantUser = async (req, res) => {
     if (user_status !== undefined) data.user_status = Boolean(user_status);
     if (user_password) data.user_password = await hashPassword(user_password);
 
-    const user = await prisma.user.update({ where: { user_id: userId, tenant_fk: id }, data, select: clientUserSelect });
+    const changed = await tx.user.update({ where: { user_id: userId, tenant_fk: id }, data, select: clientUserSelect });
+    if (user_status === false || user_password || (user_role !== undefined && user_role !== target.user_role) || (user_email !== undefined && user_email !== target.user_email)) {
+      await revokePendingInvitations(tx, id, target.user_email);
+    }
+    return changed;
+    });
 
     res.status(200).json({ success: true, message: "User updated successfully", data: user });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
     console.error("Error updating tenant user:", error.code || "write-error");
     res.status(500).json({ success: false, message: "Could not update employee." });
   }
@@ -369,18 +375,22 @@ export const deleteTenantUser = async (req, res) => {
   try {
     const { id, userId } = req.params;
 
-    const target = await prisma.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
+    await withMembership(prisma, id, async tx => {
+    const target = await tx.user.findFirst({ where: { user_id: userId, tenant_fk: id } });
     if (!target) {
-      return res.status(404).json({ success: false, message: "User not found for this client" });
+      throw membershipError(404, "User not found for this client");
     }
 
     const protectedError = protectedEmployeeError(target, {}, true);
-    if (protectedError) return res.status(400).json({success:false,message:protectedError});
-    await prisma.user.delete({ where: { user_id: userId, tenant_fk: id } });
+    if (protectedError) throw membershipError(400, protectedError);
+    await tx.user.delete({ where: { user_id: userId, tenant_fk: id } });
+    await revokePendingInvitations(tx, id, target.user_email);
+    });
 
     res.status(200).json({ success: true, message: "User deleted successfully" });
   } catch (error) {
-    console.error("Error deleting tenant user:", error);
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    console.error("Error deleting tenant user:", error.code || "write-error");
     res.status(500).json({ success: false, message: "Server Error", error: error.message });
   }
 };

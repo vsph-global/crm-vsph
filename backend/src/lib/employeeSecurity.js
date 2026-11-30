@@ -15,7 +15,7 @@ export function protectedEmployeeError(target,patch={},deleting=false){
 export function invitationTargetError(existing,tenantFk,role,{requireMatchingRole=false,allowPendingOwner=false}={}){
   if(!isClientRole(role))return "Invalid client role.";
   if(!existing)return null;
-  if(existing.user_role==="SUPER_ADMIN"||(existing.tenant_fk&&existing.tenant_fk!==tenantFk))return "This email cannot be invited.";
+  if(existing.user_deleted_at||existing.user_role==="SUPER_ADMIN"||(existing.tenant_fk&&existing.tenant_fk!==tenantFk))return "This email cannot be invited.";
   if(existing.user_password)return "This account already has credentials. Use the authorized account recovery process.";
   if(existing.user_is_tenant_owner&&(!allowPendingOwner||role!=="ADMIN"))return "The organization owner cannot be re-invited through employee management.";
   if(requireMatchingRole&&existing.user_role!==role)return "The invitation role no longer matches the account.";

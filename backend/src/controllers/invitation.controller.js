@@ -60,7 +60,8 @@ export const create = async (req, res) => {
       data: { email, role },
     });
   } catch (error) {
-    console.error("Create invitation failed:", error);
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    console.error("Create invitation failed:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Could not send invitation." });
   }
 };
@@ -101,7 +102,8 @@ export const reissue = async (req, res) => {
       message: "Invitation resent.",
     });
   } catch (error) {
-    console.error("Reissue invitation failed:", error);
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    console.error("Reissue invitation failed:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Could not resend invitation." });
   }
 };

@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { invitationTargetError } from "../lib/employeeSecurity.js";
+import { withMembership, membershipError, requireInvitationIssuer, revokePendingInvitations } from "../lib/membershipWrites.js";
 import { isClientRole, isEmail } from "../lib/onboarding.logic.js";
 import {
   parseModuleGrants,
@@ -122,12 +123,18 @@ export const inviteEmployee = async (req, res) => {
 
     let user;
     let inviteResult;
-    await prisma.$transaction(async (tx) => {
-      user = existing
+    await withMembership(prisma, req.user.tenantFk, async (tx) => {
+      const issuer = await requireInvitationIssuer(tx, req.user.tenantFk, req.user.id, role);
+      const current = await tx.user.findUnique({ where: { user_email: normalizedEmail } });
+      const currentError = invitationTargetError(current, req.user.tenantFk, role);
+      if (currentError) throw membershipError(409, currentError);
+      if (current?.user_role === "ADMIN" && !issuer.user_is_tenant_owner) throw membershipError(403, "Only the organization Super Admin can manage admin accounts.");
+      if (current?.user_id !== existing?.user_id) throw membershipError(409, "Employee changed. Reload before inviting again.");
+      user = current
         ? await tx.user.update({
-            where: { user_id: existing.user_id, tenant_fk:existing.tenant_fk, user_password:existing.user_password, user_role:existing.user_role, user_is_tenant_owner:false },
+            where: { user_id: current.user_id, tenant_fk: current.tenant_fk, user_password: current.user_password, user_role: current.user_role, user_is_tenant_owner: false },
             data: {
-              user_name: name || existing.user_name,
+              user_name: name || current.user_name,
               user_role: role,
               user_department: department,
               user_module_access: serializeModuleGrants(grantCheck.modules, grantCheck.permissions),
@@ -173,6 +180,7 @@ export const inviteEmployee = async (req, res) => {
       warnings,
     });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
     if(error.code==="P2025")return res.status(409).json({success:false,message:"Employee changed. Reload before inviting again."});
     console.error("Error inviting employee:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Could not create the invitation." });
@@ -237,7 +245,8 @@ export const resendEmployeeInvitation = async (req, res) => {
       warnings,
     });
   } catch (error) {
-    console.error("Error resending invitation:", error);
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    console.error("Error resending invitation:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Could not resend the invitation." });
   }
 };
@@ -265,31 +274,35 @@ export const updateEmployee = async (req, res) => {
   }
 
   try {
-    const target = await prisma.user.findFirst({
+    const updated = await withMembership(prisma, req.user.tenantFk, async tx => {
+    const issuer = await requireInvitationIssuer(tx, req.user.tenantFk, req.user.id, user_role);
+    const actorIsOwner = issuer.user_is_tenant_owner;
+    const target = await tx.user.findFirst({
       where: { user_id: userId, tenant_fk: req.user.tenantFk },
     });
     if (!target) {
-      return res.status(404).json({ success: false, message: "Employee not found." });
+      throw membershipError(404, "Employee not found.");
     }
     if (target.user_is_tenant_owner && !actorIsOwner) {
-      return res.status(403).json({ success: false, message: "Only the organization Super Admin can manage the owner account." });
+      throw membershipError(403, "Only the organization Super Admin can manage the owner account.");
     }
     if (target.user_role === "ADMIN" && !target.user_is_tenant_owner && !actorIsOwner) {
-      return res.status(403).json({ success: false, message: "Admins cannot manage other admin accounts." });
+      throw membershipError(403, "Admins cannot manage other admin accounts.");
     }
     if (target.user_id === req.user.id && user_status === false) {
-      return res.status(400).json({ success: false, message: "You cannot deactivate your own account." });
+      throw membershipError(400, "You cannot deactivate your own account.");
     }
     if (target.user_id === req.user.id && user_role && user_role !== target.user_role) {
-      return res.status(400).json({ success: false, message: "You cannot change your own role." });
+      throw membershipError(400, "You cannot change your own role.");
     }
     if (target.user_is_tenant_owner && user_role && user_role !== "ADMIN") {
-      return res.status(400).json({ success: false, message: "The organization owner must remain an administrator." });
+      throw membershipError(400, "The organization owner must remain an administrator.");
     }
     if (target.user_is_tenant_owner && user_status === false) {
-      return res.status(400).json({ success: false, message: "The organization owner cannot be deactivated." });
+      throw membershipError(400, "The organization owner cannot be deactivated.");
     }
 
+    if (user_status !== undefined && typeof user_status !== "boolean") throw membershipError(400, "Invalid status.");
     const data = {};
     if (user_name !== undefined) data.user_name = user_name;
     if (user_role !== undefined) data.user_role = user_role;
@@ -300,14 +313,12 @@ export const updateEmployee = async (req, res) => {
       data.user_module_access = serializeModuleGrants(grantCheck.modules, grantCheck.permissions);
     }
 
-    const updated = await prisma.user.update({ where: { user_id: userId }, data });
-
+    const changed = await tx.user.update({ where: { user_id: userId, tenant_fk: req.user.tenantFk }, data });
     if (user_status === false || (user_role !== undefined && user_role !== target.user_role)) {
-      await prisma.invitation.updateMany({
-        where: { tenant_fk: req.user.tenantFk, invitation_email: target.user_email, invitation_status: "PENDING" },
-        data: { invitation_status: "REVOKED" },
-      });
+      await revokePendingInvitations(tx, req.user.tenantFk, target.user_email);
     }
+    return changed;
+    });
 
     const updatedGrants = parseModuleGrants(updated.user_module_access);
     return res.status(200).json({
@@ -327,7 +338,8 @@ export const updateEmployee = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Error updating employee:", error);
+    if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+    console.error("Error updating employee:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Could not update the employee." });
   }
 };
