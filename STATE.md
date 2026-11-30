@@ -4,6 +4,27 @@ Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
+## CRM creation experience (new milestone)
+
+User approved CRM-wide adaptive creation/data-entry modernization and requested vertical tickets and implementation. Fork and upstream main verified identical at `f59a9ff5c10d73a7d230f1d9863e48e76d613a59`. Feature branch `feat/creation-experience`. [Specification and inventory](docs/creation-experience.md).
+
+| Ticket | Status | Next action |
+| --- | --- | --- |
+| [CRM-010](docs/tickets/CRM-010-contact-quick-create.md) | IN_PROGRESS | Implement quick-create contact vertical slice; runtime gates pending |
+| [CRM-011](docs/tickets/CRM-011-contact-advanced-create.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-012](docs/tickets/CRM-012-account-create-edit.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-013](docs/tickets/CRM-013-opportunity-create-edit.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-014](docs/tickets/CRM-014-project-create-edit.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-015](docs/tickets/CRM-015-campaign-create-edit.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-016](docs/tickets/CRM-016-task-create-edit.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-017](docs/tickets/CRM-017-activity-data-entry.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-018](docs/tickets/CRM-018-template-profile-data-entry.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-019](docs/tickets/CRM-019-employee-invitation-access.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-020](docs/tickets/CRM-020-platform-admin-forms.md) | BLOCKED | Wait for CRM-010 |
+| [CRM-021](docs/tickets/CRM-021-creation-release-review.md) | BLOCKED | Wait for CRM-010, CRM-011, CRM-012, CRM-013, CRM-014, CRM-015, CRM-016, CRM-017, CRM-018, CRM-019, CRM-020 |
+
+Connector-only checkout; GitHub DNS unavailable in local container. No PR/merge/deploy authorized. Existing ledger entries retained.
+
 ## Contact email preview (PR #12/#13 merged; fullscreen follow-up)
 
 - [CRM-009](docs/tickets/CRM-009-contact-email-preview.md) — IN_PROGRESS; approved vertical slice, shared contact email rendering and isolated recipient preview. Original base: `9ec46e9`; synchronized base: `49b0ed3` (PR #11).
