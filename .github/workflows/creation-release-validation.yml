@@ -1,0 +1,147 @@
+name: CRM creation release validation
+on:
+  push:
+    branches: [feat/creation-experience]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/creation-release-validation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/creation-release-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: creation-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  frontend:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/creation-experience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run test:creation-release
+      - run: npm run build
+      - run: npm run lint:creation-release
+        if: always()
+      - name: Scoped listing lint
+        if: always()
+        run: npx eslint --max-warnings 0 src/pages/Accounts.jsx src/components/account src/dev/AccountsPreview.jsx src/dev/accountsPreviewFixtures.js src/pages/Projects.jsx src/components/project src/dev/ProjectsPreview.jsx src/dev/projectsPreviewFixtures.js src/utils/session.js src/main.jsx src/components/contact/ContactExport.jsx src/components/contact/contactExcel.js src/pages/Opportunities.jsx src/components/opportunity src/dev/OpportunitiesPreview.jsx src/dev/opportunitiesPreviewFixtures.js
+      - name: Full repository lint regression gate
+        if: always()
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline_dir="$(mktemp -d)"
+          baseline="${PR_BASE_SHA:-$(git merge-base HEAD origin/main)}"
+          git merge-base --is-ancestor "$baseline" HEAD
+          git worktree add --detach "$baseline_dir" "$baseline"
+          trap 'git worktree remove --force "$baseline_dir"' EXIT
+          ln -s "$PWD/node_modules" "$baseline_dir/frontend/node_modules"
+          (cd "$baseline_dir/frontend"; ./node_modules/.bin/eslint . --format json --output-file "$RUNNER_TEMP/legacy-lint.json") || test "$?" -eq 1
+          ./node_modules/.bin/eslint . --format json --output-file "$RUNNER_TEMP/current-lint.json" || test "$?" -eq 1
+          node scripts/checkLintRegression.mjs "$RUNNER_TEMP/legacy-lint.json" "$RUNNER_TEMP/current-lint.json"
+      - name: Install pinned browser test runner
+        if: always()
+        run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.projects.config.mjs
+        if: always()
+      - run: npx playwright test --config=playwright.opportunities.config.mjs
+        if: always()
+      - run: npx playwright test --config=playwright.accounts.config.mjs
+        if: always()
+      - run: npm run test:contact-browser
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: creation-browser-failures
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+  backend:
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/creation-experience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: isolated-test-root
+          MYSQL_DATABASE: crm_release_test
+          MYSQL_USER: crm_test
+          MYSQL_PASSWORD: isolated-test-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pisolated-test-root"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      RUN_DB_TESTS: '1'
+      DATABASE_URL: mysql://crm_test:isolated-test-password@127.0.0.1:3306/crm_release_test
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: '3306'
+      DATABASE_USER: crm_test
+      DATABASE_PASSWORD: isolated-test-password
+      DATABASE_NAME: crm_release_test
+      AUTH_TOKEN_SECRET: isolated-ci-only-secret-never-use-in-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Validate and generate Prisma client
+        id: prisma
+        run: npx prisma validate && npx prisma generate
+      - name: Reject remote and mismatched database targets before bootstrap
+        run: |
+          if DATABASE_URL=mysql://test:test@example.invalid/crm_release_test npm run db:bootstrap:local -- --database crm_release_test --confirm-empty > bootstrap-guard.log 2>&1; then
+            echo "Unexpected remote bootstrap success"
+            exit 1
+          fi
+          grep -F "Refusing bootstrap: DATABASE_URL" bootstrap-guard.log
+          if npm run db:bootstrap:local -- --database wrong_database --confirm-empty > bootstrap-guard.log 2>&1; then
+            echo "Unexpected mismatched bootstrap success"
+            exit 1
+          fi
+          grep -F "Refusing bootstrap: DATABASE_URL" bootstrap-guard.log
+      - name: Bootstrap empty MySQL using verified historical baseline
+        id: contact_migrations
+        run: npm run db:bootstrap:local -- --database crm_release_test --confirm-empty
+      - name: Reject a second bootstrap without modifying existing schema
+        if: steps.contact_migrations.outcome == 'success'
+        run: |
+          if npm run db:bootstrap:local -- --database crm_release_test --confirm-empty > bootstrap-refusal.log 2>&1; then
+            echo "Unexpected successful bootstrap of nonempty database"
+            exit 1
+          fi
+          grep -F 'Refusing bootstrap: database is not empty.' bootstrap-refusal.log
+          npx prisma migrate status
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Full backend regression
+        if: always() && steps.contact_migrations.outcome == 'success'
+        run: npm test
