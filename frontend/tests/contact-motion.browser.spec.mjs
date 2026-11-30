@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 const url = "/dev/contact-preview";
 const pageErrors=new WeakMap();
@@ -561,6 +562,114 @@ test("CRM email template preview and simulated send retain drafts on failure",as
 });
 
 
+test("populated contacts listing runs without login and paginates, searches and opens real detail workspace",async({page})=>{
+  const apiRequests=[];
+  page.on("request",request=>{if(new URL(request.url()).pathname.startsWith("/api/"))apiRequests.push(request.url());});
+  await page.goto("/dev/contacts-preview");
+  await expect(page.getByRole("heading",{name:"Contacts",exact:true})).toBeVisible();
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Next page",exact:true}).click();
+  await expect(page.getByText("Showing 21–28 of 28 contacts",{exact:true})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Search contacts"}).fill("Aisha");
+  await expect(page.getByText("Showing 1–1 of 1 contacts",{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Aisha Verma",exact:true}).click();
+  await expect(page.getByRole("heading",{name:/Aisha Verma/})).toBeVisible();
+  await page.getByRole("button",{name:"Back to contacts",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Contacts",exact:true})).toBeVisible();
+  expect(apiRequests).toEqual([]);
+});
+
+
+test("contact listing selection stays compact with an accessible hit target and contextual controls", async ({page}) => {
+  for (const width of [1440, 768, 360]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/dev/contacts-preview?clean=1");
+    await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+    const all = page.getByRole("checkbox",{name:"Select all contacts on this page",exact:true});
+    const first = page.locator(".cl-table tbody").getByRole("checkbox").first();
+    for (const checkbox of [all,first]) {
+      await expect(checkbox).toHaveCSS("width","16px");
+      await expect(checkbox).toHaveCSS("height","16px");
+      await expect(checkbox).toHaveCSS("padding","0px");
+      await expect(checkbox.locator("..")).toHaveCSS("height","44px");
+    }
+    await expect(page.locator(".cl-toolbar").getByText("Select page",{exact:true})).toHaveCount(0);
+    await expect(page.locator(".cl-check-heading").getByRole("checkbox")).toBeVisible();
+    await expect(page.locator(".cl-toolbar").getByText("All contacts",{exact:true})).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+    await first.focus();
+    await page.keyboard.press("Space");
+    await expect(first).toBeChecked();
+    await expect(all).toHaveJSProperty("indeterminate",true);
+    await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+    await all.check();
+    await expect(page.getByText("20 selected",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Clear",exact:true}).click();
+    await expect(first).not.toBeChecked();
+    await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+    await expect(page.getByRole("searchbox",{name:"Search contacts"})).toHaveCSS("border-top-width","0px");
+  }
+});
+
+
+test("contact checkbox morphs into a circle and reveals the tick without delaying selection", async ({page}) => {
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const first=page.locator(".cl-table tbody").getByRole("checkbox").first();
+  const all=page.getByRole("checkbox",{name:"Select all contacts on this page",exact:true});
+  const glyph=(locator,pseudo)=>locator.evaluate((element,part)=>getComputedStyle(element,part).opacity,pseudo);
+  await expect(first).toHaveCSS("border-radius","4px");
+  await first.check();
+  await expect(first).toBeChecked();
+  await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+  await expect(first).toHaveCSS("border-radius","50%");
+  await expect.poll(()=>glyph(first,"::after")).toBe("1");
+  await expect(all).toHaveJSProperty("indeterminate",true);
+  await expect.poll(()=>glyph(all,"::before")).toBe("1");
+  await expect.poll(()=>glyph(all,"::after")).toBe("0");
+  await first.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Space");
+  await expect(first).not.toBeChecked();
+  await expect(first).toHaveCSS("border-radius","4px");
+  await expect.poll(()=>glyph(first,"::after")).toBe("0");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await first.check();
+  await expect(first).toHaveCSS("transition-duration","0s");
+  await expect(first).toHaveCSS("border-radius","50%");
+  expect(await first.evaluate(element=>getComputedStyle(element,"::after").transitionDuration)).toBe("0s");
+  expect(await glyph(first,"::after")).toBe("1");
+});
+
+
+test("saved relationship stage is refreshed in the contacts list", async ({page}) => {
+  await page.goto("/dev/contacts-preview");
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  await expect(row.locator(".cl-stage")).toHaveText("New");
+  await row.getByRole("link",{name:"Aisha Verma",exact:true}).click();
+  await page.getByRole("button",{name:"Edit relationship",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Edit relationship"});
+  await dialog.getByLabel("Relationship stage").selectOption("QUALIFIED");
+  await dialog.getByRole("button",{name:"Save relationship",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:"Back to contacts",exact:true}).click();
+  await expect(row.locator(".cl-stage")).toHaveText("Qualified");
+});
+
+
+test("follow-up view uses recorded outreach and scheduled open tasks",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  await expect(page.getByRole("columnheader",{name:"Outreach",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Follow-up due",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Follow-up due",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".cl-table tbody .cl-name").first()).toBeVisible();
+  await expect(page.locator(".cl-table tbody tr:not(.cl-state-row)").filter({hasNot:page.locator(".cl-outreach-value[data-due=true]")})).toHaveCount(0);
+  await page.getByRole("button",{name:"Follow-up due",exact:true}).click();
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+});
+
 test("local file picker and drop target preserve attachments after a failed simulated send",async({page})=>{
   await page.goto(url);
   await expect(page.getByRole("heading",{name:/Priya Anjali Kapoor/})).toBeVisible();
@@ -632,6 +741,182 @@ test("attachment motion follows drag and removal state, with reduced-motion supp
   await expect(drop).toHaveCSS("transition-duration","0s");
   await dialog.getByRole("button",{name:"Remove static.txt",exact:true}).click();
   await expect(dialog.locator(".cw-attachment-exit")).toHaveCount(0);
+});
+
+
+test("populated listing uses canonical readable contact links",async({page})=>{
+  await page.goto("/dev/contacts-preview");
+  const link=page.getByRole("link",{name:"Aisha Verma",exact:true});
+  await expect(link).toHaveAttribute("href","/v2/contacts/CON-000100");
+  await link.click();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000100");
+  await expect(page.getByRole("heading",{name:/Aisha Verma/})).toBeVisible();
+});
+
+
+test("page and selected CSV downloads have explicit scope; pagination clears selection",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  let download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export page",exact:true}).click();
+  await page.getByRole("button",{name:"CSV (.csv)",exact:true}).click();
+  let csv=await download;
+  expect(csv.suggestedFilename()).toBe("contacts-page-1.csv");
+  expect((await readFile(await csv.path(),"utf8")).split("\r\n")).toHaveLength(21);
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  await row.getByRole("checkbox").check();
+  download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export selected",exact:true}).click();
+  await page.getByRole("button",{name:"CSV (.csv)",exact:true}).click();
+  csv=await download;
+  expect(csv.suggestedFilename()).toBe("contacts-selected.csv");
+  const text=await readFile(await csv.path(),"utf8");
+  expect(text.split("\r\n")).toHaveLength(2);
+  expect(text).toContain('"Aisha","Verma"');
+  await page.getByRole("button",{name:"Next page",exact:true}).click();
+  await expect(page.getByText("Showing 21–28 of 28 contacts",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Export page",exact:true})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+});
+
+test("bulk delete cancellation and partial failure retain only failed selected records",async({page})=>{
+  await page.goto("/dev/contacts-preview");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const a=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  const b=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Kabir Sethi",exact:true})});
+  await a.getByRole("checkbox").check();await b.getByRole("checkbox").check();
+  const remove=page.getByRole("button",{name:"Delete selected",exact:true});
+  page.once("dialog",dialog=>dialog.dismiss());
+  await remove.click();
+  await expect(page.getByText("2 selected",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  page.once("dialog",dialog=>dialog.accept());
+  await remove.click();
+  await expect(page.getByText("Showing 1–20 of 27 contacts",{exact:true})).toBeVisible();
+  await expect(a.getByRole("checkbox")).toBeChecked();
+  await expect(b).toHaveCount(0);
+  await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Search contacts"}).fill("Aisha");
+  await expect(page.getByText("Showing 1–1 of 1 contacts",{exact:true})).toBeVisible();
+  await expect(a.getByRole("checkbox")).not.toBeChecked();
+});
+
+
+test("contacts listing uses the native shell background with no extra container inset",async({page})=>{
+  for(const width of [1440,768,360]){
+    await page.setViewportSize({width,height:900});
+    await page.goto("/dev/contacts-preview?clean=1");
+    await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+    const root=page.locator(".cl-page"),panel=page.locator(".cl-panel");
+    for(const locator of [root,panel]){
+      await expect(locator).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+      await expect(locator).toHaveCSS("padding","0px");
+    }
+    await expect(panel).toHaveCSS("border-top-width","0px");
+    await expect(panel).toHaveCSS("border-radius","0px");
+    for(const selector of [".cl-discovery-bar",".cl-toolbar",".cl-footer"]){
+      await expect(page.locator(selector)).toHaveCSS("padding-left","0px");
+      await expect(page.locator(selector)).toHaveCSS("padding-right","0px");
+    }
+    if(width>900)await expect(page.locator(".cl-table th").first()).toHaveCSS("background-color","rgb(241, 242, 242)");
+    await expect(page.getByRole("button",{name:"Filter",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Filter",exact:true}).click();
+    await expect(page.locator(".cl-filter-panel")).toHaveCSS("padding-left","0px");
+    await expect(page.getByRole("combobox",{name:"Filter by relationship",exact:true})).toBeVisible();
+  }
+});
+
+
+test("flat discovery toolbar groups independent views, filters and aligned selection",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const all=page.getByRole("checkbox",{name:"Select all contacts on this page",exact:true});
+  const first=page.locator(".cl-table tbody").getByRole("checkbox").first();
+  expect(Math.abs((await all.boundingBox()).x-(await first.boundingBox()).x)).toBeLessThan(2);
+  await expect(page.locator(".cl-toolbar").getByRole("searchbox",{name:"Search contacts"})).toBeVisible();
+  await expect(page.locator(".cl-toolbar").getByRole("combobox",{name:"Sort contacts"})).toBeVisible();
+  await page.getByRole("button",{name:"My contacts",exact:true}).click();
+  await page.getByRole("button",{name:"Follow-up due",exact:true}).click();
+  await expect(page.getByRole("button",{name:"My contacts",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("button",{name:"Follow-up due",exact:true})).toHaveAttribute("aria-pressed","true");
+  const filter=page.getByRole("button",{name:"Filter",exact:true});
+  await filter.click();
+  const stage=page.getByRole("combobox",{name:"Filter by relationship"});
+  await stage.selectOption("QUALIFIED");
+  await page.getByRole("button",{name:"Remove Relationship filter"}).click();
+  await expect(page.getByRole("button",{name:"Remove Relationship filter"})).toHaveCount(0);
+  await stage.focus();await page.keyboard.press("Escape");
+  await expect(filter).toBeFocused();await expect(filter).toHaveAttribute("aria-expanded","false");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(page.locator(".cl-filter-reveal")).toHaveCSS("transition-duration","0s");
+});
+
+test("listing exposes full truncated values and outreach timestamps on keyboard focus",async({page})=>{
+  await page.goto("/dev/contact-preview?view=list&clean=1");
+  await expect(page.getByText("Showing 1–4 of 4 contacts",{exact:true})).toBeVisible();
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:/Priya Anjali Kapoor/})});
+  const name=row.getByRole("link",{name:/Priya Anjali Kapoor/});await name.focus();
+  await expect(page.getByRole("tooltip")).toContainText("Priya Anjali Kapoor");await page.keyboard.press("Escape");
+  const email=row.getByRole("button",{name:/Copy email for/});await email.focus();
+  await expect(page.getByRole("tooltip")).toContainText("@");await page.keyboard.press("Escape");
+  await row.locator(".cl-outreach").focus();await expect(page.getByRole("tooltip")).toContainText("Next:");
+  await expect(row.locator(".cl-outreach-next")).toContainText(/overdue|due/i);
+});
+
+
+test("desktop contact columns prioritize identity and email and keep the header pinned to shell scrolling",async({page})=>{
+  for(const width of [1440,1280,1100]){
+    await page.setViewportSize({width,height:800});
+    await page.goto("/dev/contacts-preview?clean=1");
+    await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+    const column=async name=>(await page.getByRole("columnheader",{name,exact:true}).boundingBox()).width;
+    expect(await column("Contact")).toBeGreaterThan((await column("Owner"))*1.6);
+    expect(await column("Email")).toBeGreaterThan((await column("Call status"))*1.8);
+    expect(await column("Outreach")).toBeGreaterThan(await column("Owner"));
+    const code=page.locator(".cl-contact-code").first();
+    await expect(code).toBeVisible();
+    expect(await code.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+    const header=page.locator(".cl-table thead");
+    const main=page.locator("main");
+    const initial=(await header.boundingBox()).y;
+    const scroll=await main.evaluate(el=>{el.scrollTop=700;return el.scrollTop;});
+    expect(scroll).toBeGreaterThan(0);
+    await expect.poll(async()=>Math.abs((await header.boundingBox()).y-(await main.boundingBox()).y)).toBeLessThan(3);
+    expect((await header.boundingBox()).y).toBeLessThan(initial);
+    await expect(header.locator("th").first()).toHaveCSS("background-color","rgb(241, 242, 242)");
+  }
+});
+
+
+test("Excel download keeps page and selected scopes and export menu supports keyboard dismissal",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const trigger=page.getByRole("button",{name:"Export page",exact:true});
+  await trigger.focus();await page.keyboard.press("Enter");
+  await expect(page.getByRole("button",{name:"Excel (.xlsx)",exact:true})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();await expect(trigger).toHaveAttribute("aria-expanded","false");
+  await trigger.click();
+  let download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click();
+  let workbook=await download;
+  expect(workbook.suggestedFilename()).toBe("contacts-page-1.xlsx");
+  let bytes=await readFile(await workbook.path());
+  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+  expect(bytes.toString("utf8")).toContain('autoFilter ref="A4:F24"');
+  const row=page.locator(".cl-table tbody tr").filter({has:page.getByRole("link",{name:"Aisha Verma",exact:true})});
+  await row.getByRole("checkbox").check();
+  await page.getByRole("button",{name:"Export selected",exact:true}).click();
+  download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click();
+  workbook=await download;
+  expect(workbook.suggestedFilename()).toBe("contacts-selected.xlsx");
+  bytes=await readFile(await workbook.path());
+  const text=bytes.toString("utf8");
+  expect(text).toContain('autoFilter ref="A4:F5"');
+  expect(text).toContain("Selected contacts | 1 contact");
+  expect(text).toContain("Aisha");
+  expect(text).not.toContain("Kabir");
 });
 
 test("recipient preview switches safely and preserves template, draft and local attachments",async({page})=>{

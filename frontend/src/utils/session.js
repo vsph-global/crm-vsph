@@ -2,7 +2,8 @@
 // No token is created, and the browser's real localStorage is never changed by this adapter.
 export const isContactPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/contact-preview\/?$/.test(window.location.pathname);
 export const isDashboardPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/dashboard-preview\/?$/.test(window.location.pathname);
-export const isDevelopmentPreview = () => isContactPreview() || isDashboardPreview();
+export const isContactsListPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/contacts-preview\/?$/.test(window.location.pathname);
+export const isDevelopmentPreview = () => isContactPreview() || isContactsListPreview() || isDashboardPreview();
 let previewIdentity = null;
 export function configurePreviewIdentity(identity) {
   if (!isDevelopmentPreview()) throw new Error("Preview identity is development-only");

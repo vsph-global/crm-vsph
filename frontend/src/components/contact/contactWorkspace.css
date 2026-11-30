@@ -658,7 +658,7 @@
   .cw-attachment-exit { display:none; }
 }
 
-/* CRM-005: recipient preview, scoped to the existing contact email dialog. */
+/* CRM-009: recipient preview, scoped to the existing contact email dialog. */
 .cw-email-mode-switch { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:0; isolation:isolate; padding:3px; background:var(--cw-neutral); border:1px solid var(--cw-border); border-radius:7px; }
 .cw-email-mode-switch > span { position:absolute; z-index:-1; top:3px; bottom:3px; left:3px; width:calc(50% - 3px); border:1px solid var(--cw-border); background:white; border-radius:5px; transform:translateX(0); transition:transform var(--motion-standard) var(--ease-out); }
 .cw-email-mode-switch[data-preview="true"] > span { transform:translateX(100%); }

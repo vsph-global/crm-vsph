@@ -2,7 +2,7 @@ name: CRM contact release validation
 on:
   workflow_dispatch:
   push:
-    branches: [feat/contact-workspace-redesign]
+    branches: [feat/contact-workspace-redesign, feat/contacts-redesign]
     paths:
       - 'frontend/**'
       - 'backend/**'
@@ -37,7 +37,15 @@ jobs:
         if: always()
         run: |
           baseline_dir="$(mktemp -d)"
-          git worktree add --detach "$baseline_dir" f6f88fb58197e9896c9dde910d9bf42dd3b58f36
+          # The listing branch starts from a newer, verified upstream main.
+          # Retain the original detail branch baseline; do not suppress any lint rules.
+          baseline=f6f88fb58197e9896c9dde910d9bf42dd3b58f36
+          if [ "$GITHUB_REF_NAME" = "feat/contacts-redesign" ]; then
+            baseline=9ec46e9366707fa69fb5d659065ab08e866769e0
+          fi
+          git merge-base --is-ancestor "$baseline" HEAD
+          echo "Lint regression baseline: $baseline"
+          git worktree add --detach "$baseline_dir" "$baseline"
           trap 'git worktree remove --force "$baseline_dir"' EXIT
           ln -s "$PWD/node_modules" "$baseline_dir/frontend/node_modules"
           (cd "$baseline_dir/frontend"; ./node_modules/.bin/eslint . --format json --output-file "$RUNNER_TEMP/legacy-lint.json") || test "$?" -eq 1

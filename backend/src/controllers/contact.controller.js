@@ -2,28 +2,19 @@ import { prisma } from "../lib/prisma.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { canDoAction } from "../lib/modules.js";
 import { findOrCreateIndustry } from "../lib/industries.js";
+import { buildContactListQuery, buildContactFilterOptions, ContactQueryError } from "../lib/contactListQuery.js";
+import { outreachScope, dueContactPredicate, loadOutreach } from "../lib/contactOutreach.js";
 
 export const getContacts = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
-    const skip = (page - 1) * limit;
-    const search = req.query.search || "";
-
-    // Search by name, code, email or linked account name. Soft-deleted rows never come back.
-    const where = search
-      ? {
-          contact_deleted_at: null,
-          OR: [
-            { contact_firstname: { contains: search } },
-            { contact_lastname: { contains: search } },
-            { contact_code: { contains: search } },
-            { contact_professional_email: { contains: search } },
-            { account: { account_name: { contains: search } } },
-          ],
-          ...getTenantFilter(req),
-        }
-      : { contact_deleted_at: null, ...getTenantFilter(req) };
+    const tenantScope=getTenantFilter(req);
+    const {page,limit,skip,where,orderBy,outreach,followup}=buildContactListQuery(req.query,tenantScope,req.user.id);
+    const now=new Date(),scope=outreachScope(req.user,tenantScope);
+    if(followup==="due"){
+      const predicate=dueContactPredicate(scope,now);
+      if(!predicate)return res.status(403).json({success:false,message:"Follow-up visibility is not available for this session."});
+      Object.assign(where,predicate);
+    }
 
     // Fetch data and count in parallel
     const [contacts, total] = await Promise.all([
@@ -35,7 +26,7 @@ export const getContacts = async (req, res) => {
           account: { select: { account_name: true } },
           contact_owner: { select: { user_name: true } },
         },
-        orderBy: { contact_created_at: "desc" },
+        orderBy,
       }),
       prisma.contact.count({ where }),
     ]);
@@ -43,7 +34,7 @@ export const getContacts = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: contacts,
+      data: outreach ? await loadOutreach(prisma,contacts,scope,now) : contacts,
       pagination: {
         totalRecords: total,
         currentPage: page,
@@ -52,10 +43,24 @@ export const getContacts = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof ContactQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("Error fetching contacts:", error);
     res
       .status(500)
       .json({ success: false, message: "Failed to fetch contacts" });
+  }
+};
+
+// Return only linked labels/IDs in the caller's contact scope, not a directory of unrelated users/accounts.
+export const getContactFilterOptions = async (req,res) => {
+  try {
+    const {model,id,label,args}=buildContactFilterOptions(req.query,getTenantFilter(req));
+    const rows=await prisma[model].findMany(args);
+    return res.json({success:true,data:rows.slice(0,50).map(row=>({id:row[id],label:row[label]})),hasMore:rows.length>50});
+  } catch(error) {
+    if(error instanceof ContactQueryError)return res.status(400).json({success:false,message:error.message});
+    console.error("Error fetching contact filter options:",error);
+    return res.status(500).json({success:false,message:"Failed to fetch contact filter options"});
   }
 };
 

@@ -160,6 +160,64 @@ test("correction is revision checked, soft deleted and contact scoped; DNC is ex
   assert.equal((await s.request("GET","/api/contacts/"+full)).data.contact_call_status,"DNC");
 });
 
+
+test("populated list preview has 28 records, two pages and varied relationship stages",async()=>{
+  const s=createContactPreviewStore({populatedList:true});s.setDelay(0);
+  const first=await s.request("GET","/api/contacts?page=1&limit=20");
+  const second=await s.request("GET","/api/contacts?page=2&limit=20");
+  assert.equal(first.pagination.totalRecords,28);
+  assert.equal(first.data.length,20);
+  assert.equal(second.data.length,8);
+  assert.equal(new Set([...first.data,...second.data].map(c=>c.contact_id)).size,28);
+  assert.ok(first.data.some(c=>c.contact_relationship_stage==="QUALIFIED"));
+  assert.ok(first.data.some(c=>!c.contact_relationship_stage));
+  const search=await s.request("GET","/api/contacts?search=Aisha");
+  assert.equal(search.data.length,1);
+  const selected=search.data[0];
+  assert.equal((await s.request("GET","/api/contacts/"+selected.contact_id)).data.contact_firstname,"Aisha");
+  assert.equal((await s.request("PUT","/api/contacts/"+selected.contact_id,{contact_firstname:"Edited"})).success,true);
+  const edited=(await s.request("GET","/api/contacts/"+selected.contact_id)).data;
+  assert.equal(edited.contact_owner_fk,selected.contact_owner_fk);
+  assert.equal(edited.account.account_name,selected.account.account_name);
+  assert.equal((await s.request("POST","/api/contacts",{contact_firstname:"Demo",contact_lastname:"Record"})).success,true);
+  assert.equal((await s.request("GET","/api/contacts?limit=1")).data[0].contact_firstname,"Demo");
+  assert.equal((await s.request("DELETE","/api/contacts/"+selected.contact_id)).success,true);
+  s.reset();s.setDelay(0);
+  assert.equal((await s.request("GET","/api/contacts")).pagination.totalRecords,28);
+  assert.equal((await make().request("GET","/api/contacts")).pagination.totalRecords,4);
+});
+
+
+test("listing preview filters full dataset and returns linked options and deterministic name sort",async()=>{
+  const s=createContactPreviewStore({populatedList:true});s.setDelay(0);
+  const all=(await s.request("GET","/api/contacts?limit=100")).data;
+  const expected=all.filter(c=>c.contact_relationship_stage==="NEW"&&c.contact_owner_fk===PREVIEW_SESSION.vsph_user_id);
+  const page=await s.request("GET","/api/contacts?owner=me&relationshipStage=NEW&limit=1");
+  assert.equal(page.pagination.totalRecords,expected.length);
+  assert.equal(page.data.length,1);
+  const owners=await s.request("GET","/api/contacts/filter-options?kind=owner&search=Maya");
+  assert.deepEqual(owners.data,[{id:"preview-user-2",label:"Maya Rao"}]);
+  const mine=await s.request("GET","/api/contacts?owner=preview-user-2&limit=100");
+  assert.ok(mine.data.every(c=>c.contact_owner_fk==="preview-user-2"));
+  const sorted=await s.request("GET","/api/contacts?sort=name_asc&limit=100");
+  assert.equal(sorted.data[0].contact_firstname,"Aditya");
+  assert.equal((await s.request("GET","/api/contacts?callStatus=invalid")).success,false);
+});
+
+
+test("outreach preview shows real fixture dates and filters the complete due dataset",async()=>{
+  const s=createContactPreviewStore({populatedList:true,now:()=>"2026-11-30T06:00:00.000Z"});s.setDelay(0);
+  const all=await s.request("GET","/api/contacts?outreach=1&limit=100");
+  const due=all.data.filter(c=>c.outreach.followup.due);
+  assert.ok(due.length>1);
+  assert.ok(all.data.some(c=>c.outreach.lastInteractionAt===null));
+  const first=await s.request("GET","/api/contacts?outreach=1&followup=due&limit=1");
+  assert.equal(first.pagination.totalRecords,due.length);
+  assert.equal(first.data[0].contact_id,due[0].contact_id);
+  assert.ok(first.data[0].outreach.followup.due);
+  assert.equal((await s.request("GET","/api/contacts?followup=invalid")).success,false);
+});
+
 test("readable contact codes resolve the same record and missing codes fail", async () => {
   const s=make();
   const byCode=await s.request("GET","/api/contacts/by-code/CON-000021");

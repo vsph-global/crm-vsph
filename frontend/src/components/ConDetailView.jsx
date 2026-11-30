@@ -406,7 +406,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       const result=await api.patch("/api/tasks/"+encodeURIComponent(id),patch);
       const updated=result?.data;
       if(!result?.success||updated?.task_id!==id||(patch.task_status!==undefined&&updated.task_status!==patch.task_status))throw new Error(errorMessage(result,"Could not update task."));
-      setTasks(prev=>prev.map(item=>item.task_id===id?{...item,...updated}:item));
+      setTasks(prev=>prev.map(item=>item.task_id===id?{...item,...updated}:item));onChanged?.();
       return updated;
     }finally{
       taskLocks.current.delete(id);setTaskWrites(prev=>({...prev,[id]:false}));
@@ -452,7 +452,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
         const result=await api.post(`${endpoint}/activities`,{entry_kind:entryModes[mode],entry_subject:draft.subject,entry_description:draft.description,entry_occurred_at:draft.occurred?new Date(draft.occurred).toISOString():undefined});
         if(!result.success||!result.data?.entry_id)throw new Error(errorMessage(result,"Could not save activity."));
         setEntries(prev=>[result.data,...prev]);setEntryDrafts(prev=>({...prev,[mode]:blankEntry}));
-        savedActivity.current=activityKey(result.data.entry_kind.toLowerCase(),result.data);setSavedMode(mode);setFeedback("Activity saved.");
+        savedActivity.current=activityKey(result.data.entry_kind.toLowerCase(),result.data);setSavedMode(mode);setFeedback("Activity saved.");onChanged?.();
       }catch(error){setSaveError(error.message||"Could not save activity.");}finally{saveLock.current=false;setPending(null);}
       return;
     }
@@ -475,7 +475,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       if (isCall) { setCalls(prev=>[saved,...prev.filter(x=>x.call_id!==saved.call_id)]); setCall(blankCall); if(followupTask&&canViewTasks)setTasks(prev=>[followupTask,...prev.filter(x=>x.task_id!==followupTask.task_id)]); }
       else { if (canViewTasks) setTasks(prev=>[saved,...prev.filter(x=>x.task_id!==saved.task_id)]); setTask(blankTask); }
       savedActivity.current=activityKey(isCall ? "call" : "task",saved);
-      setSavedMode(mode);setFeedback(isCall ? (followupTask?"Call and follow-up saved.":"Call saved.") : "Task created.");setRevision(v=>v+1);
+      setSavedMode(mode);setFeedback(isCall ? (followupTask?"Call and follow-up saved.":"Call saved.") : "Task created.");setRevision(v=>v+1);onChanged?.();
     } catch(error) { setSaveError(error.message || "Could not save activity. Try again."); }
     finally { saveLock.current=false; setPending(null); }
   }
@@ -546,9 +546,9 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
         </section>
         <ContactProperties contact={contact} summary={summary} historyLoading={historyLoading} historyError={historyError} canViewTasks={canViewTasks} onEditRelationship={canEdit?e=>{dialogOpener.current=e.currentTarget;setRelationshipEditing(true);}:undefined}/>
       </div>
-      {entryCorrection&&<EntryCorrectionDialog record={entryCorrection.record} remove={entryCorrection.remove} endpoint={endpoint} onClose={()=>setEntryCorrection(null)} onSaved={record=>setEntries(prev=>record?prev.map(x=>x.entry_id===record.entry_id?record:x):prev.filter(x=>x.entry_id!==entryCorrection.record.entry_id))}/>}
+      {entryCorrection&&<EntryCorrectionDialog record={entryCorrection.record} remove={entryCorrection.remove} endpoint={endpoint} onClose={()=>setEntryCorrection(null)} onSaved={record=>{setEntries(prev=>record?prev.map(x=>x.entry_id===record.entry_id?record:x):prev.filter(x=>x.entry_id!==entryCorrection.record.entry_id));onChanged?.();}}/>}
       {opportunityEditing&&<OpportunityEditor record={opportunityEditing.record} endpoint={endpoint} onClose={()=>setOpportunityEditing(null)} onSaved={record=>setContact(prev=>({...prev,opportunities:[record,...(prev.opportunities||[]).filter(o=>o.opportunity_id!==record.opportunity_id)]}))}/>}
-      {relationshipEditing&&<RelationshipEditor value={contact.contact_relationship_stage} endpoint={endpoint} onClose={()=>setRelationshipEditing(false)} onSaved={stage=>setContact(prev=>({...prev,contact_relationship_stage:stage}))}/>}
+      {relationshipEditing&&<RelationshipEditor value={contact.contact_relationship_stage} endpoint={endpoint} onClose={()=>setRelationshipEditing(false)} onSaved={stage=>{setContact(prev=>({...prev,contact_relationship_stage:stage}));onChanged?.();}}/>}
       {mode&&<ActivityComposerDialog key={mode} title={actions.find(a=>a.id===mode)?.label} mode={mode} formId={composerId} pending={!!pending} saved={!!savedMode} submitLabel={mode==="call"&&call.followup?"Save call and follow-up":entryModes[mode]?"Save activity":mode==="email"?"Send email":undefined} disabled={(mode!=="email"&&historyLoading)||(mode==="email"&&(!recipients.length||(emailPreview&&emailPreview.status!=="ready")))} onClose={finishComposer} headerActions={mode==="email"?<div className="cw-email-mode-switch" role="group" aria-label="Email mode" data-preview={!!emailPreview}><span aria-hidden="true"/><button type="button" aria-pressed={!emailPreview} disabled={!!pending||!!savedMode} onClick={closeEmailPreview}>Compose</button><button type="button" aria-pressed={!!emailPreview} disabled={!!pending||!!savedMode||!recipients.length} onClick={()=>{if(!emailPreview)openEmailPreview();}}>Preview</button></div>:undefined}>
         <form ref={composer} id={composerId} onSubmit={submit} noValidate className={"cw-form cw-activity-form"+(mode==="email"&&emailPreview?" cw-email-preview-mode":"")} aria-busy={!!pending}>
                 <fieldset key={mode} disabled={!!pending||!!savedMode} className="cw-form-fields">

@@ -114,28 +114,75 @@ function addresses(payload, prefix, previous=[]) {
   return Object.keys(fields).length ? [{...(previous[0]||{}),...fields}] : previous;
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString() } = {}) {
+// A separate, deterministic dataset for the listing preview. Keep the original four
+// detail-preview scenarios and their regression expectations unchanged.
+function populatedContacts() {
+  const base = [full, sparse, long, reference].map((row, index) => ({
+    ...row, contact_relationship_stage: ["QUALIFIED", null, "CONTACTED", "NEW"][index],
+  }));
+  const names = [
+    ["Aisha","Verma"],["Kabir","Sethi"],["Meera","Iyer"],["Dev","Malhotra"],
+    ["Nisha","Rao"],["Ishaan","Bose"],["Ananya","Desai"],["Vikram","Joshi"],
+    ["Tara","Menon"],["Rohan","Gupta"],["Sana","Ali"],["Aditya","Nair"],
+    ["Diya","Patel"],["Kunal","Shah"],["Leena","Thomas"],["Arnav","Das"],
+    ["Maya","Sen"],["Neil","Mehta"],["Zoya","Kapur"],["Rahul","Bhat"],
+    ["Riya","Chopra"],["Amir","Khan"],["Ira","Kulkarni"],["Sam","Fernandes"],
+  ];
+  const accounts = ["Northstar Systems", "Cedar Labs", "Aster Logistics", "Orion Digital", "Harbor Retail", "Summit Manufacturing"];
+  const roles = ["Founder","Head of Operations","IT Director","Managing Director","Procurement Lead","Product Manager"];
+  const stages = ["NEW","CONTACTED","QUALIFIED","CUSTOMER","DISQUALIFIED",null];
+  const outcomes = [null,"CONNECTED","PITCH_DONE","NOT_CONNECTED","NOT_INTERESTED","DNC","RINGING","WRONG_NUMBER"];
+  const additional = names.map(([first,last],i) => {
+    const linked = i%7!==6;
+    const accountName = accounts[i%accounts.length];
+    const owner = previewUsers[i%3===0?1:0];
+    return {
+      ...common, contact_id:"preview-list-contact-"+(i+1), contact_code:"CON-"+String(100+i).padStart(6,"0"),
+      contact_firstname:first, contact_lastname:last, contact_designation:i%8===7?null:roles[i%roles.length],
+      contact_professional_email:i%5===4?null:(first+"."+last+"@"+accountName.toLowerCase().replace(/[^a-z]/g,"")+".example.com").toLowerCase(),
+      contact_mobile:i%4===3?null:"+1 202-555-"+String(110+i).padStart(4,"0"),
+      contact_account_fk:linked?"preview-list-account-"+(i%accounts.length):null,
+      account:linked?{account_name:accountName}:null,
+      contact_owner_fk:owner.user_id, contact_owner:{user_id:owner.user_id,user_name:owner.user_name},
+      contact_relationship_stage:stages[i%stages.length], contact_call_status:outcomes[i%outcomes.length],
+      contact_created_at:new Date(Date.UTC(2026,10,29,12-i)).toISOString(),
+      opportunities:[],
+    };
+  });
+  return [...base,...additional];
+}
+
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false } = {}) {
   let contacts, calls, tasks, entries, serial, failNext, delay, generation;
   generation = 0;
   function reset() {
-    contacts = copy([full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
+    contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
+    if(populatedList){
+      const instant=new Date(now()).getTime();
+      for(let i=0;i<12;i++){
+        const contact=contacts[4+i];
+        calls.push({call_id:"preview-list-call-"+i,call_contact_fk:contact.contact_id,call_subject:"Discovery conversation",call_created_at:new Date(instant-(i+1)*86400000).toISOString(),user:PREVIEW_USER});
+        if(i%3!==2)tasks.push({task_id:"preview-list-task-"+i,task_contact_fk:contact.contact_id,task_user_fk:contact.contact_owner_fk,task_subject:"Follow up",task_status:i%4===3?"COMPLETED":"TODO",task_due_date:new Date(instant+(i%2?2:-1)*86400000).toISOString(),task_created_at:new Date(instant-86400000).toISOString(),task_updates:[]});
+      }
+    }
     serial = 0; failNext = false; delay = 250; generation++;
   }
   reset();
   const id = kind => "preview-"+kind+"-new-"+(++serial);
   const matches = (row, query) => [row.contact_firstname,row.contact_middlename,row.contact_lastname,row.contact_code,row.contact_professional_email,row.account?.account_name].filter(Boolean).join(" ").toLowerCase().includes(query);
   const contactById = key => contacts.find(c=>c.contact_id===key);
+  const availableAccounts = () => populatedList ? [account,...Array.from(new Map(populatedContacts().filter(c=>c.contact_account_fk&&c.contact_account_fk!==account.account_id).map(c=>[c.contact_account_fk,{account_id:c.contact_account_fk,account_name:c.account.account_name}])).values())] : [account];
   function materialize(payload, previous = {}) {
     // Restrict record fields to the editable contact payload; derive linked record objects separately.
     const fields = Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith("contact_") && !["contact_id","contact_code","contact_owner","contact_campaign","contact_project","contact_industry","contact_account_billing_address","contact_account_shipping_address"].includes(key)));
     const result = {...previous,...fields};
     return {
       ...result,
-      account: result.contact_account_fk === account.account_id ? {account_name:account.account_name} : null,
+      account: availableAccounts().find(a=>a.account_id===result.contact_account_fk) || null,
       contact_campaign: campaigns.find(c=>c.campaign_id===result.contact_campaign_fk)||null,
       contact_project: result.contact_project_fk===project.project_id ? project : null,
       contact_industry: result.contact_industry_fk===industry.industry_id || result.contact_industry_fk===industry.industry_name ? industry : result.contact_industry_fk ? {industry_name:result.contact_industry_fk} : null,
-      contact_owner_fk: PREVIEW_USER.user_id, contact_owner:PREVIEW_USER,
+      contact_owner_fk: previous.contact_owner_fk || PREVIEW_USER.user_id, contact_owner:previous.contact_owner || PREVIEW_USER,
       contact_account_billing_address:addresses(payload,"billing",previous.contact_account_billing_address),
       contact_account_shipping_address:addresses(payload,"shipping",previous.contact_account_shipping_address),
       opportunities:previous.opportunities||[],
@@ -156,7 +203,43 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     if (method==="GET") {
       if(path==="/api/email-templates")return ok([{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_text:"Thank you, {{contact_firstname}}.",body_html:"<p>Thank you, {{contact_firstname}}.</p>"},{email_template_id:"preview-security-template",name:"Isolated HTML",subject:"Safe preview",body_text:"Isolated template",body_html:"<!doctype html><!-- <body style=\"background:red\"> --><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://tracking.example.test/redirect\"></head><body style=\"background:#f1f5f9;padding:0\"><p>Isolated template</p><img src=\"https://app.vsph.in/vsph-logo-email.png\" alt=\"VSPH logo\"><img src=\"https://tracking.example.test/pixel\" alt=\"External image\"><a href=\"https://tracking.example.test/link\">Disabled link</a><script>throw new Error(\"Unsafe script\")</script><style>body{background-image:url(https://tracking.example.test/css)}</style></body></html>"}]);
       if(entryRoute)return entryContact?paginate(entries.filter(e=>e.contact_fk===entryContact.contact_id&&!e.entry_deleted_at),params):fail("Contact not found");
-      if (path==="/api/contacts") return paginate(contacts.filter(c=>matches(c,query)),params);
+      if(path==="/api/contacts/filter-options"){
+        const owner=params.kind==="owner";
+        if(!owner&&params.kind!=="account")return fail("Invalid kind parameter.");
+        const options=new Map();
+        for(const c of contacts){
+          const id=owner?c.contact_owner_fk:c.contact_account_fk,label=owner?c.contact_owner?.user_name:c.account?.account_name;
+          if(id&&label&&label.toLowerCase().includes(query))options.set(id,{id,label});
+        }
+        const rows=[...options.values()].sort((a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id));
+        return {success:true,data:rows.slice(0,50),hasMore:rows.length>50};
+      }
+      if (path==="/api/contacts"){
+        const filters={owner:"contact_owner_fk",relationshipStage:"contact_relationship_stage",callStatus:"contact_call_status",account:"contact_account_fk"};
+        const values={relationshipStage:["NEW","CONTACTED","QUALIFIED","CUSTOMER","DISQUALIFIED","unset"],callStatus:["RINGING","PITCH_DONE","NOT_INTERESTED","NOT_RELEVANT","LEFT_ORGANIZATION","NOT_AVAILABLE","CONNECTED","NOT_CONNECTED","WRONG_NUMBER","DNC","unset"],sort:["created_desc","created_asc","name_asc","name_desc","updated_desc"]};
+        for(const [key,allowed] of Object.entries(values))if(params[key]&&!allowed.includes(params[key]))return fail("Invalid "+key+" parameter.");
+        const instant=new Date(now()).getTime();
+        const summary=c=>{
+          const interactions=[...calls.filter(x=>x.call_contact_fk===c.contact_id&&!x.call_deleted_at).map(x=>x.call_created_at),...entries.filter(x=>x.contact_fk===c.contact_id&&!x.entry_deleted_at&&x.entry_kind!=="NOTE").map(x=>x.entry_occurred_at)].filter(x=>x&&new Date(x).getTime()<=instant).sort();
+          const dates=tasks.filter(x=>x.task_contact_fk===c.contact_id&&!x.task_deleted_at&&["TODO","IN_PROGRESS","BLOCKED"].includes(x.task_status)&&x.task_due_date).map(x=>x.task_due_date).sort();
+          const dueAt=dates[0]||null;
+          return {status:"available",lastInteractionAt:interactions.at(-1)||null,followup:{status:"available",dueAt,due:!!dueAt&&new Date(dueAt).getTime()<=instant}};
+        };
+        if(params.followup&&params.followup!=="due")return fail("Invalid followup parameter.");
+        const rows=contacts.filter(c=>(!params.followup||summary(c).followup.due)&&matches(c,query)&&Object.entries(filters).every(([key,field])=>!params[key]||(params[key]==="unset"?c[field]==null:c[field]===(key==="owner"&&params[key]==="me"?PREVIEW_USER.user_id:params[key]))));
+        // Original detail-preview fixture retains its original default ordering.
+        if(params.sort&&params.sort!=="created_desc"){
+          const sort=params.sort,desc=sort.endsWith("_desc");
+          const compare=(a,b)=>String(a??"").localeCompare(String(b??""));
+          rows.sort((a,b)=>{
+            const result=sort.startsWith("name")?compare(a.contact_firstname,b.contact_firstname)||compare(a.contact_lastname,b.contact_lastname):sort==="updated_desc"?compare(a.contact_updated_at||a.contact_created_at,b.contact_updated_at||b.contact_created_at):compare(a.contact_created_at,b.contact_created_at);
+            return (desc?-result:result)||compare(a.contact_id,b.contact_id);
+          });
+        }
+        const response=paginate(rows,params);
+        if(params.outreach==="1")response.data=response.data.map(c=>({...c,outreach:summary(c)}));
+        return response;
+      }
       const codeRoute = /^\/api\/contacts\/by-code\/([^/]+)$/.exec(path);
       if (codeRoute) {
         const found = contacts.find(c=>c.contact_code===decodeURIComponent(codeRoute[1]));
@@ -167,7 +250,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (taskRoute) return task ? ok(task) : fail("Task not found");
       if (path==="/api/tasks") return paginate(tasks.filter(t=>!params.contact_id||t.task_contact_fk===params.contact_id).sort((a,b)=>b.task_created_at.localeCompare(a.task_created_at)).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),params);
       if (path==="/api/users") return ok(previewUsers);
-      if (path==="/api/accounts") return paginate([account],params);
+      if (path==="/api/accounts") return paginate(availableAccounts(),params);
       if (path==="/api/campaigns") return paginate(campaigns,params);
       if (path==="/api/projects") return paginate([project],params);
       if (path==="/api/search") return contacts.filter(c=>matches(c,query)).map(c=>({type:"contact",id:c.contact_id,title:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" "),subtitle:c.account?.account_name||c.contact_code}));
@@ -188,7 +271,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     if (method==="POST" && path==="/api/contacts") {
       if (!String(payload.contact_firstname||"").trim()||!String(payload.contact_lastname||"").trim()) return fail("First and last name are required.");
       const record = {...materialize(payload),contact_id:id("contact"),contact_code:"CON-PREVIEW-"+String(serial).padStart(3,"0")};
-      contacts.push(record); return ok(record);
+      if(populatedList) contacts.unshift(record); else contacts.push(record); return ok(record);
     }
     if (method==="PUT" && contactRoute) {
       if (!contact) return fail("Contact not found");

@@ -1,10 +1,10 @@
-# CRM-005 — Preview a contact email before sending
+# CRM-009 — Preview a contact email before sending
 
 - Status: IN_PROGRESS
 - Feature/spec: [Contact email preview](../contact-email-preview.md)
 - Blocked by: None (CRM-004 attachment source integrated into main)
 - Owner/session: ChatGPT implementation session
-- Branch/base revision: feat/contact-email-preview / 9ec46e9366707fa69fb5d659065ab08e866769e0
+- Branch/base revision: feat/contact-email-preview / 49b0ed371325309a4dd41d99eeff7ba35792cb93 (original base 9ec46e9366707fa69fb5d659065ab08e866769e0)
 - Risk: High (email rendering, tenant isolation, untrusted HTML)
 
 ## Objective
@@ -40,6 +40,8 @@ Backend npm test and isolated contact HTTP suite as applicable; frontend npm run
 - Local red/green evidence: old renderer 4 passed/3 failed with new cases; updated renderer 7/7 passed. Old Chromium helper lost body style with a comment containing a body tag; updated helper passed that case plus link underline, disabled navigation, synthetic logo, removed active content, and zero intercepted network requests. Verified against immutable commit 210482cf2250ef6b19181359a79127c8cd55af19: renderer blob e5ea7189aa814df44dbf97e6c0bf473b542c5f52, tests 086e474768ef65a48e279b2d887bfa0de73d7b2b, HTML helper 3750fe9a56f6922f31033f0f4199d9ce2ed6aad7 all match the local copies. Node 22.16.0, Chromium, synthetic input only.
 - PASS: isolated controller/provider smoke (8/8 total including the 7 renderer tests). Executed the contact preview/send handler and sendMail/senderBlockedReason source excerpts with mocked Prisma and response objects, real attachment validation and intercepted fetch. Matched outgoing Resend JSON to preview for HTML and literal plain text, checked attachment preservation, preview no-store, zero provider calls on invalid drafts (400/413). No Express HTTP server, database or real provider involved.
 - F-04 HTTP/DB and F-06 full application Playwright checks are authored but NOT RUN here. Final independent review and full verification pending.
+
+- Synchronization: merged upstream PR #11 revision `49b0ed371325309a4dd41d99eeff7ba35792cb93` into the feature branch; renumbered from CRM-005 to CRM-009 to preserve existing ticket IDs. Integrated checks pending; prior evidence remains historical.
 
 ## Handoff
 Run focused and full verification in isolated checkout; inspect desktop and mobile UI and negative authorization/resource-loading cases, record observed evidence before review. No PR, merge or deployment authorized by this ticket. Updated 2026-11-30.

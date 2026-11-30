@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {outreachScope,dueContactPredicate,loadOutreach} from "../src/lib/contactOutreach.js";
+const tenant={tenant_fk:"a"}, now=new Date("2026-11-30T06:00:00Z");
+const actor={id:"me",role:"SALES",modules:["CONTACTS","TASKS"],moduleActions:{CONTACTS:["VIEW"],TASKS:["VIEW"]}};
+test("outreach mirrors task scope and fails closed without task permission or tenant context",()=>{
+  const own=outreachScope(actor,tenant),admin=outreachScope({id:"admin",role:"ADMIN"},tenant);
+  assert.equal(own.taskWhere.task_user_fk,"me");
+  assert.equal(own.taskWhere.tenant_fk,"a");
+  assert.equal(admin.taskWhere.task_user_fk,undefined);
+  assert.equal(dueContactPredicate(own,now).tasks.some.task_due_date.lte,now);
+  assert.equal(dueContactPredicate(outreachScope({...actor,moduleActions:{CONTACTS:["VIEW"]}},tenant),now),null);
+  assert.equal(dueContactPredicate(outreachScope({role:"SUPER_ADMIN"},{}),now),null);
+});
+test("summary batches only projected dates, distinguishes missing from restricted",async()=>{
+  const observed=[], past=new Date("2026-11-29T06:00:00Z");
+  const model=(name,rows)=>({groupBy:async args=>{observed.push({name,args});return rows;}});
+  const prisma={call:model("call",[{call_contact_fk:"c",_max:{call_created_at:past}}]),contact_activity_entry:model("entry",[{contact_fk:"c",_max:{entry_occurred_at:now}}]),task:model("task",[{task_contact_fk:"c",_min:{task_due_date:past}}])};
+  const contacts=[{contact_id:"c"},{contact_id:"empty"}];
+  const result=await loadOutreach(prisma,contacts,outreachScope(actor,tenant),now);
+  assert.equal(observed.length,3);
+  assert.equal(result[0].outreach.lastInteractionAt,now);
+  assert.deepEqual(result[0].outreach.followup,{status:"available",dueAt:past,due:true});
+  assert.deepEqual(result[1].outreach.followup,{status:"available",dueAt:null,due:false});
+  assert.equal(observed[2].args.where.task_user_fk,"me");
+  assert.equal(observed[1].args.where.entry_kind.in.includes("NOTE"),false);
+  observed.length=0;
+  const restricted=await loadOutreach(prisma,contacts,outreachScope({...actor,moduleActions:{CONTACTS:["VIEW"]}},tenant),now);
+  assert.equal(observed.length,2);
+  assert.deepEqual(restricted[0].outreach.followup,{status:"restricted"});
+});

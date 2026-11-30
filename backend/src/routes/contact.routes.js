@@ -1,6 +1,7 @@
 import express from "express";
 import {
   getContacts,
+  getContactFilterOptions,
   createContact,
   updateContact,
   getContactById,
@@ -17,6 +18,7 @@ const edit = requirePermission("CONTACTS", "EDIT");
 const remove = requirePermission("CONTACTS", "DELETE");
 
 router.get("/", view, getContacts);
+router.get("/filter-options", view, getContactFilterOptions);
 router.post("/", create, createContact);
 router.get("/:id/activities", view, getContactEntries);
 router.post("/:id/activities", view, create, createContactEntry);
