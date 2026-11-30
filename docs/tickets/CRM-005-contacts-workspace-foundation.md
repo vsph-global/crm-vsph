@@ -49,3 +49,6 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 - Remaining work/blockers: No dependency blocker following explicit maintainer acceptance; release-level manual checks remain.
 - Next authorized action: CRM-006.
 - Updated: 2026-11-30
+
+## Final stakeholder layout adjustment (2026-11-30)
+User requested the Contacts listing use the existing shell background, without the extra padded white panel. Removed listing-only outer padding, panel fill/border/radius, header fill and horizontal toolbar/filter/footer inset; retained shared shell gutters, control and table-cell hit areas, row dividers and semantic hover/selection feedback. Added computed-style browser regression at 1440/768/360 CSS px. No changes to detail layout, routing, API, permission policy or dependencies. Fresh CI and stakeholder visual recheck pending; prior acceptance applies to pre-adjustment implementation.

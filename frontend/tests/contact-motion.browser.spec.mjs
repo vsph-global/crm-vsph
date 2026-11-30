@@ -797,3 +797,28 @@ test("bulk delete cancellation and partial failure retain only failed selected r
   await expect(page.getByText("Showing 1–1 of 1 contacts",{exact:true})).toBeVisible();
   await expect(a.getByRole("checkbox")).not.toBeChecked();
 });
+
+
+test("contacts listing uses the native shell background with no extra container inset",async({page})=>{
+  for(const width of [1440,768,360]){
+    await page.setViewportSize({width,height:900});
+    await page.goto("/dev/contacts-preview?clean=1");
+    await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+    const root=page.locator(".cl-page"),panel=page.locator(".cl-panel");
+    for(const locator of [root,panel]){
+      await expect(locator).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+      await expect(locator).toHaveCSS("padding","0px");
+    }
+    await expect(panel).toHaveCSS("border-top-width","0px");
+    await expect(panel).toHaveCSS("border-radius","0px");
+    for(const selector of [".cl-discovery-bar",".cl-toolbar",".cl-footer"]){
+      await expect(page.locator(selector)).toHaveCSS("padding-left","0px");
+      await expect(page.locator(selector)).toHaveCSS("padding-right","0px");
+    }
+    if(width>900)await expect(page.locator(".cl-table th").first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(page.getByRole("button",{name:"Filter",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Filter",exact:true}).click();
+    await expect(page.locator(".cl-filter-panel")).toHaveCSS("padding-left","0px");
+    await expect(page.getByRole("combobox",{name:"Filter by relationship",exact:true})).toBeVisible();
+  }
+});

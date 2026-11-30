@@ -33,6 +33,8 @@ Integrated CI [46361801735](https://github.com/ThunderKhan/crm-vsph/actions/runs
 
 Final listing implementation CI [46362155129](https://github.com/ThunderKhan/crm-vsph/actions/runs/46362155129) at de08498 SUCCESS: frontend 49/49 Node, 31/31 browser, backend 75/75, contact HTTP 1/1, production build, strict contact lint, no new lint findings (101 vs 101), isolated DB/Prisma checks. User approved CRM-008; all four tickets accepted. Fork main and upstream main both 9ec46e9; feature branch zero behind at 6c7cb87 (documentation-only child of tested revision). No schema changes. Independent release review and staging role/viewport checks pending; next action upstream review PR upon explicit authorization, not merge/deploy.
 
+Stakeholder requested final flat listing before merge: remove white panel and listing-specific outer/horizontal inset, use native shell background, preserve shared shell gutters, readable table-cell spacing and control hit targets. CSS-only runtime change plus responsive computed-style browser regression. Fresh CI and stakeholder visual confirmation pending; no PR, merge or deployment.
+
 ## Contact links and email attachments (merged upstream in PR #10)
 
 - [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_REVIEW; canonical contact-code route, UUID compatibility and tenant-scoped lookup.
