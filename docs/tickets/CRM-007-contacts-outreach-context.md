@@ -1,6 +1,6 @@
 # CRM-007 — Outreach context and follow-up views
 
-- Status: IN_PROGRESS
+- Status: DONE
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
 - Blocked by: None (CRM-006 accepted; task scope traced to existing routes/controllers)
 - Owner/session: Contacts redesign implementation session
@@ -43,10 +43,10 @@ Add opt-in `outreach=1` projection and `followup=due` filter. A due contact has 
 - Baseline: ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Checks: NOT RUN — remote connector only; local git cannot resolve github.com in this environment.
 - Acceptance evidence: User approved the outreach preview on 2026-11-30. CI [46361113657](https://github.com/ThunderKhan/crm-vsph/actions/runs/46361113657) at 94f5b03: frontend Node 41/41, browser 25/25, frontend build/lint PASS. Backend HTTP failed at final due count assertion: existing Manager task fixture omitted due date and schema defaults to now(), so another visible open task was due. Set that fixture explicitly to null to test unscheduled exclusion; assertion remains intact. Upstream PR #10 merged into branch with canonical code routes, attachments and both test suites retained; full integrated CI pending.
-- Independent review: Pending
+- Integrated CI: [46361801735](https://github.com/ThunderKhan/crm-vsph/actions/runs/46361801735) at `3dfb0a997525cfffd02f9471595da6581147d635` SUCCESS. Frontend Node 46/46, Chromium 29/29, build and scoped lint PASS, regression lint 101 vs 101 with no new findings; backend 75/75 and focused contact HTTP 1/1 PASS, isolated database checks PASS. This supersedes pre-merge failure. User accepted preview and authorized continuation. Separate independent reviewer not observed; high-risk authorization review and staging role checks remain release-level work.
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: Initial implementation and new unit/HTTP/browser tests authored; CI and runtime review pending. No full local clone. Manual role and viewport verification plus independent review required before release. No database migration or production changes.
-- Next authorized action: Verify integrated CI and review permission-sensitive negative cases before accepting; user preview approval recorded.
+- Remaining work/blockers: No dependency blocker following user acceptance and integrated CI success. Manual staging role/viewport checks and independent release review remain; no local full clone. No database migration or production changes.
+- Next authorized action: CRM-008 verification, then release-level review.
 - Updated: 2026-11-30
