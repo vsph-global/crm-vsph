@@ -32,10 +32,10 @@ const TenantManagement = () => {
   useEffect(()=>{const timer=setTimeout(()=>void fetchTenants(),0);return()=>clearTimeout(timer)},[fetchTenants])
   const openCreate=()=>{setEditing(null);setFormOpen(true)}
   const openEdit=record=>{setEditing(record);setFormOpen(true)}
-  const closeForm=()=>{setFormOpen(false);setEditing(null);if(searchParams.get('new')==='1')setSearchParams({}, {replace:true})}
-  const onSaved=async record=>{
-    await fetchTenants()
-    if(!editing&&record?.tenant_id)navigate(`/superadmin/tenants/${record.tenant_id}/users`)
+  const closeForm=saved=>{
+    setFormOpen(false);setEditing(null)
+    if(!editing&&saved?.tenant_id)navigate(`/superadmin/tenants/${saved.tenant_id}/users`)
+    else if(searchParams.get('new')==='1')setSearchParams({}, {replace:true})
   }
 
   const deleteTenant = async (t) => {
@@ -237,7 +237,7 @@ const TenantManagement = () => {
         </div>
       </div>
 
-      <TenantFormModal isOpen={formOpen||searchParams.get('new')==='1'} record={editing} onClose={closeForm} onSaved={onSaved}/>
+      <TenantFormModal isOpen={formOpen||searchParams.get('new')==='1'} record={editing} onClose={closeForm} onSaved={fetchTenants}/>
     </div>
   )
 }

@@ -26,7 +26,7 @@ function TenantForm({record,onClose,onSaved}){
    saved=res.data;
   }catch(err){setError(err.message||"Could not save organization.");lock.current=false;setSaving(false);return;}
   toast.success(record?"Organization updated":"Organization created");
-  try{await onSaved?.(saved);}finally{onClose();lock.current=false;setSaving(false);}
+  try{await onSaved?.(saved);}catch{toast.error("Organization saved, but refresh failed.");}finally{onClose(saved);lock.current=false;setSaving(false);}
  }
  const field=(key,label,placeholder)=><div className="creation-field"><label htmlFor={"support-"+key}>{label}</label><input id={"support-"+key} aria-required="true" aria-invalid={Boolean(errors[key])} aria-describedby={errors[key]?"support-error-"+key:undefined} data-creation-initial-focus={key==="tenant_name"?"":undefined} placeholder={placeholder} value={draft[key]} onChange={e=>change(key,key==="tenant_code"?e.target.value.toUpperCase():e.target.value)}/>{errors[key]&&<p role="alert" id={"support-error-"+key}>{errors[key]}</p>}</div>;
  return <CreationSurface isOpen busy={saving} title={record?"Edit organization":"Internal support: new organization"} onClose={close} headerActions={<p>Platform administration · internal support</p>}

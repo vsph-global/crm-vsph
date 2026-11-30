@@ -30,7 +30,7 @@ function UserForm({isOpen,onClose,onSaved,tenants=[],tenantId,userToEdit}){
    if(!res.success)throw Error(res.message||"Could not save employee.");
   }catch(err){setError(err.message||"Could not save employee.");lock.current=false;setSaving(false);return;}
   toast.success(userToEdit?"Employee updated":"Employee created");
-  try{await onSaved?.();}finally{onClose();lock.current=false;setSaving(false);}
+  try{await onSaved?.();}catch{toast.error("Employee saved, but refresh failed.");}finally{onClose();lock.current=false;setSaving(false);}
  }
  const props=key=>({id:"support-"+key,name:key,value:form[key],onChange:e=>change(key,e.target.value),"aria-invalid":Boolean(errors[key]),"aria-describedby":errors[key]?"support-error-"+key:undefined});
  const fieldError=key=>errors[key]?<p role="alert" id={"support-error-"+key}>{errors[key]}</p>:null;

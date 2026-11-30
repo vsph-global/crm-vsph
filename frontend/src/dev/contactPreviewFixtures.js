@@ -158,8 +158,8 @@ function populatedContacts() {
   return [...base,...additional];
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false, taskPreview = false, taskPreviewEmployee = false, templatePreview = false, teamPreviewRole = null } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites, templateRecords, teamRecords;
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false, taskPreview = false, taskPreviewEmployee = false, templatePreview = false, teamPreviewRole = null, platformPreviewRole = null } = {}) {
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites, templateRecords, teamRecords, platformTenants, platformUsers;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -177,6 +177,8 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     campaignWrites = new Map();
     templateRecords=[{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_html:"<p>Hello</p>",body_text:"Hello",is_default:true}];
     teamRecords=[{user_id:"preview-owner",user_name:"Preview Owner",user_email:"owner@example.test",user_role:"ADMIN",user_is_tenant_owner:true,user_status:true,modules:null},{...PREVIEW_USER,user_email:"admin@example.test",user_role:"ADMIN",user_status:true,modules:null},{user_id:"preview-peer",user_name:"Peer Admin",user_email:"peer@example.test",user_role:"ADMIN",user_status:false,modules:null,pendingInvitation:{invitation_id:"preview-peer-invite"}},{user_id:"preview-user-2",user_name:"Maya Rao",user_email:"maya@example.test",user_role:"USER",user_status:true,modules:["CONTACTS"],moduleActions:{CONTACTS:["VIEW"]}}];
+    platformTenants=[{tenant_id:"preview-org-a",tenant_name:"Support Alpha",tenant_code:"ALPHA",tenant_plan:"PROFESSIONAL",tenant_status:"ACTIVE",tenant_sync_status:"INTERNAL_MANUAL",tenant_entitlements:[{entitlement_status:"ACTIVE"}]},{tenant_id:"preview-org-b",tenant_name:"Support Beta",tenant_code:"BETA",tenant_plan:"CUSTOM",tenant_status:"INACTIVE",tenant_entitlements:[{entitlement_status:"SUSPENDED"}]}];
+    platformUsers=[{user_id:"preview-support-user",user_name:"Support Employee",user_email:"support@example.test",tenant_fk:"preview-org-a",user_role:"USER",user_department:"SALES",user_status:true,user_is_tenant_owner:false}];
     serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
   }
   reset();
@@ -247,6 +249,41 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     const taskRoute = /^\/api\/tasks\/([^/]+)$/.exec(path);
     const task = taskRoute ? tasks.find(t=>t.task_id===decodeURIComponent(taskRoute[1])) : null;
     if (method!=="GET" && path!=="/api/emails/preview" && failNext) { failNext=false; return fail("Simulated preview failure. Your data was not changed."); }
+    if(platformPreviewRole&&(path==="/api/users"||path==="/api/tenants"||path.startsWith("/api/tenants/"))){
+      if(platformPreviewRole!=="SUPER_ADMIN")return fail("Superadmin access required.");
+      const tenantView=record=>({...record,_count:{tenant_users:platformUsers.filter(user=>user.tenant_fk===record.tenant_id).length,tenant_accounts:0,tenant_invitations:0}});
+      const userView=record=>({...record,tenant:platformTenants.find(t=>t.tenant_id===record.tenant_fk)});
+      if(method==="GET"&&path==="/api/users")return ok(platformUsers.map(userView));
+      if(method==="GET"&&path==="/api/tenants")return ok(platformTenants.map(tenantView));
+      const parts=path.split("/"),tenant=platformTenants.find(t=>t.tenant_id===parts[3]);
+      if(method==="POST"&&path==="/api/tenants"){
+        if(!String(payload.tenant_name||"").trim()||!String(payload.tenant_code||"").trim()||platformTenants.some(t=>t.tenant_code===payload.tenant_code))return fail("Invalid or duplicate organization.");
+        const record={tenant_id:id("support-org"),tenant_name:payload.tenant_name,tenant_code:payload.tenant_code,tenant_plan:payload.tenant_plan||"STARTER",tenant_status:"ACTIVE",tenant_sync_status:"INTERNAL_MANUAL",tenant_entitlements:[{entitlement_status:"ACTIVE"}]};
+        platformTenants.push(record);return ok(tenantView(record));
+      }
+      if(!tenant)return fail("Organization not found.");
+      if(parts.length===4){
+        if(method==="GET")return ok(tenantView(tenant));
+        if(method==="PUT"){
+          const fields=["tenant_name","tenant_code","tenant_plan","tenant_status"];
+          if(Object.keys(payload).some(key=>!fields.includes(key))||!["ACTIVE","INACTIVE"].includes(payload.tenant_status??tenant.tenant_status)||platformTenants.some(t=>t!==tenant&&t.tenant_code===payload.tenant_code))return fail("Invalid organization.");
+          Object.assign(tenant,payload);return ok(tenantView(tenant));
+        }
+      }
+      if(parts[4]==="users"){
+        if(method==="GET"&&parts.length===5)return ok(platformUsers.filter(u=>u.tenant_fk===tenant.tenant_id).map(userView));
+        const record=platformUsers.find(u=>u.user_id===parts[5]&&u.tenant_fk===tenant.tenant_id);
+        if(method==="PUT"&&!record)return fail("User not found for this client.");
+        if(method==="POST"||method==="PUT"){
+          if(!String(payload.user_name||"").trim()||!String(payload.user_email||"").includes("@")||!["ADMIN","SALES","DATA","PRODUCTION","SPONSORSHIP","OPERATION","USER"].includes(payload.user_role)||method==="POST"&&!payload.user_password||platformUsers.some(u=>u!==record&&u.user_email===payload.user_email))return fail("Invalid employee.");
+          const fields=Object.fromEntries(Object.entries(payload).filter(([key])=>["user_name","user_email","user_role","user_department","user_status"].includes(key)));
+          if(record){Object.assign(record,fields);return ok(userView(record));}
+          const created={...fields,user_id:id("support-user"),tenant_fk:tenant.tenant_id,user_is_tenant_owner:fields.user_role==="ADMIN"&&!platformUsers.some(u=>u.tenant_fk===tenant.tenant_id&&u.user_role==="ADMIN")};
+          platformUsers.push(created);return ok(userView(created));
+        }
+      }
+      return fail("Unsupported platform preview operation.");
+    }
     if(teamPreviewRole&&path.startsWith("/api/organization/")){
       const isOwner=teamPreviewRole==="ORG_SUPER_ADMIN";
       if(!isOwner&&teamPreviewRole!=="ORG_ADMIN")return fail("Administrator access required.");

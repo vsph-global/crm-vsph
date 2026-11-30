@@ -364,3 +364,20 @@ test("team preview denies protected targets and never creates a live invitation"
  const employee=createContactPreviewStore({teamPreviewRole:"EMPLOYEE"});employee.setDelay(0);
  assert.equal((await employee.request("GET","/api/organization/employees")).success,false);
 });
+
+test("platform preview denies organization admins and cross-tenant edits; never retains password",async()=>{
+ const restricted=createContactPreviewStore({platformPreviewRole:"ADMIN"});restricted.setDelay(0);
+ assert.equal((await restricted.request("GET","/api/tenants")).success,false);
+ assert.equal((await restricted.request("POST","/api/tenants",{tenant_name:"Denied",tenant_code:"DENIED"})).success,false);
+ const s=createContactPreviewStore({platformPreviewRole:"SUPER_ADMIN"});s.setDelay(0);
+ const payload={user_name:"Synthetic",user_email:"new@example.test",user_password:"synthetic-only",user_role:"USER",user_status:true};
+ assert.equal((await s.request("PUT","/api/tenants/preview-org-b/users/preview-support-user",payload)).success,false);
+ assert.equal((await s.request("POST","/api/tenants/preview-org-a/users",{...payload,user_role:"SUPER_ADMIN"})).success,false);
+ const created=await s.request("POST","/api/tenants/preview-org-a/users",payload);
+ assert.equal(created.success,true);assert.equal("user_password" in created.data,false);
+ const listed=await s.request("GET","/api/tenants/preview-org-a/users");
+ assert.equal(listed.data.some(u=>Object.hasOwn(u,"user_password")),false);
+ const organization=await s.request("POST","/api/tenants",{tenant_name:"Synthetic",tenant_code:"SYN",tenant_status:"INACTIVE"});
+ assert.equal(organization.data.tenant_status,"ACTIVE");
+ assert.equal(organization.data.tenant_entitlements[0].entitlement_status,"ACTIVE");
+});
