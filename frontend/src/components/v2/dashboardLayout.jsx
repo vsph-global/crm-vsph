@@ -5,9 +5,8 @@ import Navbar from './navbar';
 const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = false } = {}) => {
   const location = useLocation();
   const compactDashboard = dashboardPreview || location.pathname === '/v2/dashboard';
-  const contactId = location.pathname === '/v2/contacts'
-    ? new URLSearchParams(location.search).get('contact_id')
-    : null;
+  const contactId = /^\/v2\/contacts\/([^/]+)\/?$/.exec(location.pathname)?.[1] ||
+    (location.pathname === '/v2/contacts' ? new URLSearchParams(location.search).get('contact_id') : null);
 
   // A contact workspace is a document, not a fixed-height nested scrolling panel.
   // Keep the existing shell contract for unrelated CRM routes.

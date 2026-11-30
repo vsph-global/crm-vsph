@@ -64,6 +64,15 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal((await request(noView,"GET","/api/contacts/filter-options?kind=owner")).status,403);
     assert.equal((await request(employee,"GET","/api/contacts/filter-options?kind=invalid")).status,400);
     const endpoint="/api/contacts/"+ca.contact_id;
+    const codeEndpoint="/api/contacts/by-code/"+encodeURIComponent(ca.contact_code);
+    const readable=await request(employee,"GET",codeEndpoint);
+    assert.equal(readable.status,200);
+    assert.equal(readable.body.data.contact_id,ca.contact_id);
+    assert.equal((await request(employee,"GET","/api/contacts/by-code/"+encodeURIComponent(cb.contact_code))).status,404);
+    assert.equal((await request(employee,"GET","/api/contacts/by-code/unknown-code")).status,404);
+    const deleted=await contact(a,"deleted");
+    await prisma.contact.update({where:{contact_id:deleted.contact_id},data:{contact_deleted_at:new Date()}});
+    assert.equal((await request(employee,"GET","/api/contacts/by-code/"+encodeURIComponent(deleted.contact_code))).status,404);
     const call={call_contact_fk:ca.contact_id,call_subject:"Preference",call_description:"Do not call",call_outcome:"DNC"};
     const due=new Date(Date.now()+86400000).toISOString();
     const count=()=>prisma.call.count({where:{tenant_fk:a.tenant_id}});
@@ -78,7 +87,7 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal((await prisma.contact.findUnique({where:{contact_id:ca.contact_id}})).contact_call_status,"DNC");
     const selfTask=saved.body.followup_task.task_id;
     assert.equal((await request(employee,"PATCH","/api/tasks/"+selfTask,{task_due_date:new Date(Date.now()+172800000).toISOString()})).status,200);
-    const assigned=await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:ca.contact_id,task_user_fk:employee.user_id,task_assigned_by_fk:admin.user_id,task_subject:"Manager task"}});
+    const assigned=await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:ca.contact_id,task_user_fk:employee.user_id,task_assigned_by_fk:admin.user_id,task_subject:"Manager task",task_due_date:null}});
     assert.equal((await request(employee,"PATCH","/api/tasks/"+assigned.task_id,{task_due_date:due})).status,403);
     // Outreach aggregation: only authorized, open, scheduled tasks; exclude foreign and soft-deleted activity.
     const past=new Date(Date.now()-86400000),earlier=new Date(Date.now()-172800000);

@@ -1,11 +1,13 @@
-# CRM-006 — Selection and export workflow
+# CRM-008 — Selection and export workflow
 
 - Status: READY
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
-- Blocked by: None (CRM-003 accepted)
+- Blocked by: None (CRM-005 accepted)
 - Owner/session: Unassigned
 - Branch/base revision: feat/contacts-redesign / ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Risk: standard
+
+Ticket identity: formerly CRM-006 on the listing branch; renumbered after upstream PR #10 allocated CRM-003/004 to readable links and email attachments. Historical CI links retain their original meaning.
 
 ## Objective
 Selection and export workflow for BDEs managing customer outreach.
@@ -39,6 +41,6 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: CRM-003 accepted; implementation not started. Coordinate with active CRM-004 to avoid shared listing conflicts.
-- Next authorized action: Claim after CRM-004 changes are verified.
+- Remaining work/blockers: CRM-005 accepted; implementation not started. Coordinate with active CRM-006 to avoid shared listing conflicts.
+- Next authorized action: Claim after upstream integration and outreach verification; user authorized continuation.
 - Updated: 2026-11-30

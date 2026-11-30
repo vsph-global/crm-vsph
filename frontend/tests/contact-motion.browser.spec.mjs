@@ -667,3 +667,86 @@ test("follow-up view uses recorded outreach and scheduled open tasks",async({pag
   await page.getByRole("button",{name:"Follow-up due",exact:true}).click();
   await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
 });
+
+test("local file picker and drop target preserve attachments after a failed simulated send",async({page})=>{
+  await page.goto(url);
+  await expect(page.getByRole("heading",{name:/Priya Anjali Kapoor/})).toBeVisible();
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  await dialog.getByLabel("Subject",{exact:true}).fill("Proposal");
+  await dialog.getByLabel("Message",{exact:true}).fill("Synthetic attachment test.");
+  await dialog.locator('input[type="file"]').setInputFiles({name:"proposal.txt",mimeType:"text/plain",buffer:Buffer.from("sample")});
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toBeVisible();
+  const dataTransfer=await page.evaluateHandle(()=>{const data=new DataTransfer();data.items.add(new File(["synthetic"],"notes.txt",{type:"text/plain"}));return data;});
+  await dialog.getByRole("button",{name:/Choose files/}).dispatchEvent("drop",{dataTransfer});
+  await dataTransfer.dispose();
+  await expect(dialog.getByText("notes.txt",{exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Remove notes.txt",exact:true}).click();
+  await expect(dialog.getByText("notes.txt",{exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Send email",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Send email",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await openActivity(page,"Compose email");
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toHaveCount(0);
+});
+
+test("preview demonstrates canonical contact links and legacy compatibility without login",async({page})=>{
+  await page.goto(url+"?legacy=1");
+  await expect(page.getByRole("heading",{name:/Priya Anjali Kapoor/})).toBeVisible();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000021");
+  await expect(page).toHaveURL(/contact_code=CON-000021/);
+  await page.getByRole("button",{name:"Reference layout",exact:true}).click();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000003");
+  await page.reload();
+  await expect(page.getByRole("heading",{name:/Rakesh Sharma/})).toBeVisible();
+  await page.getByRole("button",{name:"Contact list",exact:true}).click();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts");
+  await expect(page).toHaveURL(/view=list/);
+  await page.reload();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts");
+});
+
+test("attachment motion follows drag and removal state, with reduced-motion support",async({page})=>{
+  await page.goto(url);
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  const drop=dialog.locator(".cw-attachment-drop");
+  const transfer=await page.evaluateHandle(()=>{const d=new DataTransfer();d.items.add(new File(["synthetic"],"motion.txt",{type:"text/plain"}));return d;});
+  await drop.dispatchEvent("dragenter",{dataTransfer:transfer});
+  await expect(drop).toHaveAttribute("data-dragging","true");
+  await expect(drop).toContainText("Drop files to attach");
+  await drop.dispatchEvent("dragleave",{dataTransfer:transfer});
+  await expect(drop).toHaveAttribute("data-dragging","false");
+  await drop.dispatchEvent("dragenter",{dataTransfer:transfer});
+  await drop.dispatchEvent("drop",{dataTransfer:transfer});
+  await transfer.dispose();
+  await expect(drop).toHaveAttribute("data-dragging","false");
+  await expect(dialog.locator(".cw-attachment-count")).toContainText("1/5");
+  await expect(dialog.locator(".cw-attachment-row[data-new=true]")).toHaveCount(1);
+  const remove=dialog.getByRole("button",{name:"Remove motion.txt",exact:true});
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.locator(".cw-attachment-count")).toContainText("0/5");
+  await expect(remove).toHaveCount(0);
+  await expect(drop).toBeFocused();
+  await expect(dialog.getByText("motion.txt",{exact:true})).toHaveCount(0);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await dialog.locator('input[type="file"]').setInputFiles({name:"static.txt",mimeType:"text/plain",buffer:Buffer.from("sample")});
+  await expect(dialog.locator(".cw-attachment-row[data-new=true]")).toHaveCSS("animation-name","none");
+  await expect(drop).toHaveCSS("transition-duration","0s");
+  await dialog.getByRole("button",{name:"Remove static.txt",exact:true}).click();
+  await expect(dialog.locator(".cw-attachment-exit")).toHaveCount(0);
+});
+
+
+test("populated listing uses canonical readable contact links",async({page})=>{
+  await page.goto("/dev/contacts-preview");
+  const link=page.getByRole("link",{name:"Aisha Verma",exact:true});
+  await expect(link).toHaveAttribute("href","/v2/contacts/CON-000100");
+  await link.click();
+  await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000100");
+  await expect(page.getByRole("heading",{name:/Aisha Verma/})).toBeVisible();
+});

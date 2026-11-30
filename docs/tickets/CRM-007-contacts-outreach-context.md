@@ -1,11 +1,13 @@
-# CRM-005 — Outreach context and follow-up views
+# CRM-007 — Outreach context and follow-up views
 
 - Status: IN_PROGRESS
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
-- Blocked by: None (CRM-004 accepted; task scope traced to existing routes/controllers)
+- Blocked by: None (CRM-006 accepted; task scope traced to existing routes/controllers)
 - Owner/session: Contacts redesign implementation session
 - Branch/base revision: feat/contacts-redesign / ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Risk: high
+
+Ticket identity: formerly CRM-005 on the listing branch; renumbered after upstream PR #10 allocated CRM-003/004 to readable links and email attachments. Historical CI links retain their original meaning.
 
 ## Objective
 Outreach context and follow-up views for BDEs managing customer outreach.
@@ -40,11 +42,11 @@ Add opt-in `outreach=1` projection and `followup=due` filter. A due contact has 
 ## Evidence and review
 - Baseline: ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Checks: NOT RUN — remote connector only; local git cannot resolve github.com in this environment.
-- Acceptance evidence: Pending
+- Acceptance evidence: User approved the outreach preview on 2026-11-30. CI [46361113657](https://github.com/ThunderKhan/crm-vsph/actions/runs/46361113657) at 94f5b03: frontend Node 41/41, browser 25/25, frontend build/lint PASS. Backend HTTP failed at final due count assertion: existing Manager task fixture omitted due date and schema defaults to now(), so another visible open task was due. Set that fixture explicitly to null to test unscheduled exclusion; assertion remains intact. Upstream PR #10 merged into branch with canonical code routes, attachments and both test suites retained; full integrated CI pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
 - Remaining work/blockers: Initial implementation and new unit/HTTP/browser tests authored; CI and runtime review pending. No full local clone. Manual role and viewport verification plus independent review required before release. No database migration or production changes.
-- Next authorized action: Verify CI and inspect populated preview.
+- Next authorized action: Verify integrated CI and review permission-sensitive negative cases before accepting; user preview approval recorded.
 - Updated: 2026-11-30

@@ -41,7 +41,7 @@ jobs:
           # Retain the original detail branch baseline; do not suppress any lint rules.
           baseline=f6f88fb58197e9896c9dde910d9bf42dd3b58f36
           if [ "$GITHUB_REF_NAME" = "feat/contacts-redesign" ]; then
-            baseline=b375a2974224c9e492bac54fbbd9f09ec0e6de2d
+            baseline=9ec46e9366707fa69fb5d659065ab08e866769e0
           fi
           git merge-base --is-ancestor "$baseline" HEAD
           echo "Lint regression baseline: $baseline"

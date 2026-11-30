@@ -1,4 +1,4 @@
-# CRM-003 — Contacts workspace foundation
+# CRM-005 — Contacts workspace foundation
 
 - Status: DONE
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
@@ -6,6 +6,8 @@
 - Owner/session: Contacts redesign implementation session
 - Branch/base revision: feat/contacts-redesign / ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Risk: standard
+
+Ticket identity: formerly CRM-003 on the listing branch; renumbered after upstream PR #10 allocated CRM-003/004 to readable links and email attachments. Historical CI links retain their original meaning.
 
 ## Objective
 Contacts workspace foundation for BDEs managing customer outreach.
@@ -45,5 +47,5 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 
 ## Handoff
 - Remaining work/blockers: No dependency blocker following explicit maintainer acceptance; release-level manual checks remain.
-- Next authorized action: CRM-004.
+- Next authorized action: CRM-006.
 - Updated: 2026-11-30

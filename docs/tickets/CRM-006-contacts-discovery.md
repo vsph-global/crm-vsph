@@ -1,11 +1,13 @@
-# CRM-004 — Dataset-level contact views and filters
+# CRM-006 — Dataset-level contact views and filters
 
 - Status: DONE
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
-- Blocked by: None (CRM-003 accepted)
+- Blocked by: None (CRM-005 accepted)
 - Owner/session: Contacts redesign implementation session
 - Branch/base revision: feat/contacts-redesign / ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Risk: standard
+
+Ticket identity: formerly CRM-004 on the listing branch; renumbered after upstream PR #10 allocated CRM-003/004 to readable links and email attachments. Historical CI links retain their original meaning.
 
 ## Objective
 Dataset-level contact views and filters for BDEs managing customer outreach.
@@ -58,5 +60,5 @@ UI: retain approved listing and motion; compact All/My views, one filter control
 
 ## Handoff
 - Remaining work/blockers: Accepted by user; recently added view remains deferred until date window agreed. CI passed.
-- Next authorized action: CRM-005.
+- Next authorized action: CRM-007.
 - Updated: 2026-11-30

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useId } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ContactSkeleton } from "../components/contact/ContactMotion.jsx";
 import { createPortal } from "react-dom";
 import { Plus, Search, Eye, Edit2, Trash2, Users, Download, MoreHorizontal, Copy, Check, ChevronLeft, ChevronRight, X, AlertCircle } from "lucide-react";
 import { api } from "../utils/api";
@@ -131,8 +132,13 @@ export default function Contacts() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [contactToEdit, setContactToEdit] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const viewContactId = searchParams.get("contact_id");
+  const [searchParams] = useSearchParams();
+  const navigate=useNavigate();
+  const {contactCode}=useParams();
+  const legacyId=searchParams.get("contact_id");
+  const lookup=contactCode?"code:"+contactCode:legacyId?"id:"+legacyId:"";
+  const [resolution,setResolution]=useState(null);
+  const [lookupAttempt,setLookupAttempt]=useState(0);
   const canCreate = canDoAction("CONTACTS", "CREATE");
   const canEdit = canDoAction("CONTACTS", "EDIT");
   const canDelete = canDoAction("CONTACTS", "DELETE");
@@ -149,6 +155,11 @@ export default function Contacts() {
   const loading = !current;
   const error = current?.error;
   const contactsData = current?.data || [];
+  // A list refresh after a successful write must not unmount the open detail workspace.
+  const listedContact=result?.data?.find(c=>contactCode?c.contact_code===contactCode:legacyId&&c.contact_id===legacyId);
+  const lookupError=resolution?.lookup===lookup?resolution.error:"";
+  const resolvedContact=lookupError?null:listedContact||(resolution?.lookup===lookup?resolution.contact:null);
+  const viewContactId=resolvedContact?.contact_id;
   const totalRecords = current?.total || 0;
   const selected = visibleSelection(selection, contactsData);
   const range = pageRange(currentPage, LIMIT, totalRecords);
@@ -173,13 +184,29 @@ export default function Contacts() {
     return () => { active = false; clearTimeout(timer); };
   }, [key, requestQuery, currentPage]);
 
-  const contactParams = id => {
-    const next = new URLSearchParams(searchParams);
-    if (id) next.set("contact_id", id); else next.delete("contact_id");
-    if (!id || id !== searchParams.get("contact_id")) next.delete("contact_view");
-    return next;
+  useEffect(()=>{
+    if(!lookup)return;
+    let active=true;
+    const endpoint=contactCode?"/api/contacts/by-code/"+encodeURIComponent(contactCode):"/api/contacts/"+encodeURIComponent(legacyId);
+    api.get(endpoint).then(response=>{
+      if(!response?.success||!response.data?.contact_id||!response.data?.contact_code){
+        const error=new Error("Contact not found.");error.status=404;throw error;
+      }
+      if(active)setResolution({lookup,contact:response.data});
+    }).catch(error=>{
+      if(active)setResolution({lookup,error:error.status===404?"Contact not found.":"Could not load contact."});
+    });
+    return()=>{active=false;};
+  },[lookup,contactCode,legacyId,lookupAttempt]);
+  const contactDestination=id=>{
+    const next=new URLSearchParams(searchParams);
+    next.delete("contact_id");next.delete("contact_view");
+    const record=contactsData.find(c=>c.contact_id===id);
+    const pathname=record?.contact_code?"/v2/contacts/"+encodeURIComponent(record.contact_code):"/v2/contacts";
+    if(id&&!record?.contact_code)next.set("contact_id",id);
+    return {pathname,search:next.toString()};
   };
-  const setViewContactId = id => setSearchParams(contactParams(id), { replace: !id });
+  const setViewContactId=id=>navigate(contactDestination(id),{replace:!id});
   const changeSearch = value => { setSelection([]); setCurrentPage(1); setSearchTerm(value); };
   const changePage = page => { setSelection([]); setCurrentPage(page); };
   const changeFilter=(field,value,label="")=>{setSelection([]);setCurrentPage(1);setFilters(prev=>({...prev,[field]:value}));setFilterLabels(prev=>({...prev,[field]:label}));};
@@ -214,6 +241,14 @@ export default function Contacts() {
     } finally { setBusy(false); }
   };
 
+  if(legacyId&&!contactCode&&resolvedContact?.contact_code){
+    const next=new URLSearchParams(searchParams);next.delete("contact_id");
+    return <Navigate replace to={{pathname:"/v2/contacts/"+encodeURIComponent(resolvedContact.contact_code),search:next.toString()}}/>;
+  }
+  if(lookup&&!viewContactId)return <section className="cw-workspace p-6 text-vsph-navy">
+    <button type="button" className="text-vsph-core-blue underline" onClick={()=>setViewContactId(null)}>Back to contacts</button>
+    {lookupError?<div role="alert" className="mt-4">{lookupError} <button type="button" className="underline ml-2" onClick={()=>{setResolution(null);setLookupAttempt(v=>v+1);}}>Retry</button></div>:<ContactSkeleton view={searchParams.get("contact_view")==="opportunities"?"opportunities":"activity"}/>}
+  </section>;
   if (viewContactId) {
     const index = contactsData.findIndex(contact => contact.contact_id === viewContactId);
     const neighbors = !loading && index >= 0 ? { previous: contactsData[index - 1]?.contact_id, next: contactsData[index + 1]?.contact_id, position: index + 1, total: contactsData.length } : null;
@@ -251,7 +286,7 @@ export default function Contacts() {
                 const isSelected = selected.includes(id);
                 return <tr role="row" key={id} data-selected={isSelected}>
                   {canDelete && <td role="cell" className="cl-select-cell"><SelectionCheckbox checked={isSelected} label={"Select " + name} disabled={busy} onChange={() => setSelection(isSelected ? selected.filter(value => value !== id) : [...selected, id])}/></td>}
-                  <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar" aria-hidden="true">{contactInitials(contact)}</span><div className="cl-identity-text"><Link className="cl-name cl-truncate" to={{ search: "?" + contactParams(id).toString() }} title={name} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{name}</Link><span className="cl-meta cl-truncate" title={contact.contact_designation || contact.contact_code}>{[contact.contact_designation, contact.contact_code].filter(Boolean).join(" · ") || "Not provided"}</span></div></div></td>
+                  <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar" aria-hidden="true">{contactInitials(contact)}</span><div className="cl-identity-text"><Link className="cl-name cl-truncate" to={contactDestination(id)} title={name} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{name}</Link><span className="cl-meta cl-truncate" title={contact.contact_designation || contact.contact_code}>{[contact.contact_designation, contact.contact_code].filter(Boolean).join(" · ") || "Not provided"}</span></div></div></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Account</span>{contact.account?.account_name && contact.contact_account_fk ? <Link className="cl-truncate cl-link" title={contact.account.account_name} to={"/v2/accounts?account_id=" + encodeURIComponent(contact.contact_account_fk)}>{contact.account.account_name}</Link> : <span className="cl-muted">{contact.account?.account_name || "Not linked"}</span>}</td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Email</span><EmailCell email={contactEmail(contact)}/></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Relationship</span><span className="cl-stage" data-stage={contact.contact_relationship_stage || "unset"}><i aria-hidden="true"/>{stage}</span></td>

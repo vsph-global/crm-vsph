@@ -13,6 +13,8 @@ import { ActivityFilters, AddActivityMenu } from "./contact/ActivityToolbar";
 import { CallOutcomeFields, TaskAssigneeField, EntryFields, EntryCorrectionDialog } from "./contact/ContactActivityFields";
 import { Opportunities, OpportunityEditor, RelationshipEditor } from "./contact/ContactCommercialWorkspace";
 import { ActivityComposerDialog } from "./contact/ActivityComposerDialog";
+import EmailAttachments from "./contact/EmailAttachments.jsx";
+import { encodeEmailAttachments } from "./contact/emailAttachmentUtils.js";
 import { ContactTaskEditor, TaskStatusControl } from "./contact/ContactTaskEditor";
 import { useDialogExit } from "./contact/useDialogExit";
 import { activityKey, requiredActivityFields, nextTaskCompletion, completionActor, allowedTaskStatuses, canManageTaskDetails, canRescheduleTask, menuFocusIndex } from "./contact/contactMotionUtils.js";
@@ -24,7 +26,7 @@ const blankTask = { subject:"", description:"", priority:"NORMAL", date:"", time
 const blankCall = { subject:"", description:"", outcome:"", markDnc:false, followup:false, followupSubject:"", followupDate:"", followupTime:"12:00", assignee:"" };
 const blankEntry={subject:"",description:"",occurred:""};
 const entryModes={note:"NOTE", "email-log":"EMAIL", meeting:"MEETING", linkedin:"LINKEDIN"};
-const blankEmail = { subject:"", body:"", recipient:"", templateId:"" };
+const blankEmail = { subject:"", body:"", recipient:"", templateId:"", files:[] };
 
 function MoreActions({ canEdit, canDelete, onCampaign, onDelete, code }) {
   const [open, setOpen] = useState(false);
@@ -368,7 +370,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
     if(mode==="email")setFeedback("");
     setMode(null);setFieldErrors({});setSavedMode(null);setSaveError("");
   }
-  const dirty=Boolean(call.subject||call.description||call.outcome||call.markDnc||call.followup||call.followupSubject||call.followupDate||call.followupTime!=="12:00"||call.assignee||task.subject||task.description||task.date||task.assignee||task.priority!=="NORMAL"||task.time!=="12:00"||email.subject||email.body||email.recipient||email.templateId||Object.values(entryDrafts).some(draft=>draft.subject||draft.description||draft.occurred));
+  const dirty=Boolean(call.subject||call.description||call.outcome||call.markDnc||call.followup||call.followupSubject||call.followupDate||call.followupTime!=="12:00"||call.assignee||task.subject||task.description||task.date||task.assignee||task.priority!=="NORMAL"||task.time!=="12:00"||email.subject||email.body||email.recipient||email.templateId||email.files.length||Object.values(entryDrafts).some(draft=>draft.subject||draft.description||draft.occurred));
   const dialogOpen=Boolean(mode||taskEditing||opportunityEditing||relationshipEditing||edit||deleting||entryCorrection);
   const saving=Boolean(pending||deletePending||Object.values(taskWrites).some(Boolean));
   const blocker=useBlocker(({currentLocation,nextLocation})=>{
@@ -430,7 +432,9 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       saveLock.current=true;setPending(mode);
       try{
         const vars=emailVariables(recipient);
-        const result=await api.post("/api/emails/send",email.templateId?{to:recipient,template_id:email.templateId,template_vars:vars}:{to:recipient,subject:email.subject.trim(),body:email.body});
+        const attachments=await encodeEmailAttachments(email.files);
+        const payload=email.templateId?{to:recipient,template_id:email.templateId,template_vars:vars}:{to:recipient,subject:email.subject.trim(),body:email.body};
+        const result=await api.post("/api/emails/send",{...payload,...(attachments.length?{attachments}:{})});
         if(!result.success)throw new Error(errorMessage(result,"Could not send email."));
         setEmail(blankEmail);setSavedMode(mode);toast.success("Email sent.");
       }catch(error){setSaveError(error.message||"Could not send email.");}finally{saveLock.current=false;setPending(null);}
@@ -539,6 +543,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
                   <label>Subject<input value={selectedTemplate?interpolate(selectedTemplate.subject):email.subject} readOnly={!!selectedTemplate} onChange={e=>setEmail({...email,subject:e.target.value})} placeholder="Email subject"/></label>
                   <label>Message<textarea aria-label="Message" rows={5} value={selectedTemplate?interpolate(selectedTemplate.body_text||selectedTemplate.body_html):email.body} readOnly={!!selectedTemplate} onChange={e=>setEmail({...email,body:e.target.value})} placeholder="Write your email…"/></label>
                   {selectedTemplate&&<p className="cw-muted">Template preview. CRM sends the saved template; choose Write a message for custom text.</p>}
+                  <EmailAttachments files={email.files} onChange={files=>setEmail(prev=>({...prev,files}))} disabled={!!pending||!!savedMode}/>
                   <p className="cw-muted">Sends email through CRM. Sending does not create a timeline entry.</p>
                 </>}
                 </fieldset>

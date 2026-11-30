@@ -1,4 +1,22 @@
 // Synthetic data and an in-memory API; imported only by the Vite development preview.
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT, validAttachmentName } from "../components/contact/emailAttachmentUtils.js";
+
+function validPreviewAttachments(value) {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length > MAX_ATTACHMENT_COUNT) return false;
+  let total = 0;
+  for (const item of value) {
+    if (!item || !validAttachmentName(item.filename) || typeof item.content !== "string" ||
+      Object.keys(item).some(key=>key!=="filename"&&key!=="content") ||
+      item.content.length > 4*Math.ceil(MAX_ATTACHMENT_BYTES/3)) return false;
+    try {
+      const decoded = atob(item.content);
+      total += decoded.length;
+      if (!decoded.length || total > MAX_ATTACHMENT_BYTES || btoa(decoded)!==item.content) return false;
+    } catch { return false; }
+  }
+  return true;
+}
 export const PREVIEW_USER = Object.freeze({ user_id: "preview-user", user_name: "Arjun Mehta" });
 export const PREVIEW_SESSION = Object.freeze({
   vsph_user_id: PREVIEW_USER.user_id,
@@ -11,10 +29,10 @@ export const PREVIEW_SESSION = Object.freeze({
   vsph_avatar_color: "navy",
 });
 export const PREVIEW_SCENARIOS = Object.freeze([
-  { id: "preview-contact-full", label: "Full contact" },
-  { id: "preview-contact-sparse", label: "Minimal contact" },
-  { id: "preview-contact-long", label: "Long content" },
-  { id: "preview-contact-reference", label: "Reference layout" },
+  { id: "preview-contact-full", code: "CON-000021", label: "Full contact" },
+  { id: "preview-contact-sparse", code: "CON-000022", label: "Minimal contact" },
+  { id: "preview-contact-long", code: "CON-000023", label: "Long content" },
+  { id: "preview-contact-reference", code: "CON-000003", label: "Reference layout" },
 ]);
 
 const previewUsers=[{...PREVIEW_USER,user_role:"USER",user_status:true,tenant_fk:"preview-tenant"},{user_id:"preview-user-2",user_name:"Maya Rao",user_role:"USER",user_status:true,tenant_fk:"preview-tenant"}];
@@ -222,6 +240,11 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
         if(params.outreach==="1")response.data=response.data.map(c=>({...c,outreach:summary(c)}));
         return response;
       }
+      const codeRoute = /^\/api\/contacts\/by-code\/([^/]+)$/.exec(path);
+      if (codeRoute) {
+        const found = contacts.find(c=>c.contact_code===decodeURIComponent(codeRoute[1]));
+        return found ? ok(found) : fail("Contact not found");
+      }
       if (contactRoute) return contact ? ok(contact) : fail("Contact not found");
       if (path==="/api/calls") return calls.filter(c=>!params.contact_id||c.call_contact_fk===params.contact_id).sort((a,b)=>b.call_created_at.localeCompare(a.call_created_at));
       if (taskRoute) return task ? ok(task) : fail("Task not found");
@@ -232,7 +255,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (path==="/api/projects") return paginate([project],params);
       if (path==="/api/search") return contacts.filter(c=>matches(c,query)).map(c=>({type:"contact",id:c.contact_id,title:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" "),subtitle:c.account?.account_name||c.contact_code}));
     }
-    if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");return {success:true,message:"Simulated email sent; no external request."};}
+    if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");if(!validPreviewAttachments(payload.attachments))return fail("Invalid email attachments.");return {success:true,message:"Simulated email sent; no external request."};}
     if (method==="POST" && path==="/api/contacts") {
       if (!String(payload.contact_firstname||"").trim()||!String(payload.contact_lastname||"").trim()) return fail("First and last name are required.");
       const record = {...materialize(payload),contact_id:id("contact"),contact_code:"CON-PREVIEW-"+String(serial).padStart(3,"0")};
