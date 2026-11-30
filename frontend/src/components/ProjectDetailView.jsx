@@ -242,7 +242,7 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
           </div>
         ) : (
           <div className="flex justify-center items-center h-full text-slate-500 font-semibold">
-            Project not found.
+            <div className="flex flex-col items-center gap-3"><span>Project not found or unavailable.</span><button type="button" className="text-vsph-core-blue underline" onClick={onClose}>Back to projects</button></div>
           </div>
         )}
       </div>

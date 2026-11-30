@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import { isContactPreview, isContactsListPreview, isAccountsListPreview } from './utils/session.js'
+import { isContactPreview, isContactsListPreview, isAccountsListPreview, isProjectsListPreview } from './utils/session.js'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 
@@ -13,6 +13,13 @@ if (import.meta.env.DEV && /^\/dev\/dashboard-preview\/?$/.test(window.location.
   }).catch(error => {
     console.error('Unable to start dashboard preview', error)
     root.render(<p role="alert">Unable to load the local dashboard preview. Check the development console.</p>)
+  })
+} else if (import.meta.env.DEV && isProjectsListPreview()) {
+  import('./dev/ProjectsPreview.jsx').then(({ default: ProjectsPreview }) => {
+    root.render(<ProjectsPreview />)
+  }).catch(error => {
+    console.error('Unable to start projects preview', error)
+    root.render(<p role="alert">Unable to load the local projects preview. Check the development console.</p>)
   })
 } else if (import.meta.env.DEV && isAccountsListPreview()) {
   import('./dev/AccountsPreview.jsx').then(({ default: AccountsPreview }) => {

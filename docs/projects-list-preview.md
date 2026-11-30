@@ -1,0 +1,3 @@
+# Projects listing preview
+
+From frontend run npm ci then npm run dev. Open /dev/projects-preview (Vite development only), with ?clean=1, ?empty=1, ?error=1, or ?readonly=1. Use synthetic memory router with real Projects component, V2 shell and fail-closed API adapter. No backend, production data, authentication token or real persistence. Create/edit writes are intentionally blocked; actual CRUD smoke tests require an isolated backend. Test at 360, 768, 1440 px, keyboard focus/escape, selection, retry and reduced motion. Run node --test tests/project-list.test.mjs and npx playwright test --config=playwright.projects.config.mjs after installing the existing pinned Playwright runner per ENGINEERING.md. Actual visual acceptance pending.

@@ -1,5 +1,19 @@
 # VSPH CRM — current engineering state
 
+## Projects listing redesign (approved 2026-11-30)
+
+Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6b73ef17f01f50433`. CRM-030–033 reserved; coordinate with Opportunities CRM-026–029 and creation-experience CRM-014. [Specification](docs/projects-list-redesign.md).
+
+| Ticket | Status | Evidence |
+| --- | --- | --- |
+| [CRM-030](docs/tickets/CRM-030-projects-workspace-foundation.md) | IN_PROGRESS | Foundation source checkpoint; CI and independent review pending |
+| [CRM-031](docs/tickets/CRM-031-projects-discovery.md) | BLOCKED | Dependency verification pending |
+| [CRM-032](docs/tickets/CRM-032-projects-relationship-context.md) | BLOCKED | Dependency verification pending |
+| [CRM-033](docs/tickets/CRM-033-projects-selection-export.md) | BLOCKED | Dependency verification pending |
+
+Local checkout blocked by GitHub DNS; no local runtime checks claimed. Catalog inventory 219 skills; relevant excerpts reviewed: interface-design, React best practices, accessibility, TDD, verification-before-completion, writing-plans/to-tickets. Branch-specific CI includes project, contact and account browser suites, lint regression and isolated backend checks. Next: verify CI and visual acceptance before discovery. No production changes or PR.
+
+
 Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.

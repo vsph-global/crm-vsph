@@ -1,331 +1,195 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Plus, Search, Edit2, Loader2, Trash2, Layers,
-} from "lucide-react";
-import Button from "../components/ui/Button";
-import PageHeader from "../components/ui/PageHeader";
+import { createPortal } from "react-dom";
+import { Search, Edit2, Trash2, Layers, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle, Download } from "lucide-react";
 import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv";
+import { exportCsv } from "../utils/csv.js";
 import AddProjectModal from "../components/modals/AddProjectModal";
 import ProjectDetailView from "../components/ProjectDetailView";
 import { canDoAction } from "../utils/modules";
+import { pageRange, safeSpreadsheetValue } from "../components/contact/contactListUtils.js";
+import { projectLabel, projectDateLabel, visibleProjectSelection } from "../components/project/projectListUtils.mjs";
 import toast from "react-hot-toast";
+import "./contactsList.css";
+import "./projectsList.css";
 
-const Projects = () => {
-  const [totalRecords, setTotalRecords] = useState(0);
+
+const LIMIT = 20;
+const exportColumns = [
+  {label:"Name",value:row=>row.project_name},
+  {label:"Type",value:row=>projectLabel(row.project_type)},
+  {label:"Location",value:row=>row.project_location},
+  {label:"Date",value:row=>projectDateLabel(row.project_date)},
+  {label:"Status",value:row=>projectLabel(row.project_is_active)},
+].map(column=>({...column,value:row=>safeSpreadsheetValue(column.value(row))}));
+function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = mixed; }, [mixed]);
+  return <label className="cl-checkbox-target" title={label}><input ref={ref} type="checkbox" className="cl-checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={onChange}/></label>;
+}
+
+function RowActions({ project, canEdit, canDelete, disabled, onView, onEdit, onDelete }) {
+  const trigger = useRef(null), menu = useRef(null);
+  const id = useId();
+  const [position, setPosition] = useState(null);
+  const open = Boolean(position);
+  const close = useCallback((restore = false) => {
+    setPosition(null);
+    if (restore) trigger.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector("button")?.focus();
+    const outside = event => {
+      if (!menu.current?.contains(event.target) && !trigger.current?.contains(event.target)) close();
+    };
+    const key = event => {
+      if (event.key === "Escape") { event.preventDefault(); close(true); }
+    };
+    const resize = () => close(true);
+    const scroll = event => { if (!menu.current?.contains(event.target)) close(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", scroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", scroll, true);
+    };
+  }, [open, close]);
+  const run = action => { close(true); action(); };
+  const toggle = () => {
+    if (open) { close(true); return; }
+    const rect = trigger.current.getBoundingClientRect();
+    const width = Math.min(220, window.innerWidth - 16);
+    const height = 48 * (1 + Number(canEdit) + Number(canDelete)) + 12;
+    const below = window.innerHeight - rect.bottom;
+    const above = rect.top;
+    const top = below >= height || below >= above ? Math.min(rect.bottom + 4, window.innerHeight - 8) : Math.max(8, rect.top - height - 4);
+    setPosition({ left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), top, width, maxHeight: Math.max(44, window.innerHeight - top - 8) });
+  };
+  return <>
+    <button ref={trigger} type="button" className="cl-icon cl-row-menu-trigger" disabled={disabled} aria-label={"Actions for " + (project.project_name || "Unnamed project")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}><MoreHorizontal size={19} aria-hidden="true"/></button>
+    {open && createPortal(<div id={id} ref={menu} className="cl-menu" style={position} role="group" aria-label={"Actions for " + (project.project_name || "Unnamed project")}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger.current) close(); }}>
+      <button type="button" onClick={() => run(onView)}><Eye size={16} aria-hidden="true"/> View project</button>
+      {canEdit && <button type="button" onClick={() => run(onEdit)}><Edit2 size={16} aria-hidden="true"/> Edit project</button>}
+      {canDelete && <button type="button" className="cl-menu-danger" onClick={() => run(onDelete)}><Trash2 size={16} aria-hidden="true"/> Delete project</button>}
+    </div>, document.body)}
+  </>;
+}
+
+function Cell({ label, children }) {
+  return <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">{label}</span>{children}</td>;
+}
+
+export default function Projects() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectAll, setSelectAll] = useState(false);
-  const [selectedRows, setSelectedRows] = useState([]);
-  const [projectsData, setProjectsData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [limit] = useState(20);
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState(null);
+  const [selection, setSelection] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const deleteLock=useRef(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [projectToEdit, setProjectToEdit] = useState(null);
-  const [viewProjectId, setViewProjectId] = useState(null);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewProjectId = searchParams.get("project_id");
   const canCreate = canDoAction("PROJECTS", "CREATE");
   const canEdit = canDoAction("PROJECTS", "EDIT");
   const canDelete = canDoAction("PROJECTS", "DELETE");
-
-  useEffect(() => {
-    const projectId = searchParams.get("project_id");
-    if (projectId) setViewProjectId(projectId);
-  }, [searchParams]);
-
-  useEffect(() => {
-    const t = setTimeout(() => fetchProjects(), 300);
-    return () => clearTimeout(t);
-  }, [searchTerm, currentPage]);
-
-  const fetchProjects = async () => {
-    try {
-      setLoading(true);
-      const query = `?page=${currentPage}&limit=${limit}${
-        searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : ""
-      }`;
-      const response = await api.get(`/api/projects${query}`);
-      if (response.success) {
-        setProjectsData(response.data);
-        setTotalRecords(response.pagination.totalRecords);
-      }
-    } catch (error) {
-      console.error("Failed to fetch projects", error);
-      toast.error("Failed to load projects");
-    } finally {
-      setLoading(false);
-    }
+  const canSelect=canDoAction("PROJECTS","VIEW");
+  const query = searchTerm.trim();
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{})}).toString();
+  const key = JSON.stringify([requestQuery,revision]);
+  const current = result?.key === key ? result : null;
+  const loading = !current;
+  const error = current?.error;
+  const rows = current?.data || [];
+  const total = current?.total || 0;
+  const selected=canSelect?visibleProjectSelection(selection,rows):[];
+  const allSelected = rows.length > 0 && selected.length === rows.length;
+  const range = pageRange(page,LIMIT,total);
+  const refresh = () => {setSelection([]);setRevision(value=>value+1);};
+  useEffect(()=>{
+    let active = true;
+    const timer = setTimeout(async ()=>{
+      try {
+        const response = await api.get("/api/projects?"+requestQuery);
+        if(!response?.success || !Array.isArray(response.data) || !Number.isSafeInteger(response.pagination?.totalRecords) || response.pagination.totalRecords<0) throw Error("Invalid response");
+        if(!active)return;
+        const total = response.pagination.totalRecords;
+        const last = Math.max(1,Math.ceil(total/LIMIT));
+        if(page>last){setPage(last);return;}
+        setResult({key,data:response.data,total});
+      } catch {if(active)setResult({key,error:"Could not load projects. Please try again."});}
+    },300);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[key,requestQuery,page]);
+  const changeSearch = value => {setSelection([]);setPage(1);setSearchTerm(value);};
+  const changePage = value => {setSelection([]);setPage(value);};
+  const openProject = id => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("project_id",id);return next;});
+  const closeProject = () => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("project_id");return next;});
+  const newProject = () => {if(canCreate&&!busy){setProjectToEdit(null);setIsAddModalOpen(true);}};
+  const editProject = project => {if(canEdit&&!busy){setProjectToEdit(project);setIsAddModalOpen(true);}};
+  const deleteProjects=async ids=>{
+    const targets=visibleProjectSelection(ids,rows);
+    if(!canDelete||busy||deleteLock.current||!targets.length)return;
+    const message=targets.length===1?"Delete "+(rows.find(row=>row.project_id===targets[0])?.project_name||"project")+"?":"Delete "+targets.length+" selected projects on this page?";
+    if(!window.confirm(message))return;
+    deleteLock.current=true;setBusy(true);
+    try{
+      const response=await api.post("/api/projects/delete",{ids:targets});
+      if(!response?.success)throw Error("Delete request rejected");
+      // Legacy API does not report affected rows. Do not assert a deletion count.
+      setSelection([]);setRevision(value=>value+1);
+      toast.success("Delete request completed. Project list refreshed.");
+    }catch{
+      setRevision(value=>value+1);
+      toast.error("Could not confirm deletion. Check the refreshed list.");
+    }finally{deleteLock.current=false;setBusy(false);}
   };
-
-  const toggleSelectAll = () => {
-    if (selectAll) {
-      setSelectedRows([]);
-      setSelectAll(false);
-    } else {
-      setSelectedRows(projectsData.map((p) => p.project_id));
-      setSelectAll(true);
-    }
-  };
-
-  const toggleRow = (id) => {
-    if (selectedRows.includes(id)) {
-      setSelectedRows(selectedRows.filter((r) => r !== id));
-      setSelectAll(false);
-    } else {
-      const next = [...selectedRows, id];
-      setSelectedRows(next);
-      if (next.length === projectsData.length) setSelectAll(true);
-    }
-  };
-
-  const handleDelete = async (project) => {
-    if (!window.confirm(`Delete project "${project.project_name || project.project_location}"?`)) return;
-    const res = await api.post("/api/projects/delete", { ids: [project.project_id] });
-    if (res.success) {
-      toast.success("Project deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchProjects();
-    } else {
-      toast.error(res.message || "Could not delete project");
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    if (!window.confirm(`Delete ${selectedRows.length} selected project(s)?`)) return;
-    const res = await api.post("/api/projects/delete", { ids: selectedRows });
-    if (res.success) {
-      toast.success("Projects deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchProjects();
-    } else {
-      toast.error(res.message || "Could not delete projects");
-    }
-  };
-
-  const statusBadge = (status) => {
-    const variants = {
-      ACTIVE: "bg-emerald-50 text-emerald-700 border-emerald-100",
-      INACTIVE: "bg-rose-50 text-rose-700 border-rose-100",
-      SUSPENDED: "bg-amber-50 text-amber-700 border-amber-100",
-    };
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${variants[status] || variants.INACTIVE}`}>
-        {status ? status.replace(/_/g, " ") : "—"}
-      </span>
-    );
-  };
-
-  return (
-    <div className="flex flex-col h-full bg-page-bg animate-fade-in relative overflow-hidden">
-      <PageHeader
-        title="Projects"
-        description="Manage your delivery projects and initiatives"
-        exportData={{
-          filename: "projects.csv",
-          onExport: () =>
-            exportCsv("projects.csv", projectsData, [
-              { label: "Name", value: (row) => row.project_name },
-              { label: "Type", value: (row) => row.project_type },
-              { label: "Location", value: (row) => row.project_location },
-              { label: "Date", value: (row) => row.project_date && new Date(row.project_date).toLocaleDateString() },
-              { label: "Status", value: (row) => row.project_is_active },
-            ]),
-        }}
-        primaryAction={{
-          label: "New project",
-          icon: <Plus size={16} />,
-          onClick: () => setIsAddModalOpen(true),
-        }}
-      />
-      <div className="px-8 py-4 border-b border-border surface flex items-center justify-between shrink-0">
-        <div className="relative w-80">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-            <Search size={18} className="text-slate-400" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search projects&hellip;"
-            className="w-full pl-10 pr-4 py-2.5 border border-border rounded-lg text-sm focus:ring-2 focus:ring-vsph-core-blue focus:border-vsph-core-blue"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          {canDelete && selectedRows.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleBulkDelete}
-              className="gap-2 font-semibold text-danger border border-rose-100 hover:bg-rose-50"
-            >
-              <Trash2 size={16} /> Delete selected ({selectedRows.length})
-            </Button>
-          )}
-        </div>
+  if(viewProjectId)return <div className="pl-detail-host"><ProjectDetailView key={viewProjectId} isOpen projectId={viewProjectId} onClose={()=>{closeProject();refresh();}} onEdit={project=>{closeProject();editProject(project);}}/></div>;
+  const columns=6+Number(canSelect);
+  return <section className="cl-page pl-page" aria-labelledby="pl-heading">
+    <header className="cl-header">
+      <div className="cl-heading-line"><h1 id="pl-heading">Projects</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
+      <div className="cl-header-actions">
+        {canSelect&&<button type="button" className="cl-button" disabled={loading||Boolean(error)||!rows.length||busy} onClick={()=>{try{exportCsv("projects-page-"+page+".csv",rows,exportColumns);}catch{toast.error("Could not export projects.");}}}><Download size={17} aria-hidden="true"/> Export page</button>}
+        {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newProject}><Plus size={18} aria-hidden="true"/> New project</button>}
       </div>
-      <div className="flex-1 p-8 overflow-hidden flex flex-col">
-        <div className="card flex-1 flex flex-col overflow-hidden">
-          <div className="overflow-auto flex-1">
-            <div className="table-container">
-              <table className="table-modern" style={{ tableLayout: "fixed" }}>
-                <thead className="sticky top-0 z-10">
-                  <tr>
-                    <th className="w-10 min-w-[44px] max-w-[44px] text-center z-10">
-                      {canDelete && (
-                        <input
-                          type="checkbox"
-                          className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                          checked={selectAll}
-                          onChange={toggleSelectAll}
-                        />
-                      )}
-                    </th>
-                    <th className="w-80 min-w-[240px]">Project Name</th>
-                    <th className="w-48 min-w-[144px]">Type</th>
-                    <th className="w-48 min-w-[144px]">Location</th>
-                    <th className="w-48 min-w-[144px]">Date</th>
-                    <th className="w-40 min-w-[128px] text-center">Status</th>
-                    <th className="w-24 min-w-[96px] text-center sticky right-0 shadow-[-1px_0_0_rgba(0,0,0,0.05)] z-10">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-surface">
-                  {loading ? (
-                    <tr>
-                      <td colSpan="7" className="py-24 text-center text-secondary">
-                        <div className="flex flex-col items-center justify-center gap-3">
-                          <Loader2 className="animate-spin text-vsph-core-blue" size={28} />
-                          <p className="text-sm font-medium">Loading projects&hellip;</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : projectsData.length === 0 ? (
-                    <tr>
-                      <td colSpan="7" className="py-24 text-center text-secondary font-medium">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <Layers size={48} className="text-slate-200 mx-auto" />
-                          <p>No projects found.</p>
-                          {canCreate && (
-                            <button
-                              onClick={() => setIsAddModalOpen(true)}
-                              className="mt-3 text-xs font-semibold text-vsph-core-blue hover:underline"
-                            >
-                              Add your first project
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    projectsData.map((proj) => (
-                      <tr
-                        key={proj.project_id}
-                        className={`hover:bg-vsph-light-blue/20 group cursor-pointer transition-colors ${selectedRows.includes(proj.project_id) ? "bg-vsph-light-blue/30" : ""}`}
-                      >
-                        <td className="border-b border-border px-6 py-4 text-center">
-                          {canDelete && (
-                            <input
-                              type="checkbox"
-                              className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                              checked={selectedRows.includes(proj.project_id)}
-                              onChange={(e) => { e.stopPropagation(); toggleRow(proj.project_id); }}
-                            />
-                          )}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 font-medium text-sidebar hover:underline cursor-pointer truncate group-hover:text-vsph-core-blue"
-                          onClick={(e) => { e.stopPropagation(); setViewProjectId(proj.project_id); }}
-                        >
-                          {proj.project_name || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4">
-                          <span className={`px-2 py-1 rounded text-xs font-medium ${proj.project_type === "INBOUND" ? "bg-vsph-light-blue/20 text-vsph-core-blue" : "bg-vsph-grey text-vsph-navy"}`}>
-                            {proj.project_type?.replace(/_/g, " ") || "-"}
-                          </span>
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {proj.project_location || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {proj.project_date ? new Date(proj.project_date).toLocaleDateString() : "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-center">
-                          {statusBadge(proj.project_is_active)}
-                        </td>
-                        <td className={`px-6 py-4 text-center sticky right-0 group-hover:bg-vsph-light-blue/20 shadow-[-1px_0_0_rgba(0,0,0,0.05)] ${selectedRows.includes(proj.project_id) ? "bg-vsph-light-blue/30" : "bg-surface"}`}>
-                          <div className="flex items-center justify-center gap-2 opacity-70 group-hover:opacity-100 transition-opacity">
-                            {canEdit && (
-                              <button
-                                className="btn-icon"
-                                title="Edit"
-                                onClick={(e) => { e.stopPropagation(); setProjectToEdit(proj); setIsAddModalOpen(true); }}
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                            )}
-                            {canDelete && (
-                              <button
-                                className="p-2 rounded text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                                title="Delete"
-                                onClick={(e) => { e.stopPropagation(); handleDelete(proj); }}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="px-8 py-4 border-t border-border surface flex items-center justify-between shrink-0">
-            <span className="text-xs text-secondary font-medium">
-              Showing {totalRecords === 0 ? 0 : (currentPage - 1) * limit + 1} to{" "}
-              {Math.min(currentPage * limit, totalRecords)} of {totalRecords} records
-            </span>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage * limit >= totalRecords}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <AddProjectModal
-        isOpen={isAddModalOpen}
-        onClose={() => { setIsAddModalOpen(false); setProjectToEdit(null); }}
-        onSuccess={fetchProjects}
-        projectToEdit={projectToEdit}
-      />
-      {viewProjectId && (
-        <ProjectDetailView
-          isOpen={!!viewProjectId}
-          onClose={() => setViewProjectId(null)}
-          projectId={viewProjectId}
-          onEdit={(proj) => { setViewProjectId(null); setProjectToEdit(proj); setIsAddModalOpen(true); }}
-        />
-      )}
+    </header>
+    <div className="cl-toolbar"><div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search projects" placeholder="Search projects…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)</div>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16}/></button>}</div>}/>
+    {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteProjects(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
+    <div className="cl-table-wrap" aria-busy={loading}>
+      <table className="cl-table pl-table" data-selectable={canSelect} aria-label="Projects" role="table">
+        <colgroup>{canSelect&&<col className="pl-check-col"/>}<col className="pl-name-col"/><col/><col/><col/><col className="pl-status-col"/><col className="pl-actions-col"/></colgroup>
+        <thead role="rowgroup"><tr role="row">
+          {canSelect&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all projects on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.project_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
+          {["Project","Type","Location","Date","Status"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading projects" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
+            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>Unable to load projects</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr>:
+            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Layers size={28}/><strong>{query?"No matching projects":"No projects yet"}</strong><p>{query?"Try another search.":"Create a project to start managing delivery initiatives."}</p>{query?<button type="button" className="cl-button" onClick={()=>changeSearch("")}>Clear search</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newProject}>New project</button>}</div></td></tr>:
+            rows.map(project=>{
+              const id=project.project_id,name=project.project_name||"Unnamed project",checked=selected.includes(id);
+              return <tr key={id} role="row" data-selected={checked}>
+                {canSelect&&<td role="cell" className="cl-select-cell"><SelectionCheckbox label={"Select "+name} checked={checked} disabled={busy} onChange={()=>setSelection(previous=>checked?previous.filter(value=>value!==id):[...previous,id])}/></td>}
+                <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar pl-avatar" aria-hidden="true"><Layers size={18}/></span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate pl-name" title={name} disabled={busy} onClick={()=>openProject(id)}>{name}</button></div></div></td>
+                <Cell label="Type">{projectLabel(project.project_type)}</Cell>
+                <Cell label="Location">{project.project_location||"Not set"}</Cell>
+                <Cell label="Date">{projectDateLabel(project.project_date)}</Cell>
+                <Cell label="Status"><span className="cl-stage pl-status" data-status={project.project_is_active}><i aria-hidden="true"/>{projectLabel(project.project_is_active)}</span></Cell>
+                <td role="cell" className="cl-actions-cell"><RowActions project={project} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>openProject(id)} onEdit={()=>editProject(project)} onDelete={()=>deleteProjects([id])}/></td>
+              </tr>;
+            })}
+        </tbody>
+      </table>
     </div>
-  );
-};
-
-export default Projects;
+    <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading projects…":error?"Projects unavailable":`Showing ${range.first}–${range.last} of ${total} projects`}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||Boolean(error)||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18}/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||Boolean(error)||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18}/></button></div></footer>
+    <AddProjectModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setProjectToEdit(null);}} onSuccess={refresh} projectToEdit={projectToEdit}/>
+  </section>;
+}
