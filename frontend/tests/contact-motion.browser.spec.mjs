@@ -601,3 +601,35 @@ test("preview demonstrates canonical contact links and legacy compatibility with
   await page.reload();
   await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts");
 });
+
+test("attachment motion follows drag and removal state, with reduced-motion support",async({page})=>{
+  await page.goto(url);
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  const drop=dialog.locator(".cw-attachment-drop");
+  const transfer=await page.evaluateHandle(()=>{const d=new DataTransfer();d.items.add(new File(["synthetic"],"motion.txt",{type:"text/plain"}));return d;});
+  await drop.dispatchEvent("dragenter",{dataTransfer:transfer});
+  await expect(drop).toHaveAttribute("data-dragging","true");
+  await expect(drop).toContainText("Drop files to attach");
+  await drop.dispatchEvent("dragleave",{dataTransfer:transfer});
+  await expect(drop).toHaveAttribute("data-dragging","false");
+  await drop.dispatchEvent("dragenter",{dataTransfer:transfer});
+  await drop.dispatchEvent("drop",{dataTransfer:transfer});
+  await transfer.dispose();
+  await expect(drop).toHaveAttribute("data-dragging","false");
+  await expect(dialog.locator(".cw-attachment-count")).toContainText("1/5");
+  await expect(dialog.locator(".cw-attachment-row[data-new=true]")).toHaveCount(1);
+  const remove=dialog.getByRole("button",{name:"Remove motion.txt",exact:true});
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.locator(".cw-attachment-count")).toContainText("0/5");
+  await expect(remove).toHaveCount(0);
+  await expect(drop).toBeFocused();
+  await expect(dialog.getByText("motion.txt",{exact:true})).toHaveCount(0);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await dialog.locator('input[type="file"]').setInputFiles({name:"static.txt",mimeType:"text/plain",buffer:Buffer.from("sample")});
+  await expect(dialog.locator(".cw-attachment-row[data-new=true]")).toHaveCSS("animation-name","none");
+  await expect(drop).toHaveCSS("transition-duration","0s");
+  await dialog.getByRole("button",{name:"Remove static.txt",exact:true}).click();
+  await expect(dialog.locator(".cw-attachment-exit")).toHaveCount(0);
+});
