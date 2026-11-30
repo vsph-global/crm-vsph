@@ -20,3 +20,26 @@ export async function deleteOpportunityIds(ids,remove){
 export function validOpportunityList(response){
   return response?.success===true&&Array.isArray(response.data)&&Number.isSafeInteger(response.pagination?.totalRecords)&&response.pagination.totalRecords>=0&&response.data.every(row=>row&&typeof row.opportunity_id==="string"&&row.opportunity_id.length>0);
 }
+
+// Keep Decimal(18,2) strings intact; Number would lose precision above 2^53.
+export function opportunityAmountLabel(amount,currency){
+  if(amount===null||amount===undefined||amount==="")return "Not set";
+  const code=typeof currency==="string"?currency.trim().toUpperCase():"";
+  const match=/^(\d{1,16})(?:\.(\d{1,2}))?$/.exec(String(amount));
+  if(!match||!(/^[A-Z]{3}$/).test(code))return "Not set";
+  return code+" "+match[1].replace(/\B(?=(\d{3})+(?!\d))/g,",")+"."+(match[2]||"").padEnd(2,"0");
+}
+export function opportunityCloseContext(value,stage,now=new Date()){
+  if(!["PITCH_DONE","FOLLOW_UP","CONTRACT_OUT"].includes(stage)||!value)return null;
+  const date=new Date(value),today=new Date(now);
+  if(!Number.isFinite(date.getTime())||!Number.isFinite(today.getTime()))return null;
+  const day=d=>Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());
+  const days=(day(date)-day(today))/86400000;
+  if(days<0)return {kind:"overdue",label:"Overdue · "+Math.abs(days)+"d"};
+  if(days===0)return {kind:"today",label:"Due today"};
+  if(days<=7)return {kind:"soon",label:"Due in "+days+"d"};
+  return null;
+}
+export function opportunityContactName(contact){
+  return [contact?.contact_firstname,contact?.contact_lastname].filter(Boolean).join(" ").trim();
+}

@@ -1,6 +1,6 @@
 # CRM-027 — Opportunity discovery and personal views
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Opportunities listing](../opportunities-list-redesign.md)
 - Blocked by: None — CRM-026 CI 46420472960 passed and progression authorized
 - Owner/session: Opportunities redesign session
@@ -42,10 +42,10 @@ Node 22; focused Node tests, scoped ESLint, frontend build, Chromium at 360/768/
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: NOT RUN locally; source, query unit tests, isolated HTTP and browser regression authored; fresh branch CI pending.
+- Checks: NOT RUN locally; source, query unit tests, isolated HTTP and browser regression authored; CI [46422246973](https://github.com/ThunderKhan/crm-vsph/actions/runs/46422246973) at 8187fa7 SUCCESS; user authorized CRM-028. Review and visual release acceptance pending.
 - Acceptance and independent review: Pending.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Verify CRM-027 CI, review and visual acceptance before progressing.
+- Next authorized action: CRM-028 authorized; preserve release review.
 - Updated: 2026-11-30

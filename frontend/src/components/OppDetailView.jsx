@@ -6,6 +6,8 @@ import AddContactModal from "./modals/AddContactModal";
 import ActivityFeed from "./ActivityFeed";
 import Breadcrumbs from "./ui/Breadcrumbs";
 import { canDoAction } from "../utils/modules";
+import {closeDateLabel,opportunityAmountLabel,opportunityCloseContext} from "./opportunity/opportunityListUtils.mjs";
+import OpportunityRelation from "./opportunity/OpportunityRelation.jsx";
 
 const STAGE_COLORS = {
   PITCH_DONE: "bg-vsph-core-blue text-white",
@@ -17,11 +19,15 @@ const STAGE_COLORS = {
 };
 
 const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
+  const canViewAccounts=canDoAction("ACCOUNTS","VIEW");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
   const canCreateContact = canDoAction("CONTACTS", "CREATE");
   const canEdit = canDoAction("OPPORTUNITIES", "EDIT");
   const canDelete = canDoAction("OPPORTUNITIES", "DELETE");
   const [oppData, setOppData] = useState(null);
   const [loading, setLoading] = useState(Boolean(opportunityId));
+  const [failure,setFailure]=useState(false);
+  const [retry,setRetry]=useState(0);
   const [activeTab, setActiveTab] = useState("Details");
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -29,14 +35,15 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
   useEffect(() => {
     if (!opportunityId) return;
     let active=true;
-    api.get(`/api/opportunities/${opportunityId}`)
-      .then(res=>{if(active&&res.success)setOppData(res.data);})
-      .catch(error=>console.error("Error fetching opportunity details:",error))
+    api.get("/api/opportunities/"+encodeURIComponent(opportunityId))
+      .then(res=>{if(active){if(res?.success&&res.data?.opportunity_id===opportunityId)setOppData(res.data);else setFailure(true);}})
+      .catch(error=>{if(active)setFailure(error.status===404?"missing":true);})
       .finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
-  },[opportunityId]);
+  },[opportunityId,retry]);
 
   if (!isOpen) return null;
+  const closeContext=opportunityCloseContext(oppData?.opportunity_close_date,oppData?.opportunity_stage);
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col bg-slate-50 font-sans animate-fade-in">
@@ -121,18 +128,15 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
                 <div className="flex flex-col min-w-[120px]">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Close Date</span>
                   <span className="text-[13px] text-slate-800 font-semibold">
-                    {oppData.opportunity_close_date ? new Date(oppData.opportunity_close_date).toLocaleDateString() : "—"}
-                  </span>
+                    {closeDateLabel(oppData.opportunity_close_date)}
+                  </span>{closeContext&&<span className="text-xs text-slate-600">{closeContext.label}</span>}
                 </div>
                 <div className="flex flex-col min-w-[120px]">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Owner</span>
                   <span className="text-[13px] text-slate-800 font-semibold">{oppData.opportunity_owner?.user_name || "—"}</span>
                 </div>
-                <div className="flex flex-col min-w-[120px]">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Account</span>
-                  <span className="text-[13px] text-slate-800 font-semibold">{oppData.opportunity_account?.account_name || "—"}</span>
-                </div>
-                <div className="flex flex-col min-w-[120px]"><span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Deal value</span><span className="text-[13px] text-slate-800 font-semibold">{oppData.opportunity_value!=null&&oppData.opportunity_currency?`${oppData.opportunity_currency} ${oppData.opportunity_value}`:"Not set"}</span></div>
+                {canViewAccounts&&<div className="flex flex-col min-w-[120px]"><span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Account</span><OpportunityRelation record={oppData} kind="account"/></div>}
+                <div className="flex flex-col min-w-[120px]"><span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Deal value</span><span className="text-[13px] text-slate-800 font-semibold">{opportunityAmountLabel(oppData.opportunity_value,oppData.opportunity_currency)}</span></div>
                 <div className="flex flex-col min-w-[120px]">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Stage</span>
                   <span className={`text-[13px] font-semibold ${STAGE_COLORS[oppData.opportunity_stage] || "bg-slate-300 text-slate-600"}`}>
@@ -189,23 +193,15 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
                             <div className="flex flex-col">
                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Close Date</span>
                               <span className="text-[13px] text-slate-700">
-                                {oppData.opportunity_close_date ? new Date(oppData.opportunity_close_date).toLocaleDateString() : "—"}
+                                {closeDateLabel(oppData.opportunity_close_date)}
                               </span>
                             </div>
                             <div className="flex flex-col">
                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Owner</span>
                               <span className="text-[13px] text-slate-700">{oppData.opportunity_owner?.user_name || "—"}</span>
                             </div>
-                            <div className="flex flex-col">
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Account</span>
-                              <span className="text-[13px] text-slate-700">{oppData.opportunity_account?.account_name || "—"}</span>
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Contact</span>
-                              <span className="text-[13px] text-slate-700">
-                                {oppData.opportunity_contact ? `${oppData.opportunity_contact.contact_firstname || ""} ${oppData.opportunity_contact.contact_lastname || ""}`.trim() : "—"}
-                              </span>
-                            </div>
+                            {canViewAccounts&&<div className="flex flex-col"><span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Account</span><OpportunityRelation record={oppData} kind="account"/></div>}
+                            {canViewContacts&&<div className="flex flex-col"><span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Contact</span><OpportunityRelation record={oppData} kind="contact"/></div>}
                             <div className="flex flex-col">
                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Created</span>
                               <span className="text-[13px] text-slate-700">
@@ -228,10 +224,8 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
                     <Briefcase size={14} className="text-[#0066cc]" /> RELATED
                   </div>
                   <div className="p-4 text-xs space-y-3 font-semibold">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">Account</span>
-                      <span className="text-slate-800">{oppData.opportunity_account?.account_name || "—"}</span>
-                    </div>
+                    {canViewAccounts&&<div className="flex items-center justify-between gap-2"><span className="text-slate-600">Account</span><OpportunityRelation record={oppData} kind="account"/></div>}
+                    {canViewContacts&&<div className="flex items-center justify-between gap-2"><span className="text-slate-600">Contact</span><OpportunityRelation record={oppData} kind="contact"/></div>}
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600">Owner</span>
                       <span className="text-slate-800">{oppData.opportunity_owner?.user_name || "—"}</span>
@@ -249,7 +243,7 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
           </div>
         ) : (
           <div className="flex justify-center items-center h-full text-slate-500 font-semibold">
-            Opportunity not found.
+            {failure==="missing"?"Opportunity not found.":<div role="alert" className="flex flex-col items-center gap-3 py-12"><span>Unable to load opportunity.</span><button type="button" className="cl-button" onClick={()=>{setFailure(false);setLoading(true);setRetry(value=>value+1);}}>Retry</button></div>}
           </div>
         )}
       </div>

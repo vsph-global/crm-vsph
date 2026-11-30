@@ -63,3 +63,29 @@ test("personal views and compound discovery query the entire dataset",async({pag
   await page.getByRole("button",{name:"Filter",exact:true}).click();
   await expect(page.getByRole("combobox",{name:"Filter by account"})).toHaveCount(0);
 });
+
+test("commercial context, permission-safe links, deep link and return",async({page})=>{
+  await page.goto(path);
+  const row=page.getByRole("row").filter({has:page.getByRole("button",{name:"Enterprise partnership",exact:true})});
+  await expect(row.getByText("INR 12,500.50",{exact:true})).toBeVisible();
+  await expect(row.getByText("Next: Send proposal",{exact:true})).toBeVisible();
+  await expect(row.getByRole("link",{name:"Meridian Technologies",exact:true})).toHaveAttribute("href","/v2/accounts?account_id=preview-linked-0");
+  await expect(row.getByRole("link",{name:"Riya Sharma",exact:true})).toHaveAttribute("href","/v2/contacts?contact_id=preview-contact-0");
+  await expect(page.getByText("USD 0.00",{exact:true})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Search opportunities"}).fill("Enterprise partnership");
+  await expect(page.getByText("Showing 1–1 of 1 opportunities")).toBeVisible();
+  await page.getByRole("button",{name:"Enterprise partnership",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Enterprise partnership",exact:true})).toBeVisible();
+  await expect(page.getByText("INR 12,500.50",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Back to opportunities"}).click();
+  await expect(page.getByRole("searchbox",{name:"Search opportunities"})).toHaveValue("Enterprise partnership");
+  await expect(page.getByText("Showing 1–1 of 1 opportunities")).toBeVisible();
+  await page.goto(path+"&readonly=1&opportunity_id=preview-opportunity-1");
+  await expect(page.getByRole("heading",{name:"Enterprise partnership",exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Meridian Technologies",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Riya Sharma",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Back to opportunities"}).click();
+  await expect(page.getByRole("columnheader",{name:"Related records"})).toHaveCount(0);
+  await page.goto(path+"&opportunity_id=missing");
+  await expect(page.getByText("Opportunity not found.",{exact:true})).toBeVisible();
+});

@@ -3,26 +3,20 @@ import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { opportunityWrite, opportunityRelations } from "../lib/crmWrites.js";
 import {OpportunityQueryError,buildOpportunityListQuery,buildOpportunityFilterOptions} from "../lib/opportunityListQuery.js";
 import {canDoAction} from "../lib/modules.js";
+import {opportunityRelationInclude,serializeOpportunity} from "../lib/opportunityRead.js";
 
 export const getOpportunities = async (req, res) => {
   try {
     const scope=getTenantFilter(req);
     const canViewAccounts=canDoAction(req.user,"ACCOUNTS","VIEW");
-    const canViewContacts=canDoAction(req.user,"CONTACTS","VIEW");
-    const {page,limit:take,skip,where,orderBy,discovery}=buildOpportunityListQuery(req.query,scope,req.user.id,{canViewAccounts});
+    const {page,limit:take,skip,where,orderBy}=buildOpportunityListQuery(req.query,scope,req.user.id,{canViewAccounts});
     const [opportunities, totalRecords] = await Promise.all([
       prisma.opportunity.findMany({
         where,
         skip,
         take,
         orderBy,
-        include: {
-          opportunity_owner: { select: { user_name: true, tenant_fk:true } },
-          opportunity_account: { select: { account_name: true, tenant_fk:true, account_deleted_at:true } },
-          opportunity_contact: {
-            select: { contact_firstname: true, contact_lastname: true, tenant_fk:true, contact_deleted_at:true },
-          },
-        },
+        include:opportunityRelationInclude,
       }),
       prisma.opportunity.count({ where }),
     ]);
@@ -31,14 +25,7 @@ export const getOpportunities = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: opportunities.map(row=>{
-        const owner=row.opportunity_owner,account=row.opportunity_account,contact=row.opportunity_contact;
-        return {...row,
-          opportunity_owner:owner?.tenant_fk===row.tenant_fk?{user_name:owner.user_name}:null,
-          opportunity_account:account?.tenant_fk===row.tenant_fk&&!account.account_deleted_at&&(!discovery||canViewAccounts)?{account_name:account.account_name}:null,
-          opportunity_contact:contact?.tenant_fk===row.tenant_fk&&!contact.contact_deleted_at&&(!discovery||canViewContacts)?{contact_firstname:contact.contact_firstname,contact_lastname:contact.contact_lastname}:null,
-        };
-      }),
+      data: opportunities.map(row=>serializeOpportunity(row,req.user)),
       pagination: {
         totalRecords,
         currentPage: Number(page),
@@ -73,21 +60,17 @@ export const getOpportunityById = async (req, res) => {
 
     const opportunity = await prisma.opportunity.findUnique({
       where: { opportunity_id: id, ...getTenantFilter(req) },
-      include: {
-        opportunity_owner: { select: { user_name: true } },
-        opportunity_account: { select: { account_name: true } },
-        opportunity_contact: { select: { contact_firstname: true, contact_lastname: true } },
-      },
+      include:opportunityRelationInclude,
     });
 
     if (!opportunity) {
       return res.status(404).json({ success: false, message: "Opportunity not found" });
     }
 
-    res.status(200).json({ success: true, data: opportunity });
+    res.status(200).json({ success: true, data: serializeOpportunity(opportunity,req.user) });
   } catch (error) {
     console.error("Error fetching opportunity:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to load opportunity" });
   }
 };
 

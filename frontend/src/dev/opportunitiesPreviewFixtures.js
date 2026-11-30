@@ -10,9 +10,15 @@ export function createOpportunitiesPreviewStore({empty=false,failFirst=false,rea
     opportunity_id:"preview-opportunity-"+(index+1),opportunity_name:name,opportunity_stage:stages[index%stages.length],
     opportunity_owner_fk:index%2===0?owner.user_id:second.user_id,opportunity_owner:index%2===0?owner:second,
     opportunity_account_fk:index%5===4?null:"preview-linked-"+(index%4),opportunity_account:index%5===4?null:{account_name:["Meridian Technologies","Northstar Solutions","Atlas Industries","Vertex Systems"][index%4]},
-    opportunity_contact:null,opportunity_close_date:new Date(Date.UTC(2026,11,index+1)).toISOString(),opportunity_created_at:new Date(Date.UTC(2026,10,28-index)).toISOString(),opportunity_updated_at:new Date(Date.UTC(2026,10,28-index)).toISOString()
+    opportunity_contact_fk:index%3===0?"preview-contact-"+index:null,
+    opportunity_contact:index%3===0?{contact_firstname:["Riya","Arjun","Neha","Dev"][index%4],contact_lastname:"Sharma"}:null,
+    opportunity_value:index%5===4?null:index===1?"0":String((index+1)*12500)+".50",
+    opportunity_currency:index%5===4?null:["INR","USD","EUR"][index%3],
+    opportunity_next_step:index%4===3?null:["Send proposal","Confirm requirements","Schedule follow-up"][index%3],
+    opportunity_close_date:new Date(Date.UTC(2026,11,index+1)).toISOString(),opportunity_created_at:new Date(Date.UTC(2026,10,28-index)).toISOString(),opportunity_updated_at:new Date(Date.UTC(2026,10,28-index)).toISOString()
   }));
   const ok=data=>({success:true,data:clone(data)});
+  const project=row=>readOnly?{...row,opportunity_account:null,opportunity_account_fk:null,opportunity_contact:null,opportunity_contact_fk:null}:row;
   async function request(method,endpoint){
     const url=new URL(endpoint,"https://preview.invalid");
     if(url.origin!=="https://preview.invalid")throw Error("External requests are not supported");
@@ -28,7 +34,7 @@ export function createOpportunitiesPreviewStore({empty=false,failFirst=false,rea
         (!from||row.opportunity_close_date.slice(0,10)>=from)&&(!to||row.opportunity_close_date.slice(0,10)<=to));
       const [field,direction]=({created_desc:["opportunity_created_at",-1],created_asc:["opportunity_created_at",1],name_asc:["opportunity_name",1],name_desc:["opportunity_name",-1],updated_desc:["opportunity_updated_at",-1],close_asc:["opportunity_close_date",1],close_desc:["opportunity_close_date",-1]})[sort]||["opportunity_created_at",-1];
       matches.sort((a,b)=>direction*String(a[field]).localeCompare(String(b[field]))||a.opportunity_id.localeCompare(b.opportunity_id));
-      const selected=matches.slice((page-1)*limit,page*limit).map(row=>discovery&&readOnly?{...row,opportunity_account:null}:row);
+      const selected=matches.slice((page-1)*limit,page*limit).map(project);
       return {...ok(selected),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
     }
     if(method==="GET"&&url.pathname==="/api/opportunities/filter-options"){
@@ -40,7 +46,7 @@ export function createOpportunitiesPreviewStore({empty=false,failFirst=false,rea
     }
     if(method==="GET"&&url.pathname==="/api/search")return ok([]);
     const id=/^\/api\/opportunities\/([^/]+)$/.exec(url.pathname)?.[1];
-    if(id&&method==="GET"){const row=records.find(item=>item.opportunity_id===id);if(!row)throw Error("Opportunity not found");return ok(row);}
+    if(id&&method==="GET"){const row=records.find(item=>item.opportunity_id===id);if(!row){const error=Error("Opportunity not found");error.status=404;throw error;}return ok(project(row));}
     if(id&&method==="DELETE"&&!readOnly){
       if(!records.some(row=>row.opportunity_id===id))throw Error("Opportunity not found");
       records=records.filter(row=>row.opportunity_id!==id);return {success:true};

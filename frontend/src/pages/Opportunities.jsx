@@ -8,11 +8,12 @@ import AddOpportunityModal from "../components/modals/AddOpportunityModal";
 import OppDetailView from "../components/OppDetailView";
 import {canDoAction} from "../utils/modules";
 import {pageRange,safeSpreadsheetValue} from "../components/contact/contactListUtils.js";
-import {stageLabel,closeDateLabel,visibleOpportunitySelection,deleteOpportunityIds,validOpportunityList} from "../components/opportunity/opportunityListUtils.mjs";
+import {stageLabel,closeDateLabel,opportunityAmountLabel,opportunityCloseContext,visibleOpportunitySelection,deleteOpportunityIds,validOpportunityList} from "../components/opportunity/opportunityListUtils.mjs";
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./opportunitiesList.css";
 import OpportunityListFilters from "../components/opportunity/OpportunityListFilters.jsx";
+import OpportunityRelation from "../components/opportunity/OpportunityRelation.jsx";
 
 const LIMIT=20;
 const EMPTY_FILTERS={stage:"",owner:"",account:"",closeFrom:"",closeTo:""};
@@ -108,6 +109,8 @@ export default function Opportunities(){
   const canDelete=canDoAction("OPPORTUNITIES","DELETE");
   const canSelect=canView&&canDelete;
   const canViewAccounts=canDoAction("ACCOUNTS","VIEW");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const showRelated=canViewAccounts||canViewContacts;
   const query=searchTerm.trim();
   const filtered=Object.values(filters).some(Boolean);
   const requestQuery=new URLSearchParams({page:String(page),limit:String(LIMIT),discovery:"1",sort,...(query?{search:query}:{}),...Object.fromEntries(Object.entries(filters).filter(([key,value])=>value&&(key!=="account"||canViewAccounts)))}).toString();
@@ -171,7 +174,7 @@ export default function Opportunities(){
     catch{toast.error("Could not export opportunities. Please try again.");}
   };
   if(viewId)return <div className="ol-detail-host"><button type="button" className="cl-button ol-back" onClick={()=>{closeOpportunity();refresh();}}><ChevronLeft size={16} aria-hidden="true"/> Back to opportunities</button><OppDetailView key={viewId} isOpen opportunityId={viewId} onClose={()=>{closeOpportunity();refresh();}} onEdit={record=>{closeOpportunity();editOpportunity(record);}}/></div>;
-  const columns=6+Number(canSelect);
+  const columns=6+Number(showRelated)+Number(canSelect);
   return <section className="cl-page ol-page" aria-labelledby="ol-heading">
     <header className="cl-header">
       <div className="cl-heading-line"><h1 id="ol-heading">Opportunities</h1>{!loading&&!error&&<span className="cl-count">{total.toLocaleString()}</span>}</div>
@@ -183,11 +186,11 @@ export default function Opportunities(){
     <OpportunityListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} canViewAccounts={canViewAccounts} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search opportunities" placeholder="Search opportunities…" maxLength={200} value={searchTerm} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>}/>
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteOpportunities(selected)}><Trash2 size={16} aria-hidden="true"/> Delete selected</button>}</div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
-      <table className="cl-table ol-table" data-selectable={canSelect} aria-label="Opportunities" role="table">
-        <colgroup>{canSelect&&<col className="ol-check-col"/>}<col className="ol-name-col"/><col className="ol-stage-col"/><col className="ol-date-col"/><col className="ol-owner-col"/><col className="ol-account-col"/><col className="ol-actions-col"/></colgroup>
+      <table className="cl-table ol-table" data-related={showRelated} data-selectable={canSelect} aria-label="Opportunities" role="table">
+        <colgroup>{canSelect&&<col className="ol-check-col"/>}<col className="ol-name-col"/><col className="ol-stage-col"/><col className="ol-value-col"/><col className="ol-date-col"/><col className="ol-owner-col"/>{showRelated&&<col className="ol-account-col"/>}<col className="ol-actions-col"/></colgroup>
         <thead role="rowgroup"><tr role="row">
           {canSelect&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all opportunities on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.opportunity_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
-          {["Opportunity","Stage","Close date","Owner","Account"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+          {["Opportunity","Stage","Deal value","Close date","Owner",...(showRelated?["Related records"]:[])].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
         </tr></thead>
         <tbody role="rowgroup">
           {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading opportunities" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
@@ -195,13 +198,15 @@ export default function Opportunities(){
           !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><TrendingUp size={28} aria-hidden="true"/><strong>{query||filtered?"No matching opportunities":"No opportunities yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create an opportunity to start tracking a potential deal."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");setFilters(EMPTY_FILTERS);setFilterLabels({});}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newOpportunity}>New opportunity</button>}</div></td></tr>:
           rows.map(opportunity=>{
             const id=opportunity.opportunity_id,name=opportunity.opportunity_name||"Unnamed opportunity",checked=selected.includes(id);
+            const closeContext=opportunityCloseContext(opportunity.opportunity_close_date,opportunity.opportunity_stage);
             return <tr key={id} role="row" data-selected={checked}>
               {canSelect&&<td role="cell" className="cl-select-cell"><SelectionCheckbox label={"Select "+name} checked={checked} disabled={busy} onChange={()=>setSelection(previous=>checked?previous.filter(value=>value!==id):[...previous,id])}/></td>}
-              <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar ol-avatar" aria-hidden="true"><TrendingUp size={17}/></span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate ol-name" title={name} disabled={busy} onClick={()=>openOpportunity(id)}>{name}</button></div></div></td>
+              <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar ol-avatar" aria-hidden="true"><TrendingUp size={17}/></span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate ol-name" title={name} disabled={busy} onClick={()=>openOpportunity(id)}>{name}</button>{opportunity.opportunity_next_step&&<span className="cl-meta cl-truncate ol-next-step" title={opportunity.opportunity_next_step}>Next: {opportunity.opportunity_next_step}</span>}</div></div></td>
               <Cell label="Stage"><span className="cl-stage ol-stage" data-stage={opportunity.opportunity_stage||"UNSET"}><i aria-hidden="true"/>{stageLabel(opportunity.opportunity_stage)}</span></Cell>
-              <Cell label="Close date"><span className="ol-date">{closeDateLabel(opportunity.opportunity_close_date)}</span></Cell>
+              <Cell label="Deal value"><span className="ol-value">{opportunityAmountLabel(opportunity.opportunity_value,opportunity.opportunity_currency)}</span></Cell>
+              <Cell label="Close date"><span className="ol-date">{closeDateLabel(opportunity.opportunity_close_date)}</span>{closeContext&&<span className="cl-meta ol-close-context" data-kind={closeContext.kind}>{closeContext.label}</span>}</Cell>
               <Cell label="Owner">{opportunity.opportunity_owner?.user_name||"Not set"}</Cell>
-              <Cell label="Account">{opportunity.opportunity_account?.account_name||"Not set"}</Cell>
+              {showRelated&&<Cell label="Related records"><div className="ol-relations">{canViewAccounts&&<div><span className="ol-relation-kind">Account</span><OpportunityRelation record={opportunity} kind="account"/></div>}{canViewContacts&&<div><span className="ol-relation-kind">Contact</span><OpportunityRelation record={opportunity} kind="contact"/></div>}</div></Cell>}
               <td role="cell" className="cl-actions-cell"><RowActions opportunity={opportunity} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>openOpportunity(id)} onEdit={()=>editOpportunity(opportunity)} onDelete={()=>deleteOpportunities([id])}/></td>
             </tr>;
           })}

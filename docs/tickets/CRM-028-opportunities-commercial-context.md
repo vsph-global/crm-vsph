@@ -1,8 +1,8 @@
 # CRM-028 — Opportunity commercial context
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Opportunities listing](../opportunities-list-redesign.md)
-- Blocked by: CRM-026
+- Blocked by: None — CRM-026 and CRM-027 CI passed; progression authorized
 - Owner/session: Opportunities redesign session
 - Branch/base revision: feat/opportunities-redesign / 3cc49c0521ad023ab7527ff6b73ef17f01f50433
 - Risk: high
@@ -20,6 +20,14 @@ Opportunity commercial context for BDEs and organization administrators.
 ## Scope
 Existing value/currency, close date, linked account/contact and next step; permission-aware relations and detail integration.
 
+## Implementation contract
+- Exact decimal display using stored three-letter currency code; zero distinct from missing; no currency conversion or aggregation.
+- UTC calendar-day close date and urgency (overdue, today, within seven days) only for three known open stages; closed and unset stages have no urgency.
+- Next step secondary text in the opportunity cell; related account/contact links to existing routes only with module VIEW and valid same-tenant live relation; hide related column if neither permission.
+- Shared list/detail projection; legacy scalar same-tenant relation FKs retained for authorized editors to preserve existing form behavior, labels still require VIEW. Cross-tenant/deleted relation identifiers and labels redacted. No per-row queries.
+- Existing detail layout retained; date/value format aligned, related links permission-gated, direct missing record and retry state, return preserves current listing query.
+- Synthetic fixture and unit/browser/HTTP regressions.
+
 ## Out of scope
 Global shell, form redesign (CRM-013), role policy changes, schema migrations, new dependencies and deployment.
 
@@ -35,10 +43,10 @@ Node 22; focused Node tests, scoped ESLint, frontend build, Chromium at 360/768/
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: NOT RUN — local Git DNS failure; remote source and regression tests authored.
+- Checks: NOT RUN locally; implementation and query/serialization/browser/isolated HTTP tests authored; new CI pending.
 - Acceptance and independent review: Pending.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Verify blocking ticket evidence before implementation.
+- Next authorized action: Verify exact commit CI and visual acceptance; retain independent release review.
 - Updated: 2026-11-30
