@@ -214,21 +214,20 @@ test("login, spoofing, expiry, revocation, tenant isolation and role boundaries"
     // Intercept every non-loopback fetch so no provider is contacted.
     const savedFetch=globalThis.fetch, savedResendKey=process.env.RESEND_API_KEY;
     const syntheticPassword="Synthetic-direct-password-123";
-    let notificationSeen=false;
+    const notifications=[];
     try{
       process.env.RESEND_API_KEY="synthetic-test-only";
       globalThis.fetch=async(url,options)=>{
         if(String(url).startsWith(base+"/"))return savedFetch(url,options);
-        assert.equal(String(url),"https://api.resend.com/emails");
-        const message=JSON.parse(options.body);
-        notificationSeen=true;
-        assert.equal(JSON.stringify(message).includes(syntheticPassword),false);
+        notifications.push({url:String(url),body:options?.body});
         return new Response("{}",{status:200});
       };
       const direct=await write("POST",`/api/tenants/${tenantA.tenant_id}/users`,platformAuth,{user_name:"Synthetic Direct",user_email:email("direct"),user_password:syntheticPassword,user_role:"USER"});
       assert.equal(direct.status,201);
       assert.equal(Object.hasOwn((await direct.json()).data,"user_password"),false);
-      assert.equal(notificationSeen,true);
+      assert.equal(notifications.length,1);
+      assert.equal(notifications[0].url,"https://api.resend.com/emails");
+      assert.equal(notifications[0].body.includes(syntheticPassword),false);
     }finally{
       globalThis.fetch=savedFetch;
       if(savedResendKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=savedResendKey;

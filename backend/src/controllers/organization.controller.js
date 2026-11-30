@@ -125,7 +125,7 @@ export const inviteEmployee = async (req, res) => {
     await prisma.$transaction(async (tx) => {
       user = existing
         ? await tx.user.update({
-            where: { user_id: existing.user_id },
+            where: { user_id: existing.user_id, tenant_fk:existing.tenant_fk, user_password:existing.user_password, user_role:existing.user_role, user_is_tenant_owner:false },
             data: {
               user_name: name || existing.user_name,
               user_role: role,
@@ -173,7 +173,8 @@ export const inviteEmployee = async (req, res) => {
       warnings,
     });
   } catch (error) {
-    console.error("Error inviting employee:", error);
+    if(error.code==="P2025")return res.status(409).json({success:false,message:"Employee changed. Reload before inviting again."});
+    console.error("Error inviting employee:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Could not create the invitation." });
   }
 };
