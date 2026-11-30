@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma.js";
 import prismaClientPackage from "@prisma/client";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
+import { buildProjectListQuery, ProjectQueryError } from "../lib/projectListQuery.js";
 
 // Prisma's generated enums are CommonJS exports; a default import resolves them
 // reliably in ESM, named imports only work once the client has been generated.
@@ -25,28 +26,14 @@ export const getProjectEnums = async (req, res) => {
 // GET /api/projects
 export const getProjects = async (req, res) => {
   try {
-    const { page = 1, limit = 20, search = "" } = req.query;
-    const skip = (Number(page) - 1) * Number(limit);
-    const take = Number(limit);
-
-    const where = {
-      project_deleted_at: null,
-      ...getTenantFilter(req),
-    };
-
-    if (search) {
-      where.OR = [
-        { project_name: { contains: search } },
-        { project_location: { contains: search } }
-      ];
-    }
+    const {page,limit:take,skip,where,orderBy}=buildProjectListQuery(req.query,getTenantFilter(req));
 
     const [projects, totalRecords] = await Promise.all([
       prisma.project.findMany({
         where,
         skip,
         take,
-        orderBy: { project_created_at: "desc" },
+        orderBy,
         include: {
           _count: {
             select: { contacts: true, opportunities: true }
@@ -66,8 +53,9 @@ export const getProjects = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof ProjectQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("Error fetching projects:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Failed to load projects" });
   }
 };
 

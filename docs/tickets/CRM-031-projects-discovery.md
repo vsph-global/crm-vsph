@@ -1,9 +1,9 @@
 # CRM-031 — Project discovery
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Projects listing](../projects-list-redesign.md)
-- Blocked by: CRM-030 verified and progression authorized
-- Owner/session: Unassigned
+- Blocked by: None — foundation CI 46420019573 SUCCESS; progression authorized
+- Owner/session: Projects redesign session
 - Branch/base revision: feat/projects-redesign / 3cc49c0521ad023ab7527ff6b73ef17f01f50433
 - Risk: high
 
@@ -37,10 +37,15 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: NOT RUN
+- Checks: isolated Node 22.16.0 query helper tests 4/4 PASS after stub failed 4/4; local checkout DNS blocked. Exact local helper/test blob hashes matched 0a893cb and d61ad08. Full build/lint/browser/DB tests NOT RUN locally; fresh branch CI required.
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Verify dependencies before claiming.
+- Next authorized action: Verify fresh CI, exact source and UI; independent review pending.
 - Updated: 2026-11-30
+
+## Implemented contract
+- GET /api/projects retains page=1/limit=20 defaults, legacy limit=100 picker, response and unknown query handling; scalar bounds max limit 1000, offset 1000000, search/location 200 chars. Server-authenticated scope and deleted predicate are unchanged; query tenant IDs ignored. Invalid recognized parameters return 400.
+- Optional sort created_desc/created_asc/name_asc/name_desc/date_asc/date_desc/updated_desc with project_id tie-breaker; date sort follows MySQL null ordering. Type INBOUND/OUTBOUND/unset, status ACTIVE/INACTIVE/unset, location substring, dateFrom/dateTo ISO calendar dates inclusive UTC; no due-date inference. Search remains name/location. Date range excludes unset dates. All/Active/Inactive and status filter share state; no duplicate conflicting views.
+- Filter reveal, chips, reset, focus restore, invalid-date state, stable selection reset and existing stale-response suppression. No new dependencies, schema changes or global CSS edits. Legacy relationship counts preserved until CRM-032; they are not rendered.

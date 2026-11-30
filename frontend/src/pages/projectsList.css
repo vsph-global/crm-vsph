@@ -14,3 +14,14 @@
 .pl-detail-host>div{position:relative;inset:auto;min-height:320px}
 @media(max-width:900px){.pl-table .cl-check-heading{position:static}.pl-page .cl-selection-bar{margin-block:8px}}
 @media(prefers-reduced-motion:reduce){.pl-page *{animation-duration:0s;transition-duration:0s}}
+
+/* Three project views share the same status filter; the indicator follows that state. */
+.pl-views{grid-template-columns:repeat(3,1fr)}
+.pl-views .cl-view-indicator{width:33.3333%}
+.pl-views[data-status="ACTIVE"] .cl-view-indicator{transform:translateX(100%)}
+.pl-views[data-status="INACTIVE"] .cl-view-indicator{transform:translateX(200%)}
+.pl-views[data-status="unset"] .cl-view-indicator{opacity:0}
+.pl-filter-panel{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pl-date-error{grid-column:1/-1;color:#b91c1c;font-size:12px;margin:0}
+@media(max-width:900px){.pl-filter-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.pl-filter-panel{grid-template-columns:minmax(0,1fr)}.pl-views button{padding-inline:8px}}

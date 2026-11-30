@@ -2,7 +2,7 @@
 export const PROJECT_PREVIEW_SESSION={vsph_user_id:"preview-project-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
 export function createProjectsPreviewStore({empty=false,failFirst=false}={}){
   let failed=failFirst;
-  let rows=empty?[]:Array.from({length:28},(_,i)=>({project_id:"preview-project-"+(i+1),project_name:["Atlas","Meridian","Horizon","Vertex"][i]||"Example project "+(i+1),project_location:["Mumbai","Delhi","Pune","Bengaluru"][i%4],project_type:i%2?"OUTBOUND":"INBOUND",project_is_active:i%5===3?"INACTIVE":"ACTIVE",project_date:new Date(Date.UTC(2026,10,28-i)).toISOString(),project_created_at:new Date(Date.UTC(2026,10,28-i)).toISOString()}));
+  let rows=empty?[]:Array.from({length:28},(_,i)=>({project_id:"preview-project-"+(i+1),project_name:["Atlas","Meridian","Horizon","Vertex"][i]||"Example project "+(i+1),project_location:["Mumbai","Delhi","Pune","Bengaluru"][i%4],project_type:i===27?null:i%2?"OUTBOUND":"INBOUND",project_is_active:i===27?null:i%5===3?"INACTIVE":"ACTIVE",project_date:i===27?null:new Date(Date.UTC(2026,10,28-i)).toISOString(),project_updated_at:new Date(Date.UTC(2026,10,28-i)).toISOString(),project_created_at:new Date(Date.UTC(2026,10,28-i)).toISOString()}));
   const ok=data=>({success:true,data:structuredClone(data)});
   async function request(method,endpoint,body){
     const url=new URL(endpoint,"https://preview.invalid");
@@ -10,7 +10,16 @@ export function createProjectsPreviewStore({empty=false,failFirst=false}={}){
     if(method==="GET"&&url.pathname==="/api/projects"){
       if(failed){failed=false;throw Error("Simulated list failure");}
       const search=(url.searchParams.get("search")||"").toLowerCase(),page=Number(url.searchParams.get("page")||1),limit=Number(url.searchParams.get("limit")||20);
-      const matches=rows.filter(row=>[row.project_name,row.project_location].some(value=>value.toLowerCase().includes(search)));
+      const q=url.searchParams,type=q.get("type"),status=q.get("status"),location=(q.get("location")||"").toLowerCase(),from=q.get("dateFrom"),to=q.get("dateTo"),sort=q.get("sort")||"created_desc";
+      const matches=rows.filter(row=>[row.project_name,row.project_location].some(value=>String(value??"").toLowerCase().includes(search))&&
+        (!type||row.project_type===(type==="unset"?null:type))&&(!status||row.project_is_active===(status==="unset"?null:status))&&
+        (!location||row.project_location.toLowerCase().includes(location))&&
+        (!from||(row.project_date&&row.project_date.slice(0,10)>=from))&&(!to||(row.project_date&&row.project_date.slice(0,10)<=to)));
+      const modes={created_desc:["project_created_at",-1],created_asc:["project_created_at",1],name_asc:["project_name",1],name_desc:["project_name",-1],date_asc:["project_date",1],date_desc:["project_date",-1],updated_desc:["project_updated_at",-1]};
+      if(!Object.hasOwn(modes,sort))throw Error("Invalid sort");
+      const [field,direction]=modes[sort];
+      const compare=(a,b)=>a===b?0:a===null?-1:b===null?1:a<b?-1:1;
+      matches.sort((a,b)=>direction*compare(a[field],b[field])||compare(a.project_id,b.project_id));
       return {...ok(matches.slice((page-1)*limit,page*limit)),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
     }
     if(method==="GET"&&url.pathname==="/api/projects/enums")return ok({types:["INBOUND","OUTBOUND"],statuses:["ACTIVE","INACTIVE"]});

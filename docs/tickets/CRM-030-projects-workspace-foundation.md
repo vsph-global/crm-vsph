@@ -1,6 +1,6 @@
 # CRM-030 — Projects workspace foundation
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Projects listing](../projects-list-redesign.md)
 - Blocked by: None
 - Owner/session: Projects redesign session
@@ -44,3 +44,6 @@ Node 22; frontend npm ci, npm run build, scoped lint and lint-regression compari
 ## Handoff
 - Next authorized action: Verify committed source, CI and isolated preview before CRM-031.
 - Updated: 2026-11-30
+
+## Foundation CI checkpoint
+CI 46420019573 on afda5b9: SUCCESS (frontend build, scoped and regression lint, Projects/Accounts/Contacts browser suites, isolated MySQL, Prisma and full backend). User authorized progression to CRM-031. Independent review and maintainer visual acceptance remain pending; no DONE claim.

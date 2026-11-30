@@ -12,9 +12,11 @@ import { projectLabel, projectDateLabel, visibleProjectSelection } from "../comp
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./projectsList.css";
+import ProjectListFilters from "../components/project/ProjectListFilters.jsx";
 
 
 const LIMIT = 20;
+const EMPTY_FILTERS={status:"",type:"",location:"",dateFrom:"",dateTo:""};
 const exportColumns = [
   {label:"Name",value:row=>row.project_name},
   {label:"Type",value:row=>projectLabel(row.project_type)},
@@ -87,6 +89,8 @@ function Cell({ label, children }) {
 
 export default function Projects() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [sort,setSort]=useState("created_desc");
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
@@ -102,18 +106,22 @@ export default function Projects() {
   const canDelete = canDoAction("PROJECTS", "DELETE");
   const canSelect=canDoAction("PROJECTS","VIEW");
   const query = searchTerm.trim();
-  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{})}).toString();
+  const normalizedFilters=Object.fromEntries(Object.entries(filters).map(([key,value])=>[key,value.trim()]).filter(([,value])=>value));
+  const filtered=Object.keys(normalizedFilters).length>0;
+  const dateError=filters.dateFrom&&filters.dateTo&&filters.dateFrom>filters.dateTo?"Start date must be on or before end date.":"";
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{}),sort,...normalizedFilters}).toString();
   const key = JSON.stringify([requestQuery,revision]);
   const current = result?.key === key ? result : null;
-  const loading = !current;
-  const error = current?.error;
-  const rows = current?.data || [];
-  const total = current?.total || 0;
+  const loading = !current&&!dateError;
+  const error = dateError||current?.error;
+  const rows = error?[]:current?.data || [];
+  const total = error?0:current?.total || 0;
   const selected=canSelect?visibleProjectSelection(selection,rows):[];
   const allSelected = rows.length > 0 && selected.length === rows.length;
   const range = pageRange(page,LIMIT,total);
   const refresh = () => {setSelection([]);setRevision(value=>value+1);};
   useEffect(()=>{
+    if(dateError)return;
     let active = true;
     const timer = setTimeout(async ()=>{
       try {
@@ -127,9 +135,12 @@ export default function Projects() {
       } catch {if(active)setResult({key,error:"Could not load projects. Please try again."});}
     },300);
     return ()=>{active=false;clearTimeout(timer);};
-  },[key,requestQuery,page]);
+  },[key,requestQuery,page,dateError]);
   const changeSearch = value => {setSelection([]);setPage(1);setSearchTerm(value);};
   const changePage = value => {setSelection([]);setPage(value);};
+  const changeFilter=(field,value)=>{setSelection([]);setPage(1);setFilters(previous=>({...previous,[field]:value}));};
+  const changeSort=value=>{setSelection([]);setPage(1);setSort(value);};
+  const resetFilters=()=>{setSelection([]);setPage(1);setFilters(EMPTY_FILTERS);};
   const openProject = id => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("project_id",id);return next;});
   const closeProject = () => setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("project_id");return next;});
   const newProject = () => {if(canCreate&&!busy){setProjectToEdit(null);setIsAddModalOpen(true);}};
@@ -161,7 +172,7 @@ export default function Projects() {
         {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newProject}><Plus size={18} aria-hidden="true"/> New project</button>}
       </div>
     </header>
-    <div className="cl-toolbar"><div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search projects" placeholder="Search projects…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div></div>
+    <ProjectListFilters filters={filters} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} dateError={dateError} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search projects" placeholder="Search projects…" value={searchTerm} maxLength={200} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" disabled={busy} aria-label="Clear search" onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>}/>
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteProjects(selected)}><Trash2 size={16}/> Delete selected</button>}</div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
       <table className="cl-table pl-table" data-selectable={canSelect} aria-label="Projects" role="table">
@@ -172,8 +183,8 @@ export default function Projects() {
         </tr></thead>
         <tbody role="rowgroup">
           {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading projects" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
-            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>Unable to load projects</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr>:
-            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Layers size={28}/><strong>{query?"No matching projects":"No projects yet"}</strong><p>{query?"Try another search.":"Create a project to start managing delivery initiatives."}</p>{query?<button type="button" className="cl-button" onClick={()=>changeSearch("")}>Clear search</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newProject}>New project</button>}</div></td></tr>:
+            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>{dateError?"Invalid date range":"Unable to load projects"}</strong><p>{error}</p>{dateError?<button type="button" className="cl-button" onClick={resetFilters}>Clear filters</button>:<button type="button" className="cl-button" onClick={refresh}>Retry</button>}</div></td></tr>:
+            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Layers size={28}/><strong>{query||filtered?"No matching projects":"No projects yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create a project to start managing delivery initiatives."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");resetFilters();}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newProject}>New project</button>}</div></td></tr>:
             rows.map(project=>{
               const id=project.project_id,name=project.project_name||"Unnamed project",checked=selected.includes(id);
               return <tr key={id} role="row" data-selected={checked}>
