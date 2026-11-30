@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDashboardFixture } from "../src/dev/dashboardPreviewFixtures.js";
-import { dashboardPeriod, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome } from "../src/components/dashboard/dashboardModel.js";
+import { applyPreviewAction } from "../src/dev/dashboardPreviewActions.js";
+import { dashboardPeriod, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome, validateDashboardRange, dashboardAccess, allowedDashboardActions, dashboardTarget } from "../src/components/dashboard/dashboardModel.js";
 
 test("each period reconciles plotted totals and previous period",()=>{
   for(const role of ["bde","admin"])for(const days of [7,30,90]){
@@ -75,4 +76,47 @@ test("welcome copy uses the supplied identity and role, with a safe missing-name
   });
   assert.equal(dashboardWelcome("  María   José  ","bde").heading,"Welcome back, María");
   for(const name of [null,undefined,"","   ",42])assert.equal(dashboardWelcome(name,"bde").heading,"Welcome back");
+});
+
+test("custom range uses matching previous dates and rejects unsupported history",()=>{
+  const data=makeDashboardFixture();
+  const {daily}=data;
+  const range=validateDashboardRange(daily,daily[150].date,daily[163].date);
+  assert.deepEqual(range,{days:14,endDate:daily[163].date});
+  const result=dashboardPeriod(daily,range.days,range.endDate);
+  assert.equal(result.current.length,14);assert.equal(result.previous.length,14);
+  assert.equal(result.current[0].date,daily[150].date);
+  assert.equal(result.previous.at(-1).date,daily[149].date);
+  for(const metric of Object.values(result.metrics))assert.equal(metric.trend.reduce((a,b)=>a+b,0),metric.value);
+  assert.ok(validateDashboardRange(daily,daily[0].date,daily[1].date).error);
+  assert.ok(validateDashboardRange(daily,daily[70].date,daily[170].date).error);
+  assert.ok(validateDashboardRange(daily,"invalid",daily.at(-1).date).error);
+  assert.equal(dashboardPeriod(daily,1,daily.at(-1).date).series.length,1);
+});
+test("dashboard permissions require view and action; target is opt-in and bounded",()=>{
+  const access=dashboardAccess(module=>module==="CONTACTS",()=>true,()=>true);
+  assert.equal(access.TASKS.edit,false);
+  assert.equal(access.OPPORTUNITIES.create,false);
+  assert.deepEqual(allowedDashboardActions(access).map(a=>a.id),["call","contact"]);
+  assert.equal(allowedDashboardActions(dashboardAccess(()=>true,()=>false,()=>false)).length,0);
+  for(const value of ["","0","-1","1.5","10001","abc"])assert.equal(dashboardTarget(value),null);
+  assert.equal(dashboardTarget("25"),25);
+});
+test("preview writes are permission gated, immutable and update appropriate counters",()=>{
+  const data=makeDashboardFixture(),access=dashboardAccess(()=>true,()=>true,()=>true);
+  const denied=dashboardAccess(()=>true,()=>false,()=>false);
+  const stamp=data.activityClock;
+  assert.ok(applyPreviewAction(data,denied,"task",{title:"New"},"test",stamp).error);
+  const call=applyPreviewAction(data,access,"call",{title:"Check in",contactId:"contact-1"},"test-call",stamp);
+  assert.equal(call.data.daily.at(-1).calls,data.daily.at(-1).calls+1);
+  assert.equal(call.recordId,"contact-1");
+  assert.equal(data.activity.length,4);
+  const task=applyPreviewAction(data,access,"task",{title:"New task"},"test-task",stamp);
+  assert.equal(task.data.tasks.length,data.tasks.length+1);
+  const contact=applyPreviewAction(data,access,"contact",{firstName:"A",lastName:"B"},"test-contact",stamp);
+  assert.equal(contact.data.contacts.length,data.contacts.length+1);
+  const opp=applyPreviewAction(data,access,"opportunity",{title:"New opportunity",close:"2026-12-02"},"test-opp",stamp);
+  assert.equal(opp.data.daily.at(-1).created,data.daily.at(-1).created+1);
+  assert.equal(opp.data.pipeline[0].count,data.pipeline[0].count+1);
+  assert.ok(applyPreviewAction(data,access,"opportunity",{title:"Bad",close:"2026-02-30"},"test",stamp).error);
 });

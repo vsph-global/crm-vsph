@@ -13,16 +13,17 @@ export function makeDashboardFixture(role="bde",scenario="populated") {
   ];
   const pipeline=empty?[]:[{stage:"PITCH_DONE",count:12*factor},{stage:"FOLLOW_UP",count:8*factor},{stage:"CONTRACT_OUT",count:4*factor}];
   const opportunities=empty?[]:[
-    {id:"opp-1",title:"Digital transformation advisory",account:"Meridian Hospitality",stage:"CONTRACT_OUT",close:"Dec 2",urgent:true},
-    {id:"opp-2",title:"Enterprise service engagement",account:"Northstar Technologies",stage:"FOLLOW_UP",close:"Dec 5",urgent:false},
-    {id:"opp-3",title:"Operations consulting",account:"Oakline Systems",stage:"PITCH_DONE",close:"Dec 9",urgent:false},
+    {id:"opp-1",title:"Digital transformation advisory",account:"Meridian Hospitality",stage:"CONTRACT_OUT",close:"Dec 2",closeDate:"2026-12-02",urgent:true},
+    {id:"opp-2",title:"Enterprise service engagement",account:"Northstar Technologies",stage:"FOLLOW_UP",close:"Dec 5",closeDate:"2026-12-05",urgent:false},
+    {id:"opp-3",title:"Operations consulting",account:"Oakline Systems",stage:"PITCH_DONE",close:"Dec 9",closeDate:"2026-12-09",urgent:false},
   ];
   const activity=empty?[]:[
-    {id:"event-1",type:"call",title:"Discovery call logged",detail:"Meridian Hospitality",occurredAt:"2026-11-30T05:12:00Z"},
-    {id:"event-2",type:"opportunity",title:"Opportunity created",detail:"Northstar Technologies",occurredAt:"2026-11-30T04:45:00Z"},
+    {id:"event-1",type:"call",title:"Discovery call logged",detail:"Meridian Hospitality",recordId:"contact-1",occurredAt:"2026-11-30T05:12:00Z"},
+    {id:"event-2",type:"opportunity",title:"Opportunity created",detail:"Northstar Technologies",recordId:"opp-2",occurredAt:"2026-11-30T04:45:00Z"},
     {id:"event-3",type:"task",title:"Task completed",detail:"Cedar Analytics",occurredAt:"2026-11-30T04:18:00Z"},
-    {id:"event-4",type:"contact",title:"Contact added",detail:"Oakline Systems",occurredAt:"2026-11-29T03:50:00Z"},
+    {id:"event-4",type:"contact",title:"Contact added",detail:"Oakline Systems",recordId:"contact-2",occurredAt:"2026-11-29T03:50:00Z"},
   ];
+  const contacts=empty?[]:[{id:"contact-1",title:"Riya Sen",account:"Meridian Hospitality"},{id:"contact-2",title:"Dev Patel",account:"Oakline Systems"}];
   const restricted=scenario==="restricted";
-  return {daily,tasks:restricted?null:tasks,pipeline:restricted?null:pipeline,opportunities:restricted?null:opportunities,activity,activityClock:"2026-11-30T05:30:00Z",role,restricted,asOf:"30 November 2026"};
+  return {daily,contacts,tasks:restricted?null:tasks,pipeline:restricted?null:pipeline,opportunities:restricted?null:opportunities,activity,activityClock:"2026-11-30T05:30:00Z",role,restricted,asOf:"30 November 2026"};
 }

@@ -1,9 +1,11 @@
-export function dashboardPeriod(daily,days) {
-  if(![7,30,90].includes(days))throw new RangeError("Unsupported dashboard period");
-  const current=daily.slice(-days),previous=daily.slice(-2*days,-days);
+export function dashboardPeriod(daily,days,endDate) {
+  if(!Number.isInteger(days)||days<1||days>90||(!endDate&&![7,30,90].includes(days)))throw new RangeError("Unsupported dashboard period");
+  const end=endDate?daily.findIndex(row=>row.date===endDate)+1:daily.length;
+  if(end<2*days)throw new RangeError("Not enough history for equal comparison periods");
+  const current=daily.slice(end-days,end),previous=daily.slice(end-2*days,end-days);
   const keys=["calls","pitches","completed","created"];
   const metrics=Object.fromEntries(keys.map(key=>[key,{value:current.reduce((s,r)=>s+r[key],0),prior:previous.reduce((s,r)=>s+r[key],0)}]));
-  const group=days===7?1:days===30?3:10;
+  const group=days===7?1:days===30?3:days===90?10:Math.ceil(days/10);
   for(const key of keys)metrics[key].trend=[];
   const series=[];
   for(let i=0;i<current.length;i+=group){
@@ -11,7 +13,7 @@ export function dashboardPeriod(daily,days) {
     for(const key of keys)metrics[key].trend.push(rows.reduce((sum,row)=>sum+row[key],0));
     series.push({start:rows[0].date,end:rows.at(-1).date,current:rows.reduce((s,r)=>s+r.calls,0),prior:before.reduce((s,r)=>s+r.calls,0)});
   }
-  return {metrics,series};
+  return {metrics,series,current,previous,group};
 }
 export function filterDashboardTasks(tasks,filter) {
   return tasks.filter(t=>filter==="All"|| (filter==="Completed"?t.done:!t.done&&(filter==="Overdue"&&t.overdue||filter==="High priority"&&t.priority==="High")));
@@ -19,7 +21,7 @@ export function filterDashboardTasks(tasks,filter) {
 export function completeDashboardTask(data,id,occurredAt=data.activityClock) {
   if(!data.tasks?.some(t=>t.id===id&&!t.done))return data;
   const task=data.tasks.find(t=>t.id===id);
-  return {...data,tasks:data.tasks.map(t=>t.id===id?{...t,done:true}:t),daily:data.daily.map((r,i)=>i===data.daily.length-1?{...r,completed:r.completed+1}:r),activity:[{id:"completed-"+id,type:"task",title:"Task completed",detail:task.title,occurredAt},...data.activity]};
+  return {...data,tasks:data.tasks.map(t=>t.id===id?{...t,done:true}:t),daily:data.daily.map((r,i)=>i===data.daily.length-1?{...r,completed:r.completed+1}:r),activity:[{id:"completed-"+id,type:"task",title:"Task completed",detail:task.title,recordId:id,occurredAt},...data.activity]};
 }
 
 // Undo applies only to preview completions, not to historical tasks.
@@ -50,4 +52,37 @@ export function dashboardWelcome(name,role) {
     heading:firstName?`Welcome back, ${firstName}`:"Welcome back",
     description:admin?"Here’s what needs your team’s attention today.":"Here’s what needs your attention today.",
   };
+}
+
+export function validateDashboardRange(daily,start,end) {
+  const first=daily.findIndex(row=>row.date===start);
+  const last=daily.findIndex(row=>row.date===end);
+  if(first<0||last<first)return {error:"Choose valid dates within the available history."};
+  const days=last-first+1;
+  if(days>90)return {error:"Select no more than 90 days."};
+  if(first<days)return {error:"Choose a later start date to allow an equal previous period."};
+  return {days,endDate:end};
+}
+export const DASHBOARD_METRIC_MODULES={calls:"CONTACTS",pitches:"OPPORTUNITIES",completed:"TASKS",created:"OPPORTUNITIES"};
+export const DASHBOARD_MODULE_PATHS={CONTACTS:"/v2/contacts",TASKS:"/v2/tasks",OPPORTUNITIES:"/v2/opportunities"};
+export const DASHBOARD_ACTIONS=[
+  {id:"call",label:"Log a call",module:"CONTACTS"},
+  {id:"contact",label:"Add contact",module:"CONTACTS"},
+  {id:"task",label:"Create task",module:"TASKS"},
+  {id:"opportunity",label:"New opportunity",module:"OPPORTUNITIES"},
+];
+export function dashboardAccess(canView,canEdit,canCreate) {
+  const modules=Object.keys(DASHBOARD_MODULE_PATHS);
+  return Object.fromEntries(modules.map(module=>{
+    const view=!!canView(module);
+    return [module,{view,edit:view&&!!canEdit(module),create:view&&!!canCreate(module)}];
+  }));
+}
+export function allowedDashboardActions(access) {
+  return DASHBOARD_ACTIONS.filter(action=>access[action.module]?.create);
+}
+export function dashboardTarget(value) {
+  if(typeof value!=="string"||!/^\d+$/.test(value.trim()))return null;
+  const n=Number(value);
+  return Number.isSafeInteger(n)&&n>0&&n<=10000?n:null;
 }

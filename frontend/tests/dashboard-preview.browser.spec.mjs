@@ -123,9 +123,9 @@ test('welcome header uses preview identity and preserves period and refresh cont
   await expect(header.getByRole('heading',{level:1,name:'Welcome back, Arjun'})).toBeVisible();
   await expect(header.getByText('Here’s what needs your attention today.',{exact:true})).toBeVisible();
   await expect(header.getByText(/Sales dashboard|Personal scope|Organization scope|Live/)).toHaveCount(0);
-  await expect(header.getByRole('button',{name:'7D',exact:true})).toHaveAttribute('aria-pressed','true');
-  await header.getByRole('button',{name:'30D',exact:true}).click();
-  await expect(header.getByRole('button',{name:'30D',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'7D',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'30D',exact:true}).click();
+  await expect(page.getByRole('button',{name:'30D',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByText('Calls logged · 30 days ending 30 November 2026',{exact:true})).toBeVisible();
   await header.getByRole('button',{name:'Refresh',exact:true}).click();
   await expect(header.getByRole('status')).toContainText('Last refreshed');
@@ -133,4 +133,74 @@ test('welcome header uses preview identity and preserves period and refresh cont
   await expect(header.getByText('Organization overview',{exact:true})).toBeVisible();
   await expect(header.getByRole('heading',{level:1,name:'Welcome back, Maya'})).toBeVisible();
   await expect(header.getByText('Here’s what needs your team’s attention today.',{exact:true})).toBeVisible();
+});
+
+test('custom period, daily target, and snapshot independence',async({page})=>{
+  await page.goto('/dev/dashboard-preview');
+  await expect(page.getByText('Applies to KPIs and outreach activity',{exact:true})).toBeVisible();
+  const open=await page.locator('.db-donut-center strong').textContent();
+  await page.getByRole('button',{name:'Custom',exact:true}).click();
+  await page.getByLabel('Start date').fill('2026-11-16');
+  await page.getByLabel('End date').fill('2026-11-29');
+  await page.getByRole('button',{name:'Apply range'}).click();
+  await expect(page.getByText('Calls logged · 14 days ending 29 November 2026',{exact:true})).toBeVisible();
+  await expect(page.locator('.db-donut-center strong')).toHaveText(open);
+  await page.getByRole('button',{name:'Set daily target'}).click();
+  await page.getByLabel('Calls per day').fill('25');
+  await page.getByRole('button',{name:'Save target'}).click();
+  await expect(page.getByRole('progressbar',{name:'Daily call target progress'})).toHaveAttribute('max','25');
+});
+test('drill-downs and quick actions stay inside synthetic preview',async({page})=>{
+  const requests=[];page.on('request',request=>{if(request.url().includes('/api/'))requests.push(request.url());});
+  await page.goto('/dev/dashboard-preview');
+  await page.getByRole('button',{name:'Calls logged',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'145 in selected period'})).toBeVisible();
+  await page.getByRole('link',{name:'Return to dashboard'}).click();
+  await page.getByRole('button',{name:'Follow up on discovery call',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Follow up on discovery call'})).toBeVisible();
+  await page.getByRole('link',{name:'Return to dashboard'}).click();
+  await page.getByText('Quick actions',{exact:true}).click();
+  await page.getByRole('button',{name:'Create task',exact:true}).click();
+  await page.getByLabel('Subject').fill('Preview follow-up');
+  await page.getByRole('button',{name:'Save preview record'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Preview record saved.'})).toBeVisible();
+  await page.getByRole('link',{name:'Return to dashboard'}).click();
+  await expect(page.getByRole('button',{name:'Preview follow-up',exact:true})).toBeVisible();
+  expect(requests).toEqual([]);
+});
+test('restricted and view-only permissions hide unauthorized actions',async({page})=>{
+  await page.goto('/dev/dashboard-preview?scenario=restricted');
+  await expect(page.getByText('Quick actions',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Pitches completed',exact:true})).toHaveCount(0);
+  await expect(page.getByText('Opportunity created',{exact:true})).toHaveCount(0);
+  await page.goto('/dev/dashboard-preview?scenario=read-only');
+  await expect(page.getByText('Quick actions',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('checkbox',{name:'Complete task: Follow up on discovery call'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Follow up on discovery call',exact:true})).toBeVisible();
+});
+
+test('local quick actions update call and opportunity metrics',async({page})=>{
+  await page.goto('/dev/dashboard-preview');
+  await page.getByText('Quick actions',{exact:true}).click();
+  await page.getByRole('button',{name:'Add contact',exact:true}).click();
+  await page.getByLabel('First name').fill('Preview');
+  await page.getByLabel('Last name').fill('Contact');
+  await page.getByRole('button',{name:'Save preview record'}).click();
+  await expect(page.getByRole('heading',{name:'Preview Contact'})).toBeVisible();
+  await page.getByRole('link',{name:'Return to dashboard'}).click();
+  await page.getByText('Quick actions',{exact:true}).click();
+  await page.getByRole('button',{name:'Log a call',exact:true}).click();
+  await page.getByLabel('Contact',{exact:true}).selectOption({label:'Preview Contact'});
+  await page.getByLabel('Subject').fill('Preview call');
+  await page.getByRole('button',{name:'Save preview record'}).click();
+  await page.getByRole('link',{name:'Return to dashboard'}).click();
+  await expect(page.locator('.db-kpi-value').first()).toHaveText('146');
+  await page.getByText('Quick actions',{exact:true}).click();
+  await page.getByRole('button',{name:'New opportunity',exact:true}).click();
+  await page.getByLabel('Opportunity name').fill('Preview opportunity');
+  await page.getByLabel('Close date').fill('2026-12-03');
+  await page.getByRole('button',{name:'Save preview record'}).click();
+  await page.getByRole('link',{name:'Return to dashboard'}).click();
+  await expect(page.locator('.db-kpi-value').nth(3)).toHaveText('13');
+  await expect(page.getByRole('button',{name:'Preview opportunity',exact:true})).toBeVisible();
 });
