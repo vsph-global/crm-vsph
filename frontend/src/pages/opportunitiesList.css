@@ -1,0 +1,21 @@
+/* Approved Contacts primitives; opportunity-specific sizing and semantics only. */
+.ol-page{position:relative;min-height:320px}
+.ol-table .ol-check-col{width:44px}
+.ol-table .ol-stage-col{width:15%}
+.ol-table .ol-date-col{width:15%}
+.ol-table .ol-owner-col{width:15%}
+.ol-table .ol-account-col{width:20%}
+.ol-table .ol-actions-col{width:64px}
+.ol-avatar{border-radius:8px}
+.ol-name{border:0;background:transparent;padding:0;text-align:left;max-width:100%;cursor:pointer}
+.ol-name:disabled{cursor:wait}
+.ol-date{font-variant-numeric:tabular-nums}
+.ol-stage-filter{min-width:154px;max-width:100%;font:inherit}
+.ol-stage[data-stage=FOLLOW_UP]{color:#0069c8}.ol-stage[data-stage=FOLLOW_UP] i{background:#0069c8}
+.ol-stage[data-stage=CONTRACT_OUT]{color:#92400e}.ol-stage[data-stage=CONTRACT_OUT] i{background:#b45309}
+.ol-stage[data-stage=CLOSED_WON]{color:#166534}.ol-stage[data-stage=CLOSED_WON] i{background:#15803d}
+.ol-stage[data-stage=CLOSED_LOST]{color:#b91c1c}.ol-stage[data-stage=CLOSED_LOST] i{background:#b91c1c}
+.ol-detail-host{min-width:0;min-height:320px}
+.ol-detail-host>div{position:relative;inset:auto;min-height:320px}
+.ol-back{margin-bottom:8px}
+@media(max-width:900px){.ol-table .cl-check-heading{position:static}}

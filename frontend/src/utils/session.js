@@ -4,7 +4,8 @@ export const isContactPreview = () => import.meta.env.DEV && typeof window !== "
 export const isDashboardPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/dashboard-preview\/?$/.test(window.location.pathname);
 export const isContactsListPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/contacts-preview\/?$/.test(window.location.pathname);
 export const isAccountsListPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/accounts-preview\/?$/.test(window.location.pathname);
-export const isDevelopmentPreview = () => isContactPreview() || isContactsListPreview() || isDashboardPreview() || isAccountsListPreview();
+export const isOpportunitiesListPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/opportunities-preview\/?$/.test(window.location.pathname);
+export const isDevelopmentPreview = () => isContactPreview() || isContactsListPreview() || isDashboardPreview() || isAccountsListPreview() || isOpportunitiesListPreview();
 let previewIdentity = null;
 export function configurePreviewIdentity(identity) {
   if (!isDevelopmentPreview()) throw new Error("Preview identity is development-only");

@@ -4,6 +4,19 @@ Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
+## Opportunities listing redesign (approved 2026-11-30)
+
+Branch feat/opportunities-redesign from 3cc49c0521ad023ab7527ff6b73ef17f01f50433. Fork synchronized; CRM-026–029 reserved after checking creation-experience CRM-010–021 and upstream CRM-022–025. [Specification](docs/opportunities-list-redesign.md).
+
+| Ticket | Status | Next action |
+| --- | --- | --- |
+| [CRM-026](docs/tickets/CRM-026-opportunities-workspace-foundation.md) | IN_PROGRESS | Source and regression tests authored; CI and visual acceptance pending |
+| [CRM-027](docs/tickets/CRM-027-opportunities-discovery.md) | BLOCKED | Verify dependencies |
+| [CRM-028](docs/tickets/CRM-028-opportunities-commercial-context.md) | BLOCKED | Verify dependencies |
+| [CRM-029](docs/tickets/CRM-029-opportunities-selection-export.md) | BLOCKED | Verify dependencies |
+
+Slice 01 reuses Contacts CSS and native Accounts listing patterns, with development-only fixture adapter and dedicated CI. Existing form, schema, API and stage contract unchanged. Local Git DNS failure prevents full checkout; no local runtime evidence, independent review or production writes. Verify exact branch CI before advancing. Reconcile state with concurrent creation-experience branch on integration.
+
 ## Accounts listing redesign (approved 2026-11-30)
 
 Branch `feat/accounts-redesign` from synchronized fork/upstream main `f59a9ff5c10d73a7d230f1d9863e48e76d613a59`. IDs CRM-022–025 reserved to avoid concurrent creation-experience CRM-010–021. [Specification](docs/accounts-list-redesign.md).
