@@ -24,7 +24,7 @@ Native listing, existing API search/stage, page reset, obsolete response suppres
 Global shell, form redesign (CRM-013), role policy changes, schema migrations, new dependencies and deployment.
 
 ## Acceptance criteria
-- [ ] Search and stage reset page
+- [x] Search and stage reset page (CI 46419516563, first browser test PASS)
 - [ ] obsolete responses cannot win
 - [ ] distinct empty and error/retry
 - [ ] permission-aware actions
@@ -38,7 +38,7 @@ Node 22; focused Node tests, scoped ESLint, frontend build, Chromium at 360/768/
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: NOT RUN — local Git DNS failure; remote source and regression tests authored; branch CI pending.
+- CI [46419516563](https://github.com/ThunderKhan/crm-vsph/actions/runs/46419516563) at 11946bc: frontend unit suites, production build, strict and regression lint, Accounts and Contacts browser regressions, backend regression and isolated MySQL/Prisma gates PASS. Opportunities Chromium: 1 passed, 2 failed; both fail at ambiguous accessible-name locator for Enterprise partnership (matches record button and Actions for Enterprise partnership). Three occurrences changed to exact name matching; all assertions retained. Fresh full CI pending. No application code change. Local runtime retest not performed.
 - Acceptance and independent review: Pending.
 - PR/integration: Pending.
 

@@ -18,8 +18,8 @@ test("listing search stage pagination and selection",async({page})=>{
 test("empty, failure, retry and read-only",async({page})=>{
   await page.goto(path+"&empty=1");await expect(page.getByText("No opportunities yet")).toBeVisible();
   await page.goto(path+"&error=1");await expect(page.getByText("Unable to load opportunities")).toBeVisible();
-  await page.getByRole("button",{name:"Retry"}).click();await expect(page.getByRole("button",{name:"Enterprise partnership"})).toBeVisible();
-  await page.goto(path+"&readonly=1");await expect(page.getByRole("button",{name:"Enterprise partnership"})).toBeVisible();
+  await page.getByRole("button",{name:"Retry"}).click();await expect(page.getByRole("button",{name:"Enterprise partnership",exact:true})).toBeVisible();
+  await page.goto(path+"&readonly=1");await expect(page.getByRole("button",{name:"Enterprise partnership",exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"New opportunity"})).toHaveCount(0);
   const menu=page.getByRole("button",{name:"Actions for Enterprise partnership"});
   await menu.click();await expect(page.getByRole("button",{name:"View opportunity"})).toBeFocused();
@@ -30,7 +30,7 @@ test("responsive selection and reduced motion",async({page})=>{
   await page.emulateMedia({reducedMotion:"reduce"});
   for(const width of [360,768,1440]){
     await page.setViewportSize({width,height:900});await page.goto(path);
-    await expect(page.getByRole("button",{name:"Enterprise partnership"})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Enterprise partnership",exact:true})).toBeVisible();
     expect(await page.locator(".ol-page").evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
     const select=page.getByRole("checkbox",{name:"Select all opportunities on this page"});
     await select.check();await expect(page.getByText("20 selected")).toBeVisible();
