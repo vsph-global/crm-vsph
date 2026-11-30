@@ -1,11 +1,6 @@
 import { useId, useState } from 'react';
 
-export const STAGES = {
-  PITCH_DONE: { label: 'Pitch done', color: '#0069C8' },
-  FOLLOW_UP: { label: 'Follow up', color: '#008F83' },
-  CONTRACT_OUT: { label: 'Contract out', color: '#D97706' },
-  UNASSIGNED: { label: 'Unassigned', color: '#64748B' },
-};
+import { STAGES } from './dashboardStages.js';
 const stageInfo = stage => STAGES[stage] || {label:stage.replaceAll('_',' '),color:'#64748B'};
 const fmt = value => new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z'));
 

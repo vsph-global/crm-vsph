@@ -1,12 +1,12 @@
 # VSPH CRM — current engineering state
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
 ## Dashboard redesign (active on feat/dashboard-redesign)
 
-The user explicitly authorized a sequential single-branch redesign without tickets. Base: c5a14277df2b7166f642de0e16ebebee3d6ef27e (fork and upstream main matched). React dashboard preview uses existing V2 shell and isolated fixtures; production dashboard and backend remain unchanged. See [preview instructions and evidence](docs/dashboard-redesign/PREVIEW.md). Await local build, lint, browser/production isolation checks and human visual approval before backend integration. Previous infrastructure ledger below is historical for this branch.
+The user explicitly authorized a sequential single-branch redesign without tickets. Base: c5a14277df2b7166f642de0e16ebebee3d6ef27e (fork and upstream main matched). React dashboard preview uses existing V2 shell and isolated fixtures; production dashboard and backend remain unchanged. See [preview instructions and evidence](docs/dashboard-redesign/PREVIEW.md). Developer-reported checks at 213c6d4: Node 3/3 and browser 6/6 passed; production build passed with a size warning; full lint failed with one new dashboard-specific error and findings in unchanged files. Stage constants extracted to address the new error; fresh scoped lint, locked build/browser and production isolation checks remain pending, as does human visual approval. Previous infrastructure ledger below is historical for this branch.
 
 ## Current milestone
 

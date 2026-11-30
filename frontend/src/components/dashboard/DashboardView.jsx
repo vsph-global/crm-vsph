@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Phone, Presentation, ListChecks, Briefcase, ArrowUpRight, ArrowDownRight, RefreshCw, Check, Clock, AlertCircle, UserPlus, ChevronRight } from 'lucide-react';
-import { OutreachChart, PipelineChart, STAGES } from './DashboardCharts.jsx';
+import { OutreachChart, PipelineChart } from './DashboardCharts.jsx';
+import { STAGES } from './dashboardStages.js';
 import { dashboardPeriod, filterDashboardTasks } from './dashboardModel.js';
 import './dashboard.css';
 
