@@ -8,11 +8,11 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:contact-workspace": "node --test tests/contact-workspace.test.mjs tests/contact-list.test.mjs tests/contact-email-attachments.test.mjs tests/contact-creation.test.mjs",
+    "test:contact-workspace": "node --test tests/contact-workspace.test.mjs tests/contact-list.test.mjs tests/contact-email-attachments.test.mjs tests/contact-creation.test.mjs tests/contact-advanced-creation.test.mjs",
     "test:contact-preview": "node --test tests/contact-preview.test.mjs",
     "test:contact-motion": "node --test tests/contact-motion.test.mjs",
     "test:contact-browser": "playwright test --config=playwright.config.mjs",
-    "lint:contact": "eslint --max-warnings 0 src/components/contact src/components/ConDetailView.jsx src/components/OppDetailView.jsx src/components/modals/AddContactModal.jsx src/components/modals/AddOpportunityModal.jsx src/components/ui/Modal.jsx src/components/ui/SearchableSelect.jsx src/pages/Contacts.jsx src/dev/ContactPreview.jsx src/dev/contactPreviewFixtures.js src/main.jsx"
+    "lint:contact": "eslint --max-warnings 0 src/components/contact src/components/ConDetailView.jsx src/components/OppDetailView.jsx src/components/modals/AddContactModal.jsx src/components/modals/AddOpportunityModal.jsx src/components/ui/Modal.jsx src/components/ui/CreationSurface.jsx src/components/ui/SearchableSelect.jsx src/pages/Contacts.jsx src/dev/ContactPreview.jsx src/dev/contactPreviewFixtures.js src/main.jsx"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.2",

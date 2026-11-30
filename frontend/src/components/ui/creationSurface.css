@@ -37,3 +37,45 @@
 .creation-lookup-error {font-size:12px;color:var(--color-text-secondary);display:grid;gap:4px;}
 .creation-lookup-error button {min-height:44px;justify-self:start;color:var(--color-vsph-core-blue);font-weight:500;}
 .creation-surface .cw-contact-field-error {font-size:12px;color:var(--color-danger);margin-top:4px;}
+
+/* Advanced creation retains all fields, with jump navigation instead of mandatory wizard steps. */
+.creation-surface[data-expanded="true"] {width:min(100vw,1280px);}
+.creation-advanced-layout {display:grid;grid-template-columns:176px minmax(0,1fr) 224px;gap:24px;padding:16px 24px 32px;align-items:start;}
+.creation-advanced-fields {display:grid;gap:20px;min-width:0;}
+.creation-section-nav,.creation-overview {position:sticky;top:16px;min-width:0;}
+.creation-section-nav {display:grid;gap:2px;}
+.creation-section-caption {font-size:12px;font-weight:600;color:var(--color-text-secondary);padding:0 10px 6px;}
+.creation-section-nav button {text-align:left;display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:44px;padding:8px 10px;border-radius:6px;font-size:13px;color:var(--color-text-main);}
+.creation-section-nav button:hover {background:var(--color-border-light);color:var(--color-vsph-core-blue);}
+.creation-section-nav button svg {flex:none;color:var(--color-text-secondary);}
+.creation-nav-hint {padding:14px 10px;font-size:12px;color:var(--color-text-secondary);line-height:1.5;}
+.creation-advanced-fields h3[id] {scroll-margin-top:16px;font-size:15px;color:var(--color-vsph-navy);font-weight:600;}
+.creation-advanced-fields h3[id] > span {display:none;}
+.creation-advanced-fields label {font-size:13px;font-weight:500;}
+.creation-advanced-fields .grid-cols-4,.creation-advanced-fields .grid-cols-3 {grid-template-columns:repeat(2,minmax(0,1fr));}
+.creation-advanced-fields input,.creation-advanced-fields select {min-width:0;min-height:40px;}
+.creation-overview {border:1px solid var(--color-border);border-radius:8px;padding:16px;overflow-wrap:anywhere;background:var(--color-surface);}
+.creation-overview h3 {font-size:12px;font-weight:600;color:var(--color-text-secondary);margin:0 0 18px;}
+.creation-preview-avatar {width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--color-border-light);color:var(--color-vsph-navy);font-size:17px;font-weight:600;margin-bottom:10px;}
+.creation-preview-name {font-size:17px;line-height:1.35;font-weight:600;color:var(--color-vsph-navy);}
+.creation-preview-secondary {font-size:13px;color:var(--color-text-secondary);margin-top:4px;}
+.creation-preview-details {display:grid;gap:12px;margin:18px 0;}
+.creation-preview-details dt {font-size:11px;color:var(--color-text-secondary);}
+.creation-preview-details dd {margin:3px 0 0;font-size:13px;color:var(--color-text-main);}
+.creation-completion {border-top:1px solid var(--color-border);padding-top:14px;display:grid;gap:8px;}
+.creation-completion p {display:flex;align-items:center;gap:5px;font-size:12px;color:var(--color-vsph-navy);}
+.creation-completion progress {width:100%;height:5px;accent-color:var(--color-vsph-core-blue);}
+.creation-completion span {font-size:11px;color:var(--color-text-secondary);}
+.creation-footer .creation-repeat {margin-right:auto;order:-1;}
+@media(max-width:1100px){
+  .creation-advanced-layout {grid-template-columns:150px minmax(0,1fr);gap:16px;}
+  .creation-overview {position:static;grid-column:2;}
+}
+@media(max-width:760px){
+  .creation-advanced-layout {display:flex;flex-direction:column;padding:8px 16px 24px;gap:16px;}
+  .creation-section-nav {position:static;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--color-border);}
+  .creation-section-caption,.creation-nav-hint {grid-column:1/-1;}
+  .creation-advanced-fields,.creation-overview {width:100%;}
+  .creation-advanced-fields .grid-cols-4,.creation-advanced-fields .grid-cols-3,.creation-advanced-fields .grid-cols-2 {grid-template-columns:minmax(0,1fr);}
+  .creation-footer .creation-repeat {flex-basis:100%;margin:0;}
+}

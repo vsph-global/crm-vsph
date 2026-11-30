@@ -1237,3 +1237,63 @@ test("view-only contact preview does not expose the create action", async ({page
   await expect(page.getByRole("link",{name:"Aisha Verma",exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"New contact",exact:true})).toHaveCount(0);
 });
+
+test("expanded contact sections jump to headings and live preview reflects the draft", async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/dev/contacts-preview?clean=1");
+  await page.getByRole("button",{name:"New contact",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"New contact",exact:true});
+  await dialog.getByLabel("First name *",{exact:true}).fill("Ada");
+  await dialog.getByLabel("Last name *",{exact:true}).fill("Preview");
+  await dialog.getByRole("button",{name:"Additional details",exact:true}).click();
+  const nav=dialog.getByRole("navigation",{name:"Contact creation sections"});
+  const preview=dialog.getByRole("complementary",{name:"Contact preview"});
+  await expect(preview).toContainText("Ada Preview");
+  await expect(preview).toContainText("2 of 2 required names entered");
+  await nav.getByRole("button",{name:"Relationships",exact:true}).click();
+  await expect(dialog.getByRole("heading",{name:"Relations",exact:true})).toBeFocused();
+  await dialog.getByLabel("Linked account",{exact:true}).selectOption("preview-account-meridian");
+  await expect(preview).toContainText("Meridian Hospitality Group");
+  await nav.getByRole("button",{name:"Shipping address",exact:true}).click();
+  await expect(dialog.getByRole("heading",{name:"Shipping Address",exact:true})).toBeFocused();
+  await dialog.locator("#cw-edit-shipping_city").fill("Mumbai");
+  await dialog.getByRole("button",{name:"Quick view",exact:true}).click();
+  await dialog.getByRole("button",{name:"Additional details",exact:true}).click();
+  await expect(dialog.locator("#cw-edit-shipping_city")).toHaveValue("Mumbai");
+  for(const width of [768,360]){
+    await page.setViewportSize({width,height:800});
+    await expect(nav).toBeVisible();
+    expect(await dialog.locator(".creation-body").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+    await expect(dialog.getByRole("button",{name:"Create contact",exact:true})).toBeInViewport();
+  }
+  page.once("dialog",prompt=>prompt.accept());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("save and add another retains failed draft, resets only after success and creates separate contacts", async ({page}) => {
+  await page.goto("/dev/contacts-preview");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("button",{name:"New contact",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"New contact",exact:true});
+  await dialog.getByLabel("First name *",{exact:true}).fill("Repeat");
+  await dialog.getByLabel("Last name *",{exact:true}).fill("One");
+  await dialog.getByLabel("Work email",{exact:true}).fill("one@example.test");
+  await dialog.getByLabel("Linked account",{exact:true}).selectOption("preview-account-meridian");
+  const repeat=dialog.getByRole("button",{name:"Save and add another",exact:true});
+  await repeat.click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("First name *",{exact:true})).toHaveValue("Repeat");
+  await expect(dialog.getByLabel("Work email",{exact:true})).toHaveValue("one@example.test");
+  await repeat.click();
+  await expect(dialog.getByLabel("First name *",{exact:true})).toHaveValue("");
+  await expect(dialog.getByLabel("Work email",{exact:true})).toHaveValue("");
+  await expect(dialog.getByLabel("Linked account",{exact:true})).toHaveValue("");
+  await expect(dialog.getByLabel("First name *",{exact:true})).toBeFocused();
+  await dialog.getByLabel("First name *",{exact:true}).fill("Repeat");
+  await dialog.getByLabel("Last name *",{exact:true}).fill("Two");
+  await dialog.getByRole("button",{name:"Create contact",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link",{name:/\bRepeat One\b/})).toHaveCount(1);
+  await expect(page.getByRole("link",{name:/\bRepeat Two\b/})).toHaveCount(1);
+});

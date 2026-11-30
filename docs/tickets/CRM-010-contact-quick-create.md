@@ -1,6 +1,6 @@
 # CRM-010 — Quick-create contact and shared creation surface
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Creation experience](../creation-experience.md)
 - Blocked by: None (approved scope, verified synchronized base)
 - Owner/session: Creation experience implementation session
@@ -24,11 +24,11 @@ Create contacts from every existing AddContactModal entry point using a compact 
 Global shell, schema/stack migration, production deployment, new dependencies, unapproved role/default changes, unrelated redesigns and duplicate detection. Preserve established contracts and accepted behaviors.
 
 ## Acceptance criteria
-- [ ] Quick view has names, contact channels, company and job information.
-- [ ] expanded view retains every existing control and draft across mode changes.
-- [ ] existing contact edit/campaign assignment unchanged.
-- [ ] cancel confirms dirty drafts.
-- [ ] failed save retains data and prevents duplicate in-flight submissions.
+- [x] Quick view has names, contact channels, company and job information.
+- [x] expanded view retains every existing control and draft across mode changes.
+- [x] existing contact edit/campaign assignment unchanged.
+- [x] cancel confirms dirty drafts.
+- [x] failed save retains data and prevents duplicate in-flight submissions.
 - [ ] actual CRM list and account context refresh correctly.
 - [ ] Verify relevant success/failure, keyboard, responsive and restricted-role cases; record actual evidence and review.
 
@@ -39,10 +39,13 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Baseline/implementation revision: f59a9ff5c10d73a7d230f1d9863e48e76d613a59
 - Checks: Node 22.16.0 isolated account-option unit test: initial deliberately incomplete filtering implementation 0/3; corrected helper 3/3 PASS (local copy; helper blob d2092a8a268431177651a3bed8a6aa292871d42f and repository test blob 2d517d820c4dcdd5f3a605af8431aef91583704a matched remote content; full repo suite NOT RUN). Browser regression authored against existing synthetic preview; runtime not executable in this checkout. Fresh git ls-remote failed DNS resolution.
 - Acceptance evidence: Source implementation checkpoint: creation-only native side panel and quick/expanded view reuse existing ContactForm state and submit path; new browser cases authored. Follow-up adds ID-based filtered lookup shared across modes, explicit mode focus, expanded field errors, optional lookup recovery, creation-only disabled/inert field group while saving (edit DOM retained) and view-only synthetic preview. Account detail caller preserves defaultAccountId and refreshes account via its existing success callback. Runtime acceptance, account-linked browser coverage and full build/lint remain pending.
-- Independent review: Pending.
+- Independent review: Pending. Maintainer accepted automated checkpoint and expressly directed continuation to CRM-011; this is not final release approval.
 - PR/integration evidence: Pending.
 
 ## Handoff
 - Remaining work/blockers: Complete and verify first slice; full runtime checkout unavailable. Execute authored expanded-focus, retry and restricted-role browser tests; verify account-linked entry against isolated account fixture or staging. Existing account query is limited to first 100; server search/pagination deferred. No independent review yet.
-- Next authorized action: Pull branch locally, run build/lint and browser regression, fix issues, then record actual evidence before review.
+- Next authorized action: Continue CRM-011 on accepted foundation; retain CRM-010 IN_REVIEW until account-linked coverage and independent review are resolved.
 - Updated: 2026-11-30
+
+## Maintainer local verification — ba81053
+User-provided PowerShell log: fast-forward to `ba81053`, Vite 8.4.0 production build PASS (8.70s; 853 kB chunk warning, not failure), strict `npm run lint:contact` PASS, `npm run test:contact-workspace` 29/29 PASS, `npm run test:contact-browser` 47/47 PASS (3.7m; all five creation regressions pass). Prior container-only limitations remain historical; tests use isolated synthetic preview, not production. Account detail entry and independent review remain pending; repository-wide lint comparison and any required server verification deferred to release gate. User then requested proceeding accordingly with CRM-011. Dependency accepted specifically for next contact slice.

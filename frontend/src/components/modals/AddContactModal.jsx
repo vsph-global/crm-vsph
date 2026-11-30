@@ -1,7 +1,8 @@
-import { Fragment, useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Loader2, User, ChevronRight } from "lucide-react";
 import CreationSurface from "../ui/CreationSurface";
-import { contactAccountOptions } from "../contact/contactCreationUtils.js";
+import { contactAccountOptions, newContactDraft } from "../contact/contactCreationUtils.js";
+import { ContactCreationNavigation, ContactCreationOverview } from "../contact/ContactCreationOverview.jsx";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import { useDialogExit } from "../contact/useDialogExit";
@@ -26,6 +27,7 @@ const ContactForm = ({
   const isCreate = !contactToEdit && !focusCampaign;
   const {closing,close}=useDialogExit(onClose,workspaceMotion);
   const submitLock=useRef(false);
+  const repeatFocus=useRef(false);
   const [error, setError] = useState("");
   const ownerId=contactToEdit?contactToEdit.contact_owner_fk:readSessionValue("vsph_user_id");
   const ownerName=contactToEdit?contactToEdit.contact_owner?.user_name||"Unknown User":readSessionValue("vsph_user_name")||"Unknown User";
@@ -134,10 +136,7 @@ const ContactForm = ({
         shipping_country: shipping.shipping_country || "",
       };
     } else {
-      return {
-        ...defaultFormData,
-        contact_account_fk: defaultAccountId || "",
-      };
+      return newContactDraft(defaultFormData,defaultAccountId);
     }
   });
 
@@ -198,6 +197,13 @@ const ContactForm = ({
     return () => cancelAnimationFrame(frame);
   }, [isOpen,workspaceMotion,focusCampaign,campaignLoading]);
 
+  useLayoutEffect(()=>{
+    if (!loading && repeatFocus.current) {
+      repeatFocus.current=false;
+      document.getElementById("cw-edit-contact_firstname")?.focus();
+    }
+  },[loading,formData]);
+
   if (!isOpen) return null;
 
   const handleChange = (e) => {
@@ -210,6 +216,7 @@ const ContactForm = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitLock.current || loading || closing || (workspaceMotion && focusCampaign && (campaignLoading || campaignError))) return;
+    const repeat = isCreate && e.nativeEvent.submitter?.value === "repeat";
     submitLock.current=true;
     setLoading(true);
     setError("");
@@ -279,8 +286,18 @@ const ContactForm = ({
           workspaceMotion ? {id:"cw-contact-edit",duration:2500} : undefined,
         );
         setFieldErrors({});
-        onSuccess();
-        close();
+        if (repeat) {
+          const nextDraft = newContactDraft(defaultFormData,defaultAccountId);
+          initialDraft.current=JSON.stringify(nextDraft);
+          repeatFocus.current=true;
+          setFormData(nextDraft);
+          setAccountQuery("");
+          // The parent refreshes the list/account, but must not dismiss this composer.
+          onSuccess({keepOpen:true});
+        } else {
+          onSuccess();
+          close();
+        }
       } else {
         if (!workspaceMotion) toast.error(
           response.message ||
@@ -332,11 +349,15 @@ const ContactForm = ({
         {loading ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
         {loading ? "Saving..." : isCreate ? "Create contact" : "Save Contact"}
       </Button>
+      {isCreate && <Button type="submit" form="add-contact-form" name="creation-intent" value="repeat"
+        variant="ghost" disabled={loading||closing} className="creation-repeat">Save and add another</Button>}
     </>
   );
 
   const Surface = isCreate ? CreationSurface : Modal;
   const Fields = isCreate ? "fieldset" : Fragment;
+  const AdvancedLayout = isCreate ? "div" : Fragment;
+  const sectionProps = id => isCreate ? {id:"creation-section-"+id,tabIndex:-1} : {};
   const accountOptions = contactAccountOptions(accounts,accountQuery,formData.contact_account_fk);
   const createAccountField = () => <div className="creation-field">
     <label htmlFor="creation-account-search">Find account</label>
@@ -397,10 +418,12 @@ const ContactForm = ({
           <button type="button" className="creation-mode" data-creation-mode-focus disabled={loading} onClick={()=>setExpanded(true)}>Additional details <ChevronRight size={16} aria-hidden="true"/></button>
         </div> : <>
         {isCreate && <div className="creation-expanded-top"><button type="button" className="creation-mode" data-creation-mode-focus disabled={loading} onClick={()=>setExpanded(false)}>Quick view</button></div>}
-        <div className={workspaceMotion?"space-y-6 cw-contact-edit-fields":"space-y-6 p-6"}>
+        <AdvancedLayout {...(isCreate?{className:"creation-advanced-layout"}:{})}>
+        {isCreate&&<ContactCreationNavigation/>}
+        <div className={workspaceMotion?"space-y-6 cw-contact-edit-fields":isCreate?"creation-advanced-fields":"space-y-6 p-6"}>
           {/* Section 1: Basic Info */}
           <div className={workspaceMotion?"cw-contact-section":"bg-vsph-grey p-5 rounded-lg border border-slate-200"}>
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+            <h3 {...sectionProps("basic")} className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
               {!workspaceMotion&&<span className="w-1.5 h-4 bg-vsph-core-blue rounded-full"></span>}
               Basic Information
             </h3>
@@ -563,7 +586,7 @@ const ContactForm = ({
 
           {/* Section 2: Contact Details */}
           <div className={workspaceMotion?"cw-contact-section":"bg-vsph-grey p-5 rounded-lg border border-slate-200"}>
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+            <h3 {...sectionProps("contact")} className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
               {!workspaceMotion&&<span className="w-1.5 h-4 bg-vsph-navy rounded-full"></span>}
               Contact Details
             </h3>
@@ -697,7 +720,7 @@ const ContactForm = ({
 
           {/* Section 3: Relations */}
           <div className={workspaceMotion?"cw-contact-section":"bg-vsph-grey p-5 rounded-lg border border-slate-200"}>
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+            <h3 {...sectionProps("relations")} className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
               {!workspaceMotion&&<span className="w-1.5 h-4 bg-vsph-core-blue rounded-full"></span>}
               Relations
             </h3>
@@ -735,7 +758,7 @@ const ContactForm = ({
                   onChange={(val) =>
                     setFormData({ ...formData, contact_industry_fk: val })
                   }
-                  workspaceMotion={workspaceMotion} controlId="cw-edit-select-industry" label="Industry"
+                  workspaceMotion={workspaceMotion||isCreate} controlId="cw-edit-select-industry" label="Industry"
                   placeholder="Select Industry"
                 />
               </div>
@@ -751,7 +774,7 @@ const ContactForm = ({
                   onChange={(val) =>
                     setFormData({ ...formData, contact_project_fk: val })
                   }
-                  workspaceMotion={workspaceMotion} controlId="cw-edit-select-project" label="Project"
+                  workspaceMotion={workspaceMotion||isCreate} controlId="cw-edit-select-project" label="Project"
                   placeholder="Select Project"
                 />
               </div>
@@ -773,7 +796,7 @@ const ContactForm = ({
                   onChange={(val) =>
                     setFormData({ ...formData, contact_campaign_fk: val })
                   }
-                  workspaceMotion={workspaceMotion} controlId="cw-edit-select-campaign" label="Campaign"
+                  workspaceMotion={workspaceMotion||isCreate} controlId="cw-edit-select-campaign" label="Campaign"
                   placeholder="Select Campaign"
                 />}
               </div>
@@ -782,17 +805,17 @@ const ContactForm = ({
 
           {/* Section 4: Status & Segmentation */}
           <div className={workspaceMotion?"cw-contact-section":"bg-vsph-grey p-5 rounded-lg border border-slate-200"}>
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+            <h3 {...sectionProps("status")} className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
               {!workspaceMotion&&<span className="w-1.5 h-4 bg-vsph-navy rounded-full"></span>}
               Status & Segmentation
             </h3>
             <div className="grid grid-cols-3 gap-4 mb-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                <label htmlFor="cw-edit-contact_call_status" className="block text-xs font-semibold text-slate-600 uppercase mb-1">
                   Call status
                 </label>
                 <select
-                  name="contact_call_status"
+                  name="contact_call_status" id="cw-edit-contact_call_status"
                   value={formData.contact_call_status}
                   onChange={handleChange}
                   className={getInputClass("contact_call_status") + " bg-white"}
@@ -906,7 +929,7 @@ const ContactForm = ({
 
           {/* Section 5: Logistics & Location */}
           <div className={workspaceMotion?"cw-contact-section":"bg-vsph-grey p-5 rounded-lg border border-slate-200"}>
-            <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+            <h3 {...sectionProps("logistics")} className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
               {!workspaceMotion&&<span className="w-1.5 h-4 bg-vsph-navy rounded-full"></span>}
               Logistics & Location
             </h3>
@@ -1037,7 +1060,7 @@ const ContactForm = ({
           {/* Section 6: Addresses */}
           <div className={`grid grid-cols-2 gap-6 ${workspaceMotion?"cw-contact-address-grid":""}`}>
             <div className={workspaceMotion?"cw-contact-section":"bg-vsph-grey p-5 rounded-lg border border-slate-200"}>
-              <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <h3 {...sectionProps("billing")} className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
                 {!workspaceMotion&&<span className="w-1.5 h-4 bg-vsph-navy rounded-full"></span>}
                 Billing Address
               </h3>
@@ -1115,7 +1138,7 @@ const ContactForm = ({
             </div>
 
             <div className={workspaceMotion?"cw-contact-section":"bg-vsph-grey p-5 rounded-lg border border-slate-200"}>
-              <h3 className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <h3 {...sectionProps("shipping")} className="text-sm font-bold text-slate-800 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
                 {!workspaceMotion&&<span className="w-1.5 h-4 bg-emerald-500 rounded-full"></span>}
                 Shipping Address
               </h3>
@@ -1192,7 +1215,9 @@ const ContactForm = ({
               </div>
             </div>
           </div>
-        </div></>}
+        </div>
+        {isCreate&&<ContactCreationOverview draft={formData} accounts={accounts}/>}
+        </AdvancedLayout></>}
         </Fields>
       </form>
     </Surface>

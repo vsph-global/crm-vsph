@@ -349,8 +349,8 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
         <AddContactModal
           isOpen={addContactOpen}
           onClose={() => setAddContactOpen(false)}
-          onSuccess={() => {
-            setAddContactOpen(false);
+          onSuccess={({keepOpen}={}) => {
+            if (!keepOpen) setAddContactOpen(false);
             // Refresh account data to show new contact
             api.get(`/api/accounts/${accountId}`).then((res) => {
               if (res.success) setAccountData(res.data);

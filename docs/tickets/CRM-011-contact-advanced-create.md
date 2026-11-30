@@ -1,10 +1,10 @@
 # CRM-011 — Expanded contact workspace and rapid repeat entry
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Creation experience](../creation-experience.md)
-- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) DONE/accepted
-- Owner/session: Unassigned
-- Branch/base revision: Not assigned; verify current base when claimed
+- Blocked by: [CRM-010](CRM-010-contact-quick-create.md) maintainer accepted automated checkpoint at ba81053; remaining review/account-linked check tracked in CRM-010
+- Owner/session: Creation experience implementation session
+- Branch/base revision: feat/creation-experience / ba81053a5218d6368de1a5bbb2bbf57b7e2ab04f
 - Risk: standard
 
 ## Objective
@@ -35,13 +35,13 @@ Global shell, schema/stack migration, production deployment, new dependencies, u
 Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm run lint:contact where affected, relevant Node tests and isolated Playwright browser tests using synthetic data. Backend npm test and isolated DB/negative authorization tests where risk or affected contract warrants. Inspect 360/768/1440px and reduced motion. Preserve existing API; rollback by reverting isolated slice. 
 
 ## Evidence and review
-- Baseline/implementation revision: Not recorded
-- Checks: NOT RUN.
-- Acceptance evidence: Pending.
+- Baseline/implementation revision: ba81053a5218d6368de1a5bbb2bbf57b7e2ab04f
+- Checks: Isolated Node 22.16.0 summary/reset tests: RED 0/3 against previous helper (missing functions), GREEN 3/3 with new helper; local reconstructed source only. Full app build, scoped lint and Playwright NOT RUN in current container (git ls-remote DNS failure).
+- Acceptance evidence: Implementation checkpoint: create-only advanced section jump navigation, draft summary, reset on confirmed POST, account refresh callback accepts keepOpen, new browser cases authored. Existing edit DOM and payload contract retained; runtime verification pending.
 - Independent review: Pending.
 - PR/integration evidence: Pending.
 
 ## Handoff
-- Remaining work/blockers: Wait for blocking ticket evidence; confirm current source and permissions.
-- Next authorized action: Claim after dependencies are accepted and scope confirmed.
+- Remaining work/blockers: Execute full application checks on updated branch, verify responsive layout and repeat entry from contact list and account context, resolve any failures, obtain visual acceptance and independent review.
+- Next authorized action: Pull branch, execute verification gates, then review before advancing to account creation.
 - Updated: 2026-11-30
