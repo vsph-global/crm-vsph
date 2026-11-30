@@ -1,91 +1,40 @@
 import { prisma } from "../lib/prisma.js";
-import { isEmail } from "../lib/onboarding.logic.js";
-import { interpolate } from "../lib/email-render.js";
+import { prepareContactEmail } from "../lib/contact-email.js";
 import { sendMail, senderBlockedReason } from "../services/email.service.js";
 import { validateEmailAttachments } from "../lib/email-attachments.js";
 
-const DEFAULT_COMPANY_TAGLINE = "Innovation. Technology. People.";
+const resolveContactEmail = req => prepareContactEmail({
+  draft: req.body || {},
+  user: req.user,
+  findTemplate: query => prisma.email_template.findFirst(query),
+});
 
-/**
- * POST /api/emails/send
- * Body: { to, subject, body } OR { template_id, template_vars, to? }
- */
+/** POST /api/emails/preview — render only, never send or persist. */
+export const previewContactEmail = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const rendered = await resolveContactEmail(req);
+    return res.status(200).json({ success: true, data: rendered });
+  } catch (error) {
+    const status = error.status || 500;
+    if (status >= 500) console.error("Preview contact email failed:", status);
+    return res.status(status).json({ success: false, message: error.status && status < 500 ? error.message : "Could not preview the email." });
+  }
+};
+
+/** POST /api/emails/send */
 export const sendContactEmail = async (req, res) => {
   try {
-    const { to, subject, body, template_id, template_vars = {}, attachments } = req.body || {};
-
     const sender = req.user.email;
     const blocked = senderBlockedReason(sender);
-    if (blocked) {
-      return res.status(400).json({ success: false, message: blocked });
-    }
-
-    const validatedAttachments = validateEmailAttachments(attachments);
-    let finalTo = String(to || "").trim();
-    let finalSubject = "";
-    let finalBody = "";
-    let isTemplate = false;
-    let plainTextBody = "";
-
-    if (template_id) {
-      const template = await prisma.email_template.findFirst({
-        where: { email_template_id: template_id, tenant_fk: req.user.tenantFk },
-      });
-      if (!template) {
-        return res.status(404).json({
-          success: false,
-          message: "Email template not found.",
-        });
-      }
-
-      const vars = {
-        contact_firstname: template_vars.contact_firstname ?? "",
-        contact_lastname: template_vars.contact_lastname ?? "",
-        contact_name: template_vars.contact_name ?? "",
-        contact_email: template_vars.contact_email ?? "",
-        employee_name: template_vars.employee_name ?? req.user.name,
-        employee_email: template_vars.employee_email ?? sender,
-        company_name: template_vars.company_name ?? req.user.tenantName ?? "VSPH CRM",
-        company_tagline:
-          template_vars.company_tagline ?? DEFAULT_COMPANY_TAGLINE,
-        company_website: template_vars.company_website ?? "vsph.in",
-        current_date: template_vars.current_date ?? new Date().toLocaleDateString(),
-      };
-
-      finalTo = String(template_vars.to || to || "").trim();
-      finalSubject = interpolate(template.subject, vars);
-      finalBody = template.body_html ? interpolate(template.body_html, vars) : "";
-      plainTextBody = template.body_text ? interpolate(template.body_text, vars) : "";
-      isTemplate = true;
-    } else {
-      if (!isEmail(finalTo)) {
-        return res.status(400).json({ success: false, message: "A valid recipient email is required." });
-      }
-      if (!String(subject || "").trim()) {
-        return res.status(400).json({ success: false, message: "A subject is required." });
-      }
-      if (!String(body || "").trim()) {
-        return res.status(400).json({ success: false, message: "A message body is required." });
-      }
-      finalSubject = String(subject).trim();
-      finalBody = String(body);
-      plainTextBody = finalBody;
-    }
-
-    if (!isEmail(finalTo)) {
-      return res.status(400).json({ success: false, message: "A valid recipient email is required." });
-    }
-
+    if (blocked) return res.status(400).json({ success: false, message: blocked });
+    const validatedAttachments = validateEmailAttachments(req.body?.attachments);
+    const rendered = await resolveContactEmail(req);
     await sendMail({
-      from: sender,
-      to: finalTo,
-      subject: finalSubject,
-      text: plainTextBody,
-      ...(isTemplate ? { html: finalBody } : {}),
+      ...rendered,
       replyTo: sender,
       ...(validatedAttachments.length ? { attachments: validatedAttachments } : {}),
     });
-
     return res.status(200).json({ success: true, message: "Email sent." });
   } catch (error) {
     // Provider responses can contain message or attachment data; do not echo or log them.

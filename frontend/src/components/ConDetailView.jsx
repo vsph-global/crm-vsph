@@ -14,6 +14,7 @@ import { CallOutcomeFields, TaskAssigneeField, EntryFields, EntryCorrectionDialo
 import { Opportunities, OpportunityEditor, RelationshipEditor } from "./contact/ContactCommercialWorkspace";
 import { ActivityComposerDialog } from "./contact/ActivityComposerDialog";
 import EmailAttachments from "./contact/EmailAttachments.jsx";
+import EmailPreview from "./contact/EmailPreview.jsx";
 import { encodeEmailAttachments } from "./contact/emailAttachmentUtils.js";
 import { ContactTaskEditor, TaskStatusControl } from "./contact/ContactTaskEditor";
 import { useDialogExit } from "./contact/useDialogExit";
@@ -271,6 +272,8 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
   }
   const [call,setCall] = useState(blankCall), [task,setTask] = useState(blankTask), [email,setEmail] = useState(blankEmail);
   const [emailTemplates,setEmailTemplates]=useState([]), [templateError,setTemplateError]=useState("");
+  const [emailPreview,setEmailPreview]=useState(null), previewRequest=useRef(null);
+  useEffect(()=>()=>{previewRequest.current?.abort();},[]);
   const [fieldErrors,setFieldErrors]=useState({});
   const [savedMode,setSavedMode] = useState(null), [newActivity,setNewActivity] = useState(null), [lastCreated,setLastCreated]=useState(null);
   const savedActivity=useRef(null);
@@ -367,7 +370,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
     if(savedActivity.current){
       setNewActivity(savedActivity.current);setLastCreated(savedActivity.current);savedActivity.current=null;
     }
-    if(mode==="email")setFeedback("");
+    if(mode==="email"){setFeedback("");closeEmailPreview();}
     setMode(null);setFieldErrors({});setSavedMode(null);setSaveError("");
   }
   const dirty=Boolean(call.subject||call.description||call.outcome||call.markDnc||call.followup||call.followupSubject||call.followupDate||call.followupTime!=="12:00"||call.assignee||task.subject||task.description||task.date||task.assignee||task.priority!=="NORMAL"||task.time!=="12:00"||email.subject||email.body||email.recipient||email.templateId||email.files.length||Object.values(entryDrafts).some(draft=>draft.subject||draft.description||draft.occurred));
@@ -431,9 +434,8 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       if(email.templateId&&!emailTemplates.some(t=>t.email_template_id===email.templateId)){setSaveError("Choose an available email template.");return;}
       saveLock.current=true;setPending(mode);
       try{
-        const vars=emailVariables(recipient);
+        const payload=contactEmailPayload(recipient);
         const attachments=await encodeEmailAttachments(email.files);
-        const payload=email.templateId?{to:recipient,template_id:email.templateId,template_vars:vars}:{to:recipient,subject:email.subject.trim(),body:email.body};
         const result=await api.post("/api/emails/send",{...payload,...(attachments.length?{attachments}:{})});
         if(!result.success)throw new Error(errorMessage(result,"Could not send email."));
         setEmail(blankEmail);setSavedMode(mode);toast.success("Email sent.");
@@ -492,6 +494,27 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
   const name=contactName(contact), initials=[contact?.contact_firstname,contact?.contact_lastname].filter(Boolean).map(v=>v[0].toUpperCase()).join("") || "C";
   const recipients=[...new Set([contact?.contact_professional_email,contact?.contact_personal_email].filter(usableEmail))];
   function emailVariables(recipient){return {contact_firstname:contact?.contact_firstname||"",contact_lastname:contact?.contact_lastname||"",contact_name:contactName(contact),contact_email:recipient||"",employee_name:currentUserName,employee_email:readSessionValue("vsph_user_email")||"",company_name:contact?.tenant?.tenant_name||"VSPH CRM",company_tagline:"Innovation. Technology. People.",company_website:"vsph.in",current_date:new Date(now).toLocaleDateString(),to:recipient||""};}
+  function contactEmailPayload(recipient){
+    return email.templateId?{to:recipient,template_id:email.templateId,template_vars:emailVariables(recipient)}:{to:recipient,subject:email.subject.trim(),body:email.body};
+  }
+  function closeEmailPreview(){
+    previewRequest.current?.abort();previewRequest.current=null;setEmailPreview(null);
+  }
+  async function openEmailPreview(){
+    if(pending||savedMode||saveLock.current)return;
+    const recipient=recipients.includes(email.recipient)?email.recipient:recipients[0];
+    if(!recipient)return;
+    previewRequest.current?.abort();
+    const request=new AbortController();previewRequest.current=request;
+    setEmailPreview({status:"loading"});setSaveError("");
+    try{
+      const result=await api.post("/api/emails/preview",contactEmailPayload(recipient),{signal:request.signal});
+      if(!result.success||!result.data)throw new Error(errorMessage(result,"Could not preview email."));
+      if(previewRequest.current===request&&!request.signal.aborted)setEmailPreview({status:"ready",data:result.data});
+    }catch(error){
+      if(previewRequest.current===request&&!request.signal.aborted)setEmailPreview({status:"error",error:error.message||"Could not preview email."});
+    }
+  }
   function selectTemplate(id){setEmail(prev=>({...prev,templateId:id}));}
   const selectedTemplate=emailTemplates.find(t=>t.email_template_id===email.templateId);
   const interpolate=(value)=>String(value||"").replace(/\{\{(\w+)\}\}/g,(_,key)=>emailVariables(recipients.includes(email.recipient)?email.recipient:recipients[0])[key]??"");
@@ -523,8 +546,8 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       {entryCorrection&&<EntryCorrectionDialog record={entryCorrection.record} remove={entryCorrection.remove} endpoint={endpoint} onClose={()=>setEntryCorrection(null)} onSaved={record=>setEntries(prev=>record?prev.map(x=>x.entry_id===record.entry_id?record:x):prev.filter(x=>x.entry_id!==entryCorrection.record.entry_id))}/>}
       {opportunityEditing&&<OpportunityEditor record={opportunityEditing.record} endpoint={endpoint} onClose={()=>setOpportunityEditing(null)} onSaved={record=>setContact(prev=>({...prev,opportunities:[record,...(prev.opportunities||[]).filter(o=>o.opportunity_id!==record.opportunity_id)]}))}/>}
       {relationshipEditing&&<RelationshipEditor value={contact.contact_relationship_stage} endpoint={endpoint} onClose={()=>setRelationshipEditing(false)} onSaved={stage=>setContact(prev=>({...prev,contact_relationship_stage:stage}))}/>}
-      {mode&&<ActivityComposerDialog key={mode} title={actions.find(a=>a.id===mode)?.label} mode={mode} formId={composerId} pending={!!pending} saved={!!savedMode} submitLabel={mode==="call"&&call.followup?"Save call and follow-up":entryModes[mode]?"Save activity":mode==="email"?"Send email":undefined} disabled={(mode!=="email"&&historyLoading)||(mode==="email"&&!recipients.length)} onClose={finishComposer}>
-        <form ref={composer} id={composerId} onSubmit={submit} noValidate className="cw-form cw-activity-form" aria-busy={!!pending}>
+      {mode&&<ActivityComposerDialog key={mode} title={actions.find(a=>a.id===mode)?.label} mode={mode} formId={composerId} pending={!!pending} saved={!!savedMode} submitLabel={mode==="call"&&call.followup?"Save call and follow-up":entryModes[mode]?"Save activity":mode==="email"?"Send email":undefined} disabled={(mode!=="email"&&historyLoading)||(mode==="email"&&(!recipients.length||(emailPreview&&emailPreview.status!=="ready")))} onClose={finishComposer} headerActions={mode==="email"?<div className="cw-email-mode-switch" role="group" aria-label="Email mode" data-preview={!!emailPreview}><span aria-hidden="true"/><button type="button" aria-pressed={!emailPreview} disabled={!!pending||!!savedMode} onClick={closeEmailPreview}>Compose</button><button type="button" aria-pressed={!!emailPreview} disabled={!!pending||!!savedMode||!recipients.length} onClick={()=>{if(!emailPreview)openEmailPreview();}}>Preview</button></div>:undefined}>
+        <form ref={composer} id={composerId} onSubmit={submit} noValidate className={"cw-form cw-activity-form"+(mode==="email"&&emailPreview?" cw-email-preview-mode":"")} aria-busy={!!pending}>
                 <fieldset key={mode} disabled={!!pending||!!savedMode} className="cw-form-fields">
                 {mode==="call" ? <>
                   <label><span className="cw-field-label">Subject / outcome <span className="cw-required" aria-hidden="true">*</span></span><input required maxLength={191} name="subject" value={call.subject} aria-invalid={!!fieldErrors.subject} aria-describedby={fieldErrors.subject ? composerId+"-subject-error" : undefined} onChange={e=>{setCall({...call,subject:e.target.value});if(e.target.value.trim())setFieldErrors(prev=>({...prev,subject:undefined}));}} placeholder="Enter an outcome or call subject"/>{fieldErrors.subject && <span className="cw-field-error" id={composerId+"-subject-error"} role="alert">{fieldErrors.subject}</span>}</label>
@@ -536,13 +559,13 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
                   <label>Priority<select value={task.priority} onChange={e=>setTask({...task,priority:e.target.value})}><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option></select></label>
                   <div className="cw-date-row"><label>Due date<input type="date" value={task.date} onChange={e=>setTask({...task,date:e.target.value})}/></label><label>Due time<input type="time" value={task.time} onChange={e=>setTask({...task,time:e.target.value})} disabled={!task.date}/></label></div>
                   <label>Description<textarea rows={3} value={task.description} onChange={e=>setTask({...task,description:e.target.value})} placeholder="What needs to be done?"/></label>
-                </> : entryModes[mode] ? <EntryFields draft={entryDrafts[mode]||blankEntry} onChange={draft=>setEntryDrafts(prev=>({...prev,[mode]:draft}))} kind={entryModes[mode]}/> : <>
+                </> : entryModes[mode] ? <EntryFields draft={entryDrafts[mode]||blankEntry} onChange={draft=>setEntryDrafts(prev=>({...prev,[mode]:draft}))} kind={entryModes[mode]}/> : emailPreview ? <EmailPreview preview={emailPreview} files={email.files} onRetry={openEmailPreview}/> : <>
                   <label>Recipient<select aria-label="Recipient" value={recipients.includes(email.recipient) ? email.recipient : recipients[0] || ""} onChange={e=>setEmail({...email,recipient:e.target.value})}>{recipients.length ? recipients.map(address=><option key={address}>{address}</option>) : <option value="">No usable email address</option>}</select></label>
                   <label>Email template<select aria-label="Email template" value={email.templateId} onChange={e=>selectTemplate(e.target.value)}><option value="">Write a message</option>{emailTemplates.map(t=><option key={t.email_template_id} value={t.email_template_id}>{t.name}</option>)}</select></label>
                   {templateError&&<p className="cw-muted" role="status">{templateError} You can still write a message.</p>}
                   <label>Subject<input value={selectedTemplate?interpolate(selectedTemplate.subject):email.subject} readOnly={!!selectedTemplate} onChange={e=>setEmail({...email,subject:e.target.value})} placeholder="Email subject"/></label>
                   <label>Message<textarea aria-label="Message" rows={5} value={selectedTemplate?interpolate(selectedTemplate.body_text||selectedTemplate.body_html):email.body} readOnly={!!selectedTemplate} onChange={e=>setEmail({...email,body:e.target.value})} placeholder="Write your email…"/></label>
-                  {selectedTemplate&&<p className="cw-muted">Template preview. CRM sends the saved template; choose Write a message for custom text.</p>}
+                  {selectedTemplate&&<p className="cw-muted">CRM sends the saved template. Choose Preview to inspect its rendered appearance.</p>}
                   <EmailAttachments files={email.files} onChange={files=>setEmail(prev=>({...prev,files}))} disabled={!!pending||!!savedMode}/>
                   <p className="cw-muted">Sends email through CRM. Sending does not create a timeline entry.</p>
                 </>}

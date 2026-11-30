@@ -152,7 +152,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     const contact = contactRoute ? contactById(decodeURIComponent(contactRoute[1])) : null;
     const taskRoute = /^\/api\/tasks\/([^/]+)$/.exec(path);
     const task = taskRoute ? tasks.find(t=>t.task_id===decodeURIComponent(taskRoute[1])) : null;
-    if (method!=="GET" && failNext) { failNext=false; return fail("Simulated preview failure. Your data was not changed."); }
+    if (method!=="GET" && path!=="/api/emails/preview" && failNext) { failNext=false; return fail("Simulated preview failure. Your data was not changed."); }
     if (method==="GET") {
       if(path==="/api/email-templates")return ok([{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_text:"Thank you, {{contact_firstname}}.",body_html:"<p>Thank you, {{contact_firstname}}.</p>"}]);
       if(entryRoute)return entryContact?paginate(entries.filter(e=>e.contact_fk===entryContact.contact_id&&!e.entry_deleted_at),params):fail("Contact not found");
@@ -171,6 +171,17 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (path==="/api/campaigns") return paginate(campaigns,params);
       if (path==="/api/projects") return paginate([project],params);
       if (path==="/api/search") return contacts.filter(c=>matches(c,query)).map(c=>({type:"contact",id:c.contact_id,title:[c.contact_firstname,c.contact_lastname].filter(Boolean).join(" "),subtitle:c.account?.account_name||c.contact_code}));
+    }
+    if(method==="POST"&&path==="/api/emails/preview"){
+      const to=payload.template_vars?.to||payload.to;
+      if(!to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Enter a subject and message.");
+      const from=PREVIEW_SESSION.vsph_user_email;
+      if(payload.template_id){
+        if(payload.template_id!=="preview-template")return fail("Email template not found.");
+        const first=payload.template_vars?.contact_firstname||"";
+        return ok({from,to,subject:"Hello "+first,text:"Thank you, "+first+".",html:"<p>Thank you, "+first+".</p>"});
+      }
+      return ok({from,to,subject:payload.subject.trim(),text:payload.body});
     }
     if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");if(!validPreviewAttachments(payload.attachments))return fail("Invalid email attachments.");return {success:true,message:"Simulated email sent; no external request."};}
     if (method==="POST" && path==="/api/contacts") {

@@ -181,3 +181,17 @@ test("preview accepts inline attachments and rejects invalid payloads without a 
   assert.equal((await s.request("POST",endpoint,{...message,attachments})).success,false);
   assert.equal((await s.request("POST",endpoint,{...message,attachments})).success,true);
 });
+
+test("local contact preview returns personalized HTML without sending or consuming a failed write",async()=>{
+  const s=make();
+  s.failNextWrite();
+  const draft={to:"customer@example.test",template_id:"preview-template",template_vars:{contact_firstname:"Alex"}};
+  const result=await s.request("POST","/api/emails/preview",draft);
+  assert.equal(result.success,true);
+  assert.equal(result.data.subject,"Hello Alex");
+  assert.equal(result.data.html,"<p>Thank you, Alex.</p>");
+  assert.equal((await s.request("POST","/api/emails/send",draft)).success,false);
+  const plain=await s.request("POST","/api/emails/preview",{to:draft.to,subject:"Hi",body:"<b>Text</b>"});
+  assert.equal(plain.data.text,"<b>Text</b>");
+  assert.equal(plain.data.html,undefined);
+});

@@ -4,6 +4,12 @@ Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
+## Contact email preview (feat/contact-email-preview)
+
+- [CRM-005](docs/tickets/CRM-005-contact-email-preview.md) — IN_PROGRESS; approved vertical slice, shared contact email rendering and isolated recipient preview. Base: upstream and fork main `9ec46e9`.
+- Source implementation and regression tests prepared; direct checkout blocked by GitHub DNS. Full runtime checks and independent review pending. No production writes or delivery; no migration.
+- Next action: isolated local regression, browser and security review; record evidence before PR.
+
 ## Contact links and email attachments (feat/contact-links-email-attachments)
 
 - [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_REVIEW; canonical contact-code route, UUID compatibility and tenant-scoped lookup.

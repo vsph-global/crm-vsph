@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Paperclip, Upload, X } from "lucide-react";
-import { addEmailAttachments, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT } from "./emailAttachmentUtils.js";
+import { addEmailAttachments, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT, sizeLabel } from "./emailAttachmentUtils.js";
 
-const sizeLabel = bytes => bytes >= 1024 * 1024
-  ? (bytes / (1024 * 1024)).toFixed(1) + " MiB"
-  : Math.max(1, Math.ceil(bytes / 1024)) + " KiB";
+
 
 export default function EmailAttachments({ files, onChange, disabled }) {
   const input = useRef(null), dropTarget = useRef(null);

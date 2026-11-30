@@ -49,3 +49,7 @@ export async function encodeEmailAttachments(files) {
   for (const file of files) payload.push(await readAttachment(file));
   return payload;
 }
+
+export const sizeLabel = bytes => bytes >= 1024 * 1024
+  ? (bytes / (1024 * 1024)).toFixed(1) + " MiB"
+  : Math.max(1, Math.ceil(bytes / 1024)) + " KiB";

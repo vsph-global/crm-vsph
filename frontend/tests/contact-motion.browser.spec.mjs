@@ -633,3 +633,32 @@ test("attachment motion follows drag and removal state, with reduced-motion supp
   await dialog.getByRole("button",{name:"Remove static.txt",exact:true}).click();
   await expect(dialog.locator(".cw-attachment-exit")).toHaveCount(0);
 });
+
+test("recipient preview switches safely and preserves template, draft and local attachments",async({page})=>{
+  await page.goto(url);
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  await dialog.getByLabel("Subject",{exact:true}).fill("Draft subject");
+  await dialog.getByLabel("Message",{exact:true}).fill("<b>Literal draft</b>");
+  await dialog.locator('input[type="file"]').setInputFiles({name:"proposal.txt",mimeType:"text/plain",buffer:Buffer.from("sample")});
+  await dialog.getByRole("button",{name:"Preview",exact:true}).click();
+  await expect(dialog.getByRole("heading",{name:"Draft subject"})).toBeVisible();
+  await expect(dialog.getByText("<b>Literal draft</b>",{exact:true})).toBeVisible();
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Compose",exact:true}).click();
+  await expect(dialog.getByLabel("Message",{exact:true})).toHaveValue("<b>Literal draft</b>");
+  await dialog.getByRole("combobox",{name:"Email template",exact:true}).selectOption("preview-template");
+  await dialog.getByRole("button",{name:"Preview",exact:true}).click();
+  const frame=dialog.frameLocator('iframe[title="Rendered email message"]');
+  await expect(frame.getByText("Thank you, Priya.")).toBeVisible();
+  await expect(dialog.locator("iframe")).toHaveAttribute("sandbox","");
+  await dialog.getByRole("button",{name:"Mobile",exact:true}).click();
+  await expect(dialog.getByRole("button",{name:"Mobile",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.setViewportSize({width:390,height:844});
+  await expect(dialog.getByRole("button",{name:"Send email",exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Compose",exact:true}).click();
+  await dialog.getByRole("combobox",{name:"Email template",exact:true}).selectOption("");
+  await expect(dialog.getByLabel("Subject",{exact:true})).toHaveValue("Draft subject");
+  await expect(dialog.getByText("proposal.txt",{exact:true})).toBeVisible();
+  await cancelActivity(page);
+});
