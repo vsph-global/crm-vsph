@@ -93,7 +93,7 @@ function AccountForm({isOpen,onClose,onSuccess,accountToEdit}) {
         <div className="creation-field">
           <label htmlFor="account-field-account_type">Account type</label>
           <select id="account-field-account_type" value={type} disabled={typeStatus!=="ready"} onChange={event=>change("account_type",event.target.value)}>
-            <option value="">Not specified</option>
+            <option value="" disabled={Boolean(accountToEdit?.account_type)}>Not specified</option>
             {typeOptions.map(value=><option key={value} value={value}>{value}</option>)}
           </select>
           {typeStatus==="loading"&&<span role="status" className="creation-help">Loading account types…</span>}

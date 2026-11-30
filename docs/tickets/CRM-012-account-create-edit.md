@@ -43,3 +43,5 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 - Remaining work/blockers: Run focused account unit/browser checks, integrated suite and visual review. Confirm owner preservation and address round-trip.
 - Next authorized action: Verify account creation and edit before next migration.
 - Updated: 2026-11-30
+
+Development-only account CRUD fixture is opt-in via `creationContext=accounts` and does not alter live routes. Authored browser coverage for create/edit, address copy, failed save, view-only and mobile dismissal; added fixture unit regression. Existing account type normalization does not support clearing an assigned type, so edit does not offer that unsupported operation. Full runtime execution pending; no backend changes.

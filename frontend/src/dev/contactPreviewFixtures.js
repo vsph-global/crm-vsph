@@ -158,8 +158,8 @@ function populatedContacts() {
   return [...base,...additional];
 }
 
-export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation;
+export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false } = {}) {
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -171,13 +171,31 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
         if(i%3!==2)tasks.push({task_id:"preview-list-task-"+i,task_contact_fk:contact.contact_id,task_user_fk:contact.contact_owner_fk,task_subject:"Follow up",task_status:i%4===3?"COMPLETED":"TODO",task_due_date:new Date(instant+(i%2?2:-1)*86400000).toISOString(),task_created_at:new Date(instant-86400000).toISOString(),task_updates:[]});
       }
     }
+    accountWrites = new Map();
     serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
   }
   reset();
   const id = kind => "preview-"+kind+"-new-"+(++serial);
   const matches = (row, query) => [row.contact_firstname,row.contact_middlename,row.contact_lastname,row.contact_code,row.contact_professional_email,row.account?.account_name].filter(Boolean).join(" ").toLowerCase().includes(query);
   const contactById = key => contacts.find(c=>c.contact_id===key);
-  const availableAccounts = () => populatedList ? [account,...Array.from(new Map(populatedContacts().filter(c=>c.contact_account_fk&&c.contact_account_fk!==account.account_id).map(c=>[c.contact_account_fk,{account_id:c.contact_account_fk,account_name:c.account.account_name}])).values())] : [account];
+  const seedAccounts = () => populatedList ? [account,...Array.from(new Map(populatedContacts().filter(c=>c.contact_account_fk&&c.contact_account_fk!==account.account_id).map(c=>[c.contact_account_fk,{account_id:c.contact_account_fk,account_name:c.account.account_name}])).values())] : [account];
+  const availableAccounts = () => accountPreview ? [...accountWrites.values(),...seedAccounts().filter(a=>!accountWrites.has(a.account_id))] : seedAccounts();
+  const detailAccount = record => ({
+    account_code:"ACC-PREVIEW-001", account_created_at:"2026-11-24T12:00:00.000Z",
+    account_owner_fk:PREVIEW_USER.user_id, owner:PREVIEW_USER, opportunities:[], account_children:[],
+    account_billing_address:[], account_shipping_address:[], ...record,
+    account_contacts:contacts.filter(c=>c.contact_account_fk===record.account_id),
+  });
+  function materializeAccount(payload, previous={}) {
+    const fields=Object.fromEntries(Object.entries(payload).filter(([key])=>["account_name","account_type","account_phone","account_website","account_email","account_city","account_country","account_industry","account_employees_size","account_description","account_account_status","account_annual_revenue"].includes(key)));
+    const address=prefix=>{
+      const keys=["street","city","state","zip","country"].map(key=>prefix+"_"+key);
+      if(!keys.some(key=>Object.hasOwn(payload,key)))return previous["account_"+prefix+"_address"]||[];
+      return keys.some(key=>payload[key])?[Object.fromEntries(keys.map(key=>[key,payload[key]||""]))]:[];
+    };
+    return {...previous,...fields,account_billing_address:address("billing"),account_shipping_address:address("shipping"),
+      account_owner_fk:previous.account_owner_fk||PREVIEW_USER.user_id,owner:previous.owner||PREVIEW_USER};
+  }
   function materialize(payload, previous = {}) {
     // Restrict record fields to the editable contact payload; derive linked record objects separately.
     const fields = Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith("contact_") && !["contact_id","contact_code","contact_owner","contact_campaign","contact_project","contact_industry","contact_account_billing_address","contact_account_shipping_address"].includes(key)));
@@ -256,7 +274,12 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (taskRoute) return task ? ok(task) : fail("Task not found");
       if (path==="/api/tasks") return paginate(tasks.filter(t=>!params.contact_id||t.task_contact_fk===params.contact_id).sort((a,b)=>b.task_created_at.localeCompare(a.task_created_at)).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),params);
       if (path==="/api/users") return ok(previewUsers);
-      if (path==="/api/accounts") return paginate(availableAccounts(),params);
+      if (path==="/api/accounts/types"&&accountPreview) return ok(["Customer","Prospect","Partner","Reseller","Distributor","Competitor"]);
+      if (path==="/api/accounts") return paginate(availableAccounts().filter(a=>!accountPreview||a.account_name.toLowerCase().includes(query)),params);
+      if(accountPreview&&path.startsWith("/api/accounts/")){
+        const record=availableAccounts().find(a=>a.account_id===path.slice("/api/accounts/".length));
+        return record?ok(detailAccount(record)):fail("Account not found");
+      }
       if (path==="/api/accounts/preview-account-meridian") return ok({
         ...account, account_code:"ACC-PREVIEW-001", account_created_at:"2026-11-24T12:00:00.000Z",
         owner:PREVIEW_USER, account_contacts:contacts.filter(c=>c.contact_account_fk===account.account_id),
@@ -281,6 +304,21 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       return ok({from,to,subject:payload.subject.trim(),text:payload.body});
     }
     if(method==="POST"&&path==="/api/emails/send"){if(!payload.to||(!payload.template_id&&(!payload.subject?.trim()||!payload.body?.trim())))return fail("Invalid email.");if(!validPreviewAttachments(payload.attachments))return fail("Invalid email attachments.");return {success:true,message:"Simulated email sent; no external request."};}
+    if(accountPreview&&method==="POST"&&path==="/api/accounts"){
+      if(!String(payload.account_name||"").trim())return fail("Account name is required");
+      const account_id=id("account");
+      const record=materializeAccount(payload,{account_id,account_code:"ACC-PREVIEW-"+serial,account_created_at:now(),account_account_status:"ACTIVE"});
+      accountWrites.set(account_id,record);
+      return ok(record);
+    }
+    if(accountPreview&&method==="PUT"&&path.startsWith("/api/accounts/")){
+      const account_id=path.slice("/api/accounts/".length);
+      const previous=availableAccounts().find(a=>a.account_id===account_id);
+      if(!previous)return fail("Account not found");
+      const record=materializeAccount(payload,previous);
+      accountWrites.set(account_id,record);
+      return ok(record);
+    }
     if (method==="POST" && path==="/api/contacts") {
       if (!String(payload.contact_firstname||"").trim()||!String(payload.contact_lastname||"").trim()) return fail("First and last name are required.");
       const record = {...materialize(payload),contact_id:id("contact"),contact_code:"CON-PREVIEW-"+String(serial).padStart(3,"0")};

@@ -281,3 +281,15 @@ test("account detail fixture refreshes only contacts linked to the requested acc
   assert.ok(!after.some(c=>c.contact_firstname==="Other"));
   assert.equal((await s.request("GET","/api/accounts/not-in-preview")).success,false);
 });
+
+test("opt-in account fixture creates and updates accounts and preserves addresses",async()=>{
+  const s=createContactPreviewStore({accountPreview:true});s.setDelay(0);
+  const created=await s.request("POST","/api/accounts",{account_name:"Synthetic company",account_type:"Prospect",billing_city:"Delhi",shipping_city:"Delhi"});
+  assert.equal(created.success,true);
+  const id=created.data.account_id;
+  assert.equal((await s.request("GET","/api/accounts/"+id)).data.account_billing_address[0].billing_city,"Delhi");
+  await s.request("PUT","/api/accounts/"+id,{shipping_city:"Mumbai"});
+  assert.equal((await s.request("GET","/api/accounts/"+id)).data.account_shipping_address[0].shipping_city,"Mumbai");
+  assert.equal((await s.request("GET","/api/accounts?search=Synthetic")).data.length,1);
+  assert.equal((await make().request("POST","/api/accounts",{account_name:"Denied outside opted preview"})).success,false);
+});

@@ -1321,3 +1321,62 @@ test("account detail rapid entry retains original account context and refreshes 
     await expect(row).toBeVisible();
   }
 });
+
+test("account progressive panel creates and edits addresses without losing draft", async ({page})=>{
+  await page.goto("/dev/contacts-preview?creationContext=accounts");
+  await page.getByRole("button",{name:"Fail next write",exact:true}).click();
+  await page.getByRole("button",{name:"New account",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New account",exact:true});
+  await expect(dialog.getByLabel("Account name *",{exact:true})).toBeFocused();
+  await dialog.getByRole("button",{name:"Create account",exact:true}).click();
+  await expect(dialog.getByText("Enter an account name.",{exact:true})).toBeVisible();
+  await dialog.getByLabel("Account name *",{exact:true}).fill("Preview Company");
+  await dialog.getByLabel("Account type",{exact:true}).selectOption("Prospect");
+  await dialog.getByText("Billing address",{exact:true}).click();
+  await dialog.locator("#account-field-billing_city").fill("Delhi");
+  await dialog.getByText("Shipping address",{exact:true}).click();
+  await dialog.getByRole("button",{name:"Copy billing address",exact:true}).click();
+  await expect(dialog.locator("#account-field-shipping_city")).toHaveValue("Delhi");
+  await dialog.getByRole("button",{name:"Create account",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
+  await expect(dialog.getByLabel("Account name *",{exact:true})).toHaveValue("Preview Company");
+  await dialog.getByRole("button",{name:"Create account",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Preview Company",exact:true}).click();
+  const edit=page.getByRole("dialog",{name:"Edit account",exact:true});
+  await expect(edit.getByLabel("Account type",{exact:true})).toHaveValue("Prospect");
+  await edit.getByText("Shipping address",{exact:true}).click();
+  await expect(edit.locator("#account-field-shipping_city")).toHaveValue("Delhi");
+  await edit.locator("#account-field-shipping_city").fill("Mumbai");
+  await edit.getByRole("button",{name:"Save account",exact:true}).click();
+  await expect(edit).toHaveCount(0);
+  await page.getByRole("button",{name:"Edit Preview Company",exact:true}).click();
+  await edit.getByText("Shipping address",{exact:true}).click();
+  await expect(edit.locator("#account-field-shipping_city")).toHaveValue("Mumbai");
+  await edit.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(edit).toHaveCount(0);
+});
+
+test("view-only account preview does not expose account mutation actions", async ({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=accounts&accountAccess=view");
+  await expect(page.getByRole("heading",{name:"Accounts",exact:true})).toBeVisible();
+  await expect(page.getByText("Meridian Hospitality Group",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"New account",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Edit Meridian Hospitality Group",exact:true})).toHaveCount(0);
+});
+
+test("account creation mobile draft dismissal protects unsaved values",async({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/dev/contacts-preview?clean=1&creationContext=accounts");
+  await page.getByRole("button",{name:"New account",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"New account",exact:true});
+  await dialog.getByLabel("Account name *",{exact:true}).fill("Unsaved company");
+  expect(await dialog.locator(".creation-body").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  page.once("dialog",prompt=>prompt.dismiss());
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(dialog.getByLabel("Account name *",{exact:true})).toHaveValue("Unsaved company");
+  page.once("dialog",prompt=>prompt.accept());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

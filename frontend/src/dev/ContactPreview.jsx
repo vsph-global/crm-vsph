@@ -9,17 +9,18 @@ import { configurePreviewIdentity, isContactsListPreview } from "../utils/sessio
 import { createContactPreviewStore, PREVIEW_SESSION, PREVIEW_SCENARIOS } from "./contactPreviewFixtures";
 
 const listPreview=isContactsListPreview();
-const store = createContactPreviewStore({populatedList:listPreview});
 const options = new URLSearchParams(window.location.search);
+const accountFormsPreview=listPreview&&options.get("creationContext")==="accounts";
+const store = createContactPreviewStore({populatedList:listPreview,accountPreview:accountFormsPreview});
 if(options.get("emailPreviewFailure")==="1")store.failNextEmailPreview();
 const selected = PREVIEW_SCENARIOS.find(s=>s.id===options.get("scenario") || s.label.toLowerCase().split(" ")[0]===options.get("scenario")) || PREVIEW_SCENARIOS[0];
 const contactPath = code => "/v2/contacts/"+encodeURIComponent(code);
 const accountCreationPreview = listPreview && options.get("creationContext")==="account";
-const initial = accountCreationPreview ? "/v2/accounts?account_id=preview-account-meridian" : listPreview || options.get("view")==="list" ? "/v2/contacts" :
+const initial = accountFormsPreview ? "/v2/accounts" : accountCreationPreview ? "/v2/accounts?account_id=preview-account-meridian" : listPreview || options.get("view")==="list" ? "/v2/contacts" :
   (options.get("legacy")==="1" ? "/v2/contacts?contact_id="+selected.id : contactPath(options.get("contact_code")||selected.code))+
   (options.get("contact_view")==="opportunities"?(options.get("legacy")==="1"?"&":"?")+"contact_view=opportunities":"");
 const clean = options.get("clean")==="1";
-configurePreviewIdentity(options.get("contactAccess")==="view" ? {
+configurePreviewIdentity(accountFormsPreview&&options.get("accountAccess")==="view" ? {...PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["ACCOUNTS"]),vsph_user_actions:JSON.stringify({ACCOUNTS:["VIEW"]})} : options.get("contactAccess")==="view" ? {
   ...PREVIEW_SESSION,
   vsph_user_role:"USER",
   vsph_org_role:"EMPLOYEE",
@@ -86,7 +87,7 @@ function PreviewViewUrl() {
 }
 
 function PreviewRouter() {
-  const [router]=useState(()=>createMemoryRouter([{element:<><PreviewViewUrl/><DashboardV2Layout previewBanner={clean?null:<PreviewControls reset={()=>{store.reset();window.location.assign((listPreview?"/dev/contacts-preview":"/dev/contact-preview")+(options.toString()?"?"+options.toString():""));}}/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/contacts/:contactCode?",element:<Contacts/>},...(accountCreationPreview?[{path:"/v2/accounts",element:<Accounts/>}]:[]),{path:"*",element:<OutsideScope/>}]}],{initialEntries:[initial]}));
+  const [router]=useState(()=>createMemoryRouter([{element:<><PreviewViewUrl/><DashboardV2Layout previewBanner={clean?null:<PreviewControls reset={()=>{store.reset();window.location.assign((listPreview?"/dev/contacts-preview":"/dev/contact-preview")+(options.toString()?"?"+options.toString():""));}}/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/contacts/:contactCode?",element:<Contacts/>},...((accountCreationPreview||accountFormsPreview)?[{path:"/v2/accounts",element:<Accounts/>}]:[]),{path:"*",element:<OutsideScope/>}]}],{initialEntries:[initial]}));
   return <RouterProvider router={router}/>;
 }
 
