@@ -203,3 +203,17 @@ test("listing preview filters full dataset and returns linked options and determ
   assert.equal(sorted.data[0].contact_firstname,"Aditya");
   assert.equal((await s.request("GET","/api/contacts?callStatus=invalid")).success,false);
 });
+
+
+test("outreach preview shows real fixture dates and filters the complete due dataset",async()=>{
+  const s=createContactPreviewStore({populatedList:true,now:()=>"2026-11-30T06:00:00.000Z"});s.setDelay(0);
+  const all=await s.request("GET","/api/contacts?outreach=1&limit=100");
+  const due=all.data.filter(c=>c.outreach.followup.due);
+  assert.ok(due.length>1);
+  assert.ok(all.data.some(c=>c.outreach.lastInteractionAt===null));
+  const first=await s.request("GET","/api/contacts?outreach=1&followup=due&limit=1");
+  assert.equal(first.pagination.totalRecords,due.length);
+  assert.equal(first.data[0].contact_id,due[0].contact_id);
+  assert.ok(first.data[0].outreach.followup.due);
+  assert.equal((await s.request("GET","/api/contacts?followup=invalid")).success,false);
+});

@@ -14,7 +14,7 @@ import ContactListFilters from "../components/contact/ContactListFilters.jsx";
 import "./contactsList.css";
 
 const LIMIT = 20;
-const EMPTY_FILTERS = {owner:"",relationshipStage:"",callStatus:"",account:""};
+const EMPTY_FILTERS = {owner:"",relationshipStage:"",callStatus:"",account:"",followup:""};
 const contactEmail = contact => contact.contact_professional_email || contact.contact_personal_email;
 const exportColumns = [
   { label: "Code", value: row => row.contact_code },
@@ -24,6 +24,20 @@ const exportColumns = [
   { label: "Email", value: contactEmail },
   { label: "Owner", value: row => row.contact_owner?.user_name },
 ];
+
+function OutreachSummary({outreach,showTasks}) {
+  const dateLabel=value=>{
+    const date=value?new Date(value):null;
+    return date&&Number.isFinite(date.getTime())?date.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}):null;
+  };
+  const last=outreach?.status==="available"?dateLabel(outreach.lastInteractionAt):null;
+  const follow=outreach?.followup;
+  const next=follow?.status==="available"?dateLabel(follow.dueAt):null;
+  return <div className="cl-outreach">
+    <div><span className="cl-outreach-label">Last</span><span className="cl-outreach-value" title={last?new Date(outreach.lastInteractionAt).toLocaleString():undefined}>{last|| (outreach?.status==="available"?"Not recorded":"Unavailable")}</span></div>
+    {showTasks&&<div><span className="cl-outreach-label">Next</span><span className="cl-outreach-value" data-due={next&&follow.due?"true":undefined} title={next?new Date(follow.dueAt).toLocaleString():undefined}>{next?(follow.due?"Due · ":"")+next:follow?.status==="available"?"Not scheduled":"Unavailable"}</span></div>}
+  </div>;
+}
 
 function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
   const ref = useRef(null);
@@ -122,8 +136,9 @@ export default function Contacts() {
   const canCreate = canDoAction("CONTACTS", "CREATE");
   const canEdit = canDoAction("CONTACTS", "EDIT");
   const canDelete = canDoAction("CONTACTS", "DELETE");
+  const canViewTasks=canDoAction("TASKS","VIEW");
   const query = searchTerm.trim();
-  const requestParams=new URLSearchParams({page:String(currentPage),limit:String(LIMIT)});
+  const requestParams=new URLSearchParams({page:String(currentPage),limit:String(LIMIT),outreach:"1"});
   if(query)requestParams.set("search",query);
   for(const [field,value] of Object.entries(filters))if(value)requestParams.set(field,value);
   if(sort!=="created_desc")requestParams.set("sort",sort);
@@ -205,7 +220,7 @@ export default function Contacts() {
     return <ConDetailView key={viewContactId} isOpen onClose={() => setViewContactId(null)} contactId={viewContactId} onChanged={refresh} neighbors={neighbors} onNavigate={setViewContactId}/>;
   }
 
-  const columns = canDelete ? 8 : 7;
+  const columns = canDelete ? 9 : 8;
   return <section className="cl-page" aria-labelledby="cl-heading">
     <header className="cl-header">
       <div><div className="cl-heading-line"><h1 id="cl-heading">Contacts</h1>{!loading && !error && <span className="cl-count">{totalRecords.toLocaleString()}</span>}</div></div>
@@ -215,7 +230,7 @@ export default function Contacts() {
       </div>
     </header>
     <div className="cl-panel">
-      <ContactListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy}/>
+      <ContactListFilters canViewTasks={canViewTasks} filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy}/>
       <div className="cl-toolbar">
         <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" maxLength={200} aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" onClick={() => changeSearch("")}><X size={16}/></button>}</div>
         <div className="cl-toolbar-right">
@@ -225,8 +240,8 @@ export default function Contacts() {
       </div>
       <div className="cl-table-wrap" aria-busy={loading}>
         <table className="cl-table" role="table" aria-label="Contacts">
-          <colgroup>{canDelete && <col className="cl-col-check"/>}<col className="cl-col-name"/><col className="cl-col-account"/><col className="cl-col-email"/><col className="cl-col-stage"/><col className="cl-col-owner"/><col className="cl-col-call"/><col className="cl-col-actions"/></colgroup>
-          <thead role="rowgroup"><tr role="row">{canDelete && <th scope="col" role="columnheader" className="cl-check-heading"><span className="cl-sr">Select contact</span></th>}<th scope="col" role="columnheader">Contact</th><th scope="col" role="columnheader">Account</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Relationship</th><th scope="col" role="columnheader">Owner</th><th scope="col" role="columnheader">Call status</th><th scope="col" role="columnheader" className="cl-actions-heading">Actions</th></tr></thead>
+          <colgroup>{canDelete && <col className="cl-col-check"/>}<col className="cl-col-name"/><col className="cl-col-account"/><col className="cl-col-email"/><col className="cl-col-stage"/><col className="cl-col-owner"/><col className="cl-col-call"/><col className="cl-col-outreach"/><col className="cl-col-actions"/></colgroup>
+          <thead role="rowgroup"><tr role="row">{canDelete && <th scope="col" role="columnheader" className="cl-check-heading"><span className="cl-sr">Select contact</span></th>}<th scope="col" role="columnheader">Contact</th><th scope="col" role="columnheader">Account</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Relationship</th><th scope="col" role="columnheader">Owner</th><th scope="col" role="columnheader">Call status</th><th scope="col" role="columnheader">Outreach</th><th scope="col" role="columnheader" className="cl-actions-heading">Actions</th></tr></thead>
           <tbody role="rowgroup">
             {loading ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-skeleton" role="status"><span className="cl-sr">Loading contacts…</span>{Array.from({ length: 5 }, (_, i) => <div key={i} className="cl-skeleton-line" aria-hidden="true"><i/><span/><span/><span/></div>)}</div></td></tr> :
               error ? <tr role="row" className="cl-state-row"><td role="cell" colSpan={columns}><div className="cl-state" role="alert"><AlertCircle size={25}/><strong>Unable to load contacts</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr> :
@@ -242,6 +257,7 @@ export default function Contacts() {
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Relationship</span><span className="cl-stage" data-stage={contact.contact_relationship_stage || "unset"}><i aria-hidden="true"/>{stage}</span></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Owner</span><span className="cl-truncate" title={contact.contact_owner?.user_name}>{contact.contact_owner?.user_name || "Unassigned"}</span></td>
                   <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">Call status</span><span className="cl-call" title="Recorded call status">{humanize(contact.contact_call_status, "Not set")}</span></td>
+                  <td role="cell" className="cl-data-cell cl-outreach-cell"><span className="cl-mobile-label" aria-hidden="true">Outreach</span><OutreachSummary outreach={contact.outreach} showTasks={canViewTasks}/></td>
                   <td role="cell" className="cl-actions-cell"><RowActions contact={contact} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={() => setViewContactId(id)} onEdit={() => editContact(contact)} onDelete={() => deleteContacts([id])}/></td>
                 </tr>;
               })}

@@ -1,6 +1,6 @@
 # CRM-004 — Dataset-level contact views and filters
 
-- Status: IN_PROGRESS
+- Status: DONE
 - Feature/spec: [Contacts listing](../contacts-list-redesign.md)
 - Blocked by: None (CRM-003 accepted)
 - Owner/session: Contacts redesign implementation session
@@ -53,10 +53,10 @@ UI: retain approved listing and motion; compact All/My views, one filter control
 - Baseline: ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Checks: NOT RUN — remote connector only; local git cannot resolve github.com in this environment.
 - Acceptance evidence: Pending
-- Independent review: Pending
+- Review: User approved local preview and authorized next ticket on 2026-11-30; CI run [46359875094](https://github.com/ThunderKhan/crm-vsph/actions/runs/46359875094) at 71f00ab SUCCESS: 40/40 frontend model tests, 24/24 browser tests, 69/69 backend and contact HTTP 1/1, no new lint findings. Separate independent reviewer not observed; acceptance is user-reported.
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work/blockers: CRM-003 accepted by user. First discovery implementation committed: bounded page/limit/offset, enum and sort validation, authenticated filters and contact-scoped searchable options; toolbar, active filters, fixture and negative/HTTP/browser coverage. Runtime/CI and independent review pending. Recently added view deferred until window agreed.
-- Next authorized action: Verify CI, fix regressions, inspect local preview and review tenant isolation before acceptance.
+- Remaining work/blockers: Accepted by user; recently added view remains deferred until date window agreed. CI passed.
+- Next authorized action: CRM-005.
 - Updated: 2026-11-30

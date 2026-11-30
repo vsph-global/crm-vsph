@@ -654,3 +654,16 @@ test("saved relationship stage is refreshed in the contacts list", async ({page}
   await page.getByRole("button",{name:"Back to contacts",exact:true}).click();
   await expect(row.locator(".cl-stage")).toHaveText("Qualified");
 });
+
+
+test("follow-up view uses recorded outreach and scheduled open tasks",async({page})=>{
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  await expect(page.getByRole("columnheader",{name:"Outreach",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Follow-up due",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Follow-up due",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".cl-table tbody .cl-name").first()).toBeVisible();
+  await expect(page.locator(".cl-table tbody tr:not(.cl-state-row)").filter({hasNot:page.locator(".cl-outreach-value[data-due=true]")})).toHaveCount(0);
+  await page.getByRole("button",{name:"Follow-up due",exact:true}).click();
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+});

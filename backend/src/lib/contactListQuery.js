@@ -31,7 +31,10 @@ function enumValue(query,key,values) {
   return value;
 }
 export function buildContactListQuery(query,tenantScope,userId) {
-  keys(query,["page","limit","search","owner","relationshipStage","callStatus","account","sort"]);
+  keys(query,["page","limit","search","owner","relationshipStage","callStatus","account","sort","outreach","followup"]);
+  const outreach=string(query,"outreach"),followup=string(query,"followup");
+  if(outreach&&outreach!=="1")invalid("outreach");
+  if(followup&&followup!=="due")invalid("followup");
   const page=positive(query,"page",1,1000000),limit=positive(query,"limit",20,1000);
   const skip=(page-1)*limit;
   if(skip>1000000)invalid("page");
@@ -52,7 +55,7 @@ export function buildContactListQuery(query,tenantScope,userId) {
   else if(account){where.contact_account_fk=account;where.account={is:tenantScope};}
   if(stage)where.contact_relationship_stage=stage==="unset"?null:stage;
   if(call)where.contact_call_status=call==="unset"?null:call;
-  return {page,limit,skip,where,orderBy:[...sorts[sort],{contact_id:"asc"}]};
+  return {page,limit,skip,where,orderBy:[...sorts[sort],{contact_id:"asc"}],outreach:outreach==="1",followup};
 }
 export function buildContactFilterOptions(query,tenantScope) {
   keys(query,["kind","search"]);

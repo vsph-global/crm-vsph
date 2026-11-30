@@ -139,6 +139,14 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
+    if(populatedList){
+      const instant=new Date(now()).getTime();
+      for(let i=0;i<12;i++){
+        const contact=contacts[4+i];
+        calls.push({call_id:"preview-list-call-"+i,call_contact_fk:contact.contact_id,call_subject:"Discovery conversation",call_created_at:new Date(instant-(i+1)*86400000).toISOString(),user:PREVIEW_USER});
+        if(i%3!==2)tasks.push({task_id:"preview-list-task-"+i,task_contact_fk:contact.contact_id,task_user_fk:contact.contact_owner_fk,task_subject:"Follow up",task_status:i%4===3?"COMPLETED":"TODO",task_due_date:new Date(instant+(i%2?2:-1)*86400000).toISOString(),task_created_at:new Date(instant-86400000).toISOString(),task_updates:[]});
+      }
+    }
     serial = 0; failNext = false; delay = 250; generation++;
   }
   reset();
@@ -192,7 +200,15 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
         const filters={owner:"contact_owner_fk",relationshipStage:"contact_relationship_stage",callStatus:"contact_call_status",account:"contact_account_fk"};
         const values={relationshipStage:["NEW","CONTACTED","QUALIFIED","CUSTOMER","DISQUALIFIED","unset"],callStatus:["RINGING","PITCH_DONE","NOT_INTERESTED","NOT_RELEVANT","LEFT_ORGANIZATION","NOT_AVAILABLE","CONNECTED","NOT_CONNECTED","WRONG_NUMBER","DNC","unset"],sort:["created_desc","created_asc","name_asc","name_desc","updated_desc"]};
         for(const [key,allowed] of Object.entries(values))if(params[key]&&!allowed.includes(params[key]))return fail("Invalid "+key+" parameter.");
-        const rows=contacts.filter(c=>matches(c,query)&&Object.entries(filters).every(([key,field])=>!params[key]||(params[key]==="unset"?c[field]==null:c[field]===(key==="owner"&&params[key]==="me"?PREVIEW_USER.user_id:params[key]))));
+        const instant=new Date(now()).getTime();
+        const summary=c=>{
+          const interactions=[...calls.filter(x=>x.call_contact_fk===c.contact_id&&!x.call_deleted_at).map(x=>x.call_created_at),...entries.filter(x=>x.contact_fk===c.contact_id&&!x.entry_deleted_at&&x.entry_kind!=="NOTE").map(x=>x.entry_occurred_at)].filter(x=>x&&new Date(x).getTime()<=instant).sort();
+          const dates=tasks.filter(x=>x.task_contact_fk===c.contact_id&&!x.task_deleted_at&&["TODO","IN_PROGRESS","BLOCKED"].includes(x.task_status)&&x.task_due_date).map(x=>x.task_due_date).sort();
+          const dueAt=dates[0]||null;
+          return {status:"available",lastInteractionAt:interactions.at(-1)||null,followup:{status:"available",dueAt,due:!!dueAt&&new Date(dueAt).getTime()<=instant}};
+        };
+        if(params.followup&&params.followup!=="due")return fail("Invalid followup parameter.");
+        const rows=contacts.filter(c=>(!params.followup||summary(c).followup.due)&&matches(c,query)&&Object.entries(filters).every(([key,field])=>!params[key]||(params[key]==="unset"?c[field]==null:c[field]===(key==="owner"&&params[key]==="me"?PREVIEW_USER.user_id:params[key]))));
         // Original detail-preview fixture retains its original default ordering.
         if(params.sort&&params.sort!=="created_desc"){
           const sort=params.sort,desc=sort.endsWith("_desc");
@@ -202,7 +218,9 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
             return (desc?-result:result)||compare(a.contact_id,b.contact_id);
           });
         }
-        return paginate(rows,params);
+        const response=paginate(rows,params);
+        if(params.outreach==="1")response.data=response.data.map(c=>({...c,outreach:summary(c)}));
+        return response;
       }
       if (contactRoute) return contact ? ok(contact) : fail("Contact not found");
       if (path==="/api/calls") return calls.filter(c=>!params.contact_id||c.call_contact_fk===params.contact_id).sort((a,b)=>b.call_created_at.localeCompare(a.call_created_at));

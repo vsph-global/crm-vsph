@@ -80,6 +80,27 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal((await request(employee,"PATCH","/api/tasks/"+selfTask,{task_due_date:new Date(Date.now()+172800000).toISOString()})).status,200);
     const assigned=await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:ca.contact_id,task_user_fk:employee.user_id,task_assigned_by_fk:admin.user_id,task_subject:"Manager task"}});
     assert.equal((await request(employee,"PATCH","/api/tasks/"+assigned.task_id,{task_due_date:due})).status,403);
+    // Outreach aggregation: only authorized, open, scheduled tasks; exclude foreign and soft-deleted activity.
+    const past=new Date(Date.now()-86400000),earlier=new Date(Date.now()-172800000);
+    const ownDue=await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:ca.contact_id,task_user_fk:employee.user_id,task_subject:"Own due",task_due_date:past}});
+    await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:extra.contact_id,task_user_fk:admin.user_id,task_subject:"Admin due",task_due_date:earlier}});
+    await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:extra.contact_id,task_user_fk:employee.user_id,task_subject:"Completed",task_status:"COMPLETED",task_due_date:earlier}});
+    await prisma.task.create({data:{tenant_fk:a.tenant_id,task_contact_fk:extra.contact_id,task_user_fk:employee.user_id,task_subject:"Deleted",task_deleted_at:new Date(),task_due_date:earlier}});
+    await prisma.task.create({data:{tenant_fk:b.tenant_id,task_contact_fk:extra.contact_id,task_user_fk:other.user_id,task_subject:"Foreign link",task_due_date:earlier}});
+    const personal=await list(employee,"outreach=1&followup=due");
+    assert.equal(personal.status,200,JSON.stringify(personal.body));
+    assert.deepEqual(personal.body.data.map(c=>c.contact_id),[ca.contact_id]);
+    assert.equal(personal.body.data[0].outreach.followup.dueAt,past.toISOString());
+    assert.ok(personal.body.data[0].outreach.lastInteractionAt);
+    const org=await list(admin,"outreach=1&followup=due");
+    assert.equal(org.body.pagination.totalRecords,2);
+    const limited=await list(restricted,"outreach=1");
+    assert.ok(limited.body.data.every(c=>c.outreach.followup.status==="restricted"&&!("dueAt" in c.outreach.followup)));
+    assert.equal((await list(restricted,"followup=due")).status,403);
+    assert.equal((await list(noView,"outreach=1")).status,403);
+    assert.equal((await list(employee,"followup=invalid")).status,400);
+    await prisma.task.update({where:{task_id:ownDue.task_id},data:{task_status:"COMPLETED"}});
+    assert.equal((await list(employee,"outreach=1&followup=due")).body.pagination.totalRecords,0);
     const note={entry_kind:"NOTE",entry_subject:"Original",entry_description:"Internal note"};
     assert.equal((await request(restricted,"POST",endpoint+"/activities",note)).status,403);
     const created=await request(employee,"POST",endpoint+"/activities",note);

@@ -6,7 +6,7 @@ import { humanize } from "./contactWorkspaceUtils.js";
 const stages=["NEW","CONTACTED","QUALIFIED","CUSTOMER","DISQUALIFIED"];
 const calls=["RINGING","PITCH_DONE","NOT_INTERESTED","NOT_RELEVANT","LEFT_ORGANIZATION","NOT_AVAILABLE","CONNECTED","NOT_CONNECTED","WRONG_NUMBER","DNC"];
 const sorts=[["created_desc","Newest first"],["created_asc","Oldest first"],["name_asc","Name A–Z"],["name_desc","Name Z–A"],["updated_desc","Last updated"]];
-const fields={owner:"Owner",relationshipStage:"Relationship",callStatus:"Call status",account:"Account"};
+const fields={owner:"Owner",relationshipStage:"Relationship",callStatus:"Call status",account:"Account",followup:"Follow-up"};
 
 function LinkedFilter({kind,value,label,onChange}) {
   const [search,setSearch]=useState("");
@@ -50,9 +50,9 @@ function EnumFilter({field,value,onChange,values}) {
   </select></label>;
 }
 
-export default function ContactListFilters({filters,labels,sort,onFilter,onSort,onReset,disabled}) {
+export default function ContactListFilters({filters,labels,sort,onFilter,onSort,onReset,disabled,canViewTasks}) {
   const [open,setOpen]=useState(false);
-  const active=Object.entries(filters).filter(([key,value])=>value&&!(key==="owner"&&value==="me"));
+  const active=Object.entries(filters).filter(([key,value])=>value&&!((key==="owner"&&value==="me")||key==="followup"));
   const mine=filters.owner==="me";
   const label=(key,value)=>value==="unset"?(key==="owner"?"Unassigned":key==="account"?"Not linked":"Not set"):labels[key]||humanize(value);
   return <div className="cl-discovery">
@@ -63,6 +63,7 @@ export default function ContactListFilters({filters,labels,sort,onFilter,onSort,
         <button type="button" aria-pressed={mine} disabled={disabled} onClick={()=>onFilter("owner","me")}>My contacts</button>
       </div>
       <div className="cl-discovery-actions">
+        {canViewTasks&&<button type="button" className="cl-button cl-due-filter" aria-pressed={filters.followup==="due"} disabled={disabled} title="Open assigned or visible tasks due at or before now" onClick={()=>onFilter("followup",filters.followup==="due"?"":"due")}>Follow-up due</button>}
         <button type="button" className="cl-button" aria-expanded={open} aria-controls="cl-filter-panel" disabled={disabled} onClick={()=>setOpen(v=>!v)}><Filter size={16} aria-hidden="true"/> Filter{active.length>0&&<span className="cl-filter-count">{active.length}</span>}</button>
         <div className="cl-sort"><ArrowDownUp size={16} aria-hidden="true"/><select aria-label="Sort contacts" disabled={disabled} value={sort} onChange={e=>onSort(e.target.value)}>{sorts.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></div>
       </div>

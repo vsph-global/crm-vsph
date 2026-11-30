@@ -3,10 +3,18 @@ import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { canDoAction } from "../lib/modules.js";
 import { findOrCreateIndustry } from "../lib/industries.js";
 import { buildContactListQuery, buildContactFilterOptions, ContactQueryError } from "../lib/contactListQuery.js";
+import { outreachScope, dueContactPredicate, loadOutreach } from "../lib/contactOutreach.js";
 
 export const getContacts = async (req, res) => {
   try {
-    const {page,limit,skip,where,orderBy}=buildContactListQuery(req.query,getTenantFilter(req),req.user.id);
+    const tenantScope=getTenantFilter(req);
+    const {page,limit,skip,where,orderBy,outreach,followup}=buildContactListQuery(req.query,tenantScope,req.user.id);
+    const now=new Date(),scope=outreachScope(req.user,tenantScope);
+    if(followup==="due"){
+      const predicate=dueContactPredicate(scope,now);
+      if(!predicate)return res.status(403).json({success:false,message:"Follow-up visibility is not available for this session."});
+      Object.assign(where,predicate);
+    }
 
     // Fetch data and count in parallel
     const [contacts, total] = await Promise.all([
@@ -26,7 +34,7 @@ export const getContacts = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: contacts,
+      data: outreach ? await loadOutreach(prisma,contacts,scope,now) : contacts,
       pagination: {
         totalRecords: total,
         currentPage: page,
