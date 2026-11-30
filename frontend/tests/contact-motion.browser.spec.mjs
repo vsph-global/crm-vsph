@@ -936,9 +936,14 @@ test("recipient preview switches safely and preserves template, draft and local 
   await dialog.getByRole("button",{name:"Preview",exact:true}).click();
   const frame=dialog.frameLocator('iframe[title="Rendered email message"]');
   await expect(frame.getByText("Thank you, Priya.")).toBeVisible();
-  await expect(dialog.locator("iframe")).toHaveAttribute("sandbox","");
+  const iframe=dialog.locator("iframe");
+  await expect(iframe).toHaveAttribute("sandbox","");
+  const initialDocument=await iframe.getAttribute("srcdoc");
+  expect(initialDocument).toContain("Thank you, Priya.");
   await dialog.getByRole("button",{name:"Mobile",exact:true}).click();
   await expect(dialog.getByRole("button",{name:"Mobile",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(iframe).toHaveAttribute("srcdoc",initialDocument);
+  await expect(frame.getByText("Thank you, Priya.")).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   await expect(dialog.getByRole("button",{name:"Send email",exact:true})).toBeVisible();
   await dialog.getByRole("button",{name:"Compose",exact:true}).click();

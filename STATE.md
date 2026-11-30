@@ -4,13 +4,14 @@ Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
-## Contact email preview (feat/contact-email-preview)
+## Contact email preview (merged in PR #12; corrective branch fix/email-preview-memoization)
 
-- [CRM-009](docs/tickets/CRM-009-contact-email-preview.md) — IN_PROGRESS; approved vertical slice, shared contact email rendering and isolated recipient preview. Original base: `9ec46e9`; synchronized base: `49b0ed3` (PR #11).
+- [CRM-009](docs/tickets/CRM-009-contact-email-preview.md) — IN_REVIEW; approved vertical slice, shared contact email rendering and isolated recipient preview. Original base: `9ec46e9`; synchronized base: `49b0ed3` (PR #11).
 - Source committed on fork feature branch. Focused isolated Node renderer tests 4/4 PASS; isolated Chromium document helper checks PASS with synthetic logo and mocked fetch. Exact evidence and limits recorded in CRM-009. Git checkout blocked by DNS; full app lint/build/HTTP/Playwright and independent review pending. No production writes or delivery; no migration.
 - Review F-01–F-06 remediation implemented on this branch: bounded rendering and scalar input, native inert parsing, link styling, mocked HTTP parity coverage, interaction coverage and scoped lint gate. Focused red/green and mocked handler/provider evidence in CRM-009 (8/8 isolated Node tests, Chromium helper pass, committed renderer/test/helper blob hashes verified); full HTTP and browser gates pending.
 - Ticket renumbered from CRM-005 to CRM-009 after PR #11; integrated checks pending.
-- Next action: isolated local regression, browser and security review; record evidence before PR.
+- PR #12 merged at `bd8d978`. CI [46379106245](https://github.com/vsph-global/crm-vsph/actions/runs/46379106245) backend, isolated DB, frontend model/build and dashboard lint PASS; strict contact lint FAIL at EmailPreview.jsx:11, browser checks SKIPPED. Corrective branch from current main aligns memo dependencies and adds stable srcdoc regression. Fresh CI and hosted acceptance pending.
+- Next action: corrective PR, green checks before merge, production smoke without delivery; close CRM-009 only with evidence.
 
 ## Contacts listing redesign (merged upstream in PR #11)
 

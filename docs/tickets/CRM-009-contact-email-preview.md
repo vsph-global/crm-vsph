@@ -1,6 +1,6 @@
 # CRM-009 — Preview a contact email before sending
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Contact email preview](../contact-email-preview.md)
 - Blocked by: None (CRM-004 attachment source integrated into main)
 - Owner/session: ChatGPT implementation session
@@ -43,5 +43,8 @@ Backend npm test and isolated contact HTTP suite as applicable; frontend npm run
 
 - Synchronization: merged upstream PR #11 revision `49b0ed371325309a4dd41d99eeff7ba35792cb93` into the feature branch; renumbered from CRM-005 to CRM-009 to preserve existing ticket IDs. Integrated checks pending; prior evidence remains historical.
 
+- User reported PR #12 merged; independently confirmed upstream squash commit `bd8d97873a876be86e59f7fbfa2f22be96361d0b`. CI run [46379106245](https://github.com/vsph-global/crm-vsph/actions/runs/46379106245): backend regression, isolated DB/Prisma, frontend model regression, production build and dashboard lint PASS; strict contact lint FAIL (`react-hooks/preserve-manual-memoization`, EmailPreview.jsx:11); all browser suites SKIPPED. Merge happened before these checks finished. Hosted behavior not verified.
+- Corrective branch `fix/email-preview-memoization` from `bd8d97873a876be86e59f7fbfa2f22be96361d0b`: extract HTML and logo as scalar inputs so the memo callback and dependency list reference the same values; no lint suppression, sandbox or transport change. Extend existing browser regression to assert stable srcdoc after mobile viewport switch. Fresh lint/browser/full CI pending. Local checkout remains blocked by GitHub DNS.
+
 ## Handoff
-Run focused and full verification in isolated checkout; inspect desktop and mobile UI and negative authorization/resource-loading cases, record observed evidence before review. No PR, merge or deployment authorized by this ticket. Updated 2026-11-30.
+Review corrective PR and require fresh green CI (including strict lint and browser suites) before merge; then confirm production preview using a safe draft without delivery. Record evidence before DONE. Updated 2026-11-30.
