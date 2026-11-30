@@ -22,8 +22,12 @@ test("compound project filters find records outside the initial page; sort and c
  await page.getByRole("button",{name:"Active",exact:true}).click();
  await expect(page.getByRole("button",{name:"Active",exact:true})).toHaveAttribute("aria-pressed","true");
  await expect(page.getByText("1 selected",{exact:true})).toHaveCount(0);
- await page.getByRole("button",{name:"Filter",exact:false}).filter({hasText:/^Filter/}).click();
+ const filter=page.getByRole("button",{name:"Filter",exact:true});
+ await expect(filter).toHaveAccessibleDescription("1 active filter");
+ await filter.click();
+ await expect(filter).toHaveAttribute("aria-expanded","true");
  await page.getByRole("combobox",{name:"Filter by type"}).selectOption("INBOUND");
+ await expect(filter).toHaveAccessibleDescription("2 active filters");
  await page.getByRole("searchbox",{name:"Filter by location"}).fill("Mumbai");
  await page.getByLabel("Project date to",{exact:true}).fill("2026-11-10");
  await expect(page.getByText("Showing 1–2 of 2 projects")).toBeVisible();

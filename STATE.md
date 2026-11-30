@@ -7,7 +7,7 @@ Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6
 | Ticket | Status | Evidence |
 | --- | --- | --- |
 | [CRM-030](docs/tickets/CRM-030-projects-workspace-foundation.md) | IN_REVIEW | CI 46420019573 SUCCESS; independent review and visual acceptance pending |
-| [CRM-031](docs/tickets/CRM-031-projects-discovery.md) | IN_PROGRESS | Query helper 4/4 locally; integrated CI pending |
+| [CRM-031](docs/tickets/CRM-031-projects-discovery.md) | IN_PROGRESS | CI 46421993076: Projects browser 4/5; other gates passed; accessibility-name fix awaiting fresh CI |
 | [CRM-032](docs/tickets/CRM-032-projects-relationship-context.md) | BLOCKED | Dependency verification pending |
 | [CRM-033](docs/tickets/CRM-033-projects-selection-export.md) | BLOCKED | Dependency verification pending |
 
