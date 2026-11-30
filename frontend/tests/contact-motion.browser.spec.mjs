@@ -608,3 +608,34 @@ test("contact listing selection stays compact with an accessible hit target and 
     await expect(page.getByRole("searchbox",{name:"Search contacts"})).toHaveCSS("border-top-width","0px");
   }
 });
+
+
+test("contact checkbox morphs into a circle and reveals the tick without delaying selection", async ({page}) => {
+  await page.goto("/dev/contacts-preview?clean=1");
+  await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+  const first=page.locator(".cl-table tbody").getByRole("checkbox").first();
+  const all=page.getByRole("checkbox",{name:"Select all contacts on this page",exact:true});
+  const glyph=(locator,pseudo)=>locator.evaluate((element,part)=>getComputedStyle(element,part).opacity,pseudo);
+  await expect(first).toHaveCSS("border-radius","4px");
+  await first.check();
+  await expect(first).toBeChecked();
+  await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+  await expect(first).toHaveCSS("border-radius","50%");
+  await expect.poll(()=>glyph(first,"::after")).toBe("1");
+  await expect(all).toHaveJSProperty("indeterminate",true);
+  await expect.poll(()=>glyph(all,"::before")).toBe("1");
+  await expect.poll(()=>glyph(all,"::after")).toBe("0");
+  await first.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Space");
+  await expect(first).not.toBeChecked();
+  await expect(first).toHaveCSS("border-radius","4px");
+  await expect.poll(()=>glyph(first,"::after")).toBe("0");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await first.check();
+  await expect(first).toHaveCSS("transition-duration","0s");
+  await expect(first).toHaveCSS("border-radius","50%");
+  expect(await first.evaluate(element=>getComputedStyle(element,"::after").transitionDuration)).toBe("0s");
+  expect(await glyph(first,"::after")).toBe("1");
+});
