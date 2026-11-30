@@ -12,6 +12,7 @@ test("listing search stage pagination and selection",async({page})=>{
   await page.getByRole("searchbox",{name:"Search opportunities"}).fill("Final pilot");
   await expect(page.getByText("Showing 1–1 of 1 opportunities")).toBeVisible();
   await page.getByRole("button",{name:"Clear search"}).click();
+  await page.getByRole("button",{name:"Filter",exact:true}).click();
   await page.getByRole("combobox",{name:"Filter by stage"}).selectOption("CLOSED_WON");
   await expect(page.getByText("Showing 1–5 of 5 opportunities")).toBeVisible();
 });
@@ -36,4 +37,29 @@ test("responsive selection and reduced motion",async({page})=>{
     await select.check();await expect(page.getByText("20 selected")).toBeVisible();
     expect(await select.evaluate(node=>getComputedStyle(node).transitionDuration)).toBe("0s");
   }
+});
+
+test("personal views and compound discovery query the entire dataset",async({page})=>{
+  await page.goto(path);
+  await expect(page.getByText("Showing 1–20 of 28 opportunities")).toBeVisible();
+  await page.getByRole("checkbox",{name:"Select Enterprise partnership",exact:true}).check();
+  await page.getByRole("button",{name:"My opportunities",exact:true}).click();
+  await expect(page.getByText("Showing 1–14 of 14 opportunities")).toBeVisible();
+  await expect(page.getByText("1 selected",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Filter",exact:true}).click();
+  await page.getByRole("combobox",{name:"Filter by stage"}).selectOption("PITCH_DONE");
+  await expect(page.getByText("Showing 1–5 of 5 opportunities")).toBeVisible();
+  await page.getByLabel("Close from",{exact:true}).fill("2026-12-20");
+  await expect(page.getByText("Showing 1–1 of 1 opportunities")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Security review",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+  await expect(page.getByText("Showing 1–14 of 14 opportunities")).toBeVisible();
+  await page.getByRole("button",{name:"All opportunities",exact:true}).click();
+  await page.getByRole("combobox",{name:"Sort opportunities"}).selectOption("close_desc");
+  await expect(page.locator(".ol-table tbody tr").first()).toContainText("Final pilot");
+  await page.getByRole("searchbox",{name:"Search opportunities"}).fill("Northstar Solutions");
+  await expect(page.getByRole("button",{name:"Annual service contract",exact:true})).toBeVisible();
+  await page.goto(path+"&readonly=1");
+  await page.getByRole("button",{name:"Filter",exact:true}).click();
+  await expect(page.getByRole("combobox",{name:"Filter by account"})).toHaveCount(0);
 });

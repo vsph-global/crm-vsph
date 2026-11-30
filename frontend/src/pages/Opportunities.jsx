@@ -8,12 +8,14 @@ import AddOpportunityModal from "../components/modals/AddOpportunityModal";
 import OppDetailView from "../components/OppDetailView";
 import {canDoAction} from "../utils/modules";
 import {pageRange,safeSpreadsheetValue} from "../components/contact/contactListUtils.js";
-import {STAGES,stageLabel,closeDateLabel,visibleOpportunitySelection,deleteOpportunityIds,validOpportunityList} from "../components/opportunity/opportunityListUtils.mjs";
+import {stageLabel,closeDateLabel,visibleOpportunitySelection,deleteOpportunityIds,validOpportunityList} from "../components/opportunity/opportunityListUtils.mjs";
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./opportunitiesList.css";
+import OpportunityListFilters from "../components/opportunity/OpportunityListFilters.jsx";
 
 const LIMIT=20;
+const EMPTY_FILTERS={stage:"",owner:"",account:"",closeFrom:"",closeTo:""};
 const exportColumns=[
   {label:"Name",value:row=>row.opportunity_name},
   {label:"Stage",value:row=>stageLabel(row.opportunity_stage)},
@@ -87,7 +89,9 @@ function Cell({ label, children }) {
 
 export default function Opportunities(){
   const [searchTerm,setSearchTerm]=useState("");
-  const [stage,setStage]=useState("");
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [filterLabels,setFilterLabels]=useState({});
+  const [sort,setSort]=useState("created_desc");
   const [page,setPage]=useState(1);
   const [revision,setRevision]=useState(0);
   const [result,setResult]=useState(null);
@@ -103,8 +107,10 @@ export default function Opportunities(){
   const canEdit=canDoAction("OPPORTUNITIES","EDIT");
   const canDelete=canDoAction("OPPORTUNITIES","DELETE");
   const canSelect=canView&&canDelete;
+  const canViewAccounts=canDoAction("ACCOUNTS","VIEW");
   const query=searchTerm.trim();
-  const requestQuery=new URLSearchParams({page:String(page),limit:String(LIMIT),...(query?{search:query}:{}),...(stage?{stage}:{})}).toString();
+  const filtered=Object.values(filters).some(Boolean);
+  const requestQuery=new URLSearchParams({page:String(page),limit:String(LIMIT),discovery:"1",sort,...(query?{search:query}:{}),...Object.fromEntries(Object.entries(filters).filter(([key,value])=>value&&(key!=="account"||canViewAccounts)))}).toString();
   const key=JSON.stringify([requestQuery,revision]);
   const current=result?.key===key?result:null;
   const loading=!current;
@@ -131,7 +137,15 @@ export default function Opportunities(){
     return()=>{active=false;clearTimeout(timer);};
   },[key,requestQuery,page]);
   const changeSearch=value=>{setSelection([]);setPage(1);setSearchTerm(value);};
-  const changeStage=value=>{setSelection([]);setPage(1);setStage(value);};
+  const changeFilter=(field,value,label="")=>{setSelection([]);setPage(1);setFilters(previous=>{
+    const next={...previous,[field]:value};
+    if(next.closeFrom&&next.closeTo&&next.closeFrom>next.closeTo){
+      if(field==="closeFrom")next.closeTo="";else if(field==="closeTo")next.closeFrom="";
+    }
+    return next;
+  });setFilterLabels(previous=>({...previous,[field]:label}));};
+  const changeSort=value=>{setSelection([]);setPage(1);setSort(value);};
+  const resetFilters=()=>{setSelection([]);setPage(1);setFilters(previous=>({...EMPTY_FILTERS,owner:previous.owner==="me"?"me":""}));setFilterLabels({});};
   const changePage=value=>{setSelection([]);setPage(value);};
   const openOpportunity=id=>setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("opportunity_id",id);return next;});
   const closeOpportunity=()=>setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("opportunity_id");return next;});
@@ -166,10 +180,7 @@ export default function Opportunities(){
         {canCreate&&<button type="button" className="cl-button cl-primary" disabled={busy} onClick={newOpportunity}><Plus size={18} aria-hidden="true"/> New opportunity</button>}
       </div>
     </header>
-    <div className="cl-toolbar">
-      <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search opportunities" placeholder="Search opportunities…" maxLength={200} value={searchTerm} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>
-      <div className="cl-toolbar-right"><label className="cl-sr" htmlFor="ol-stage">Filter by stage</label><select id="ol-stage" className="cl-button ol-stage-filter" value={stage} disabled={busy} onChange={event=>changeStage(event.target.value)}><option value="">All stages</option>{Object.entries(STAGES).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
-    </div>
+    <OpportunityListFilters filters={filters} labels={filterLabels} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} canViewAccounts={canViewAccounts} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search opportunities" placeholder="Search opportunities…" maxLength={200} value={searchTerm} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>}/>
     {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteOpportunities(selected)}><Trash2 size={16} aria-hidden="true"/> Delete selected</button>}</div></div>}
     <div className="cl-table-wrap" aria-busy={loading}>
       <table className="cl-table ol-table" data-selectable={canSelect} aria-label="Opportunities" role="table">
@@ -181,7 +192,7 @@ export default function Opportunities(){
         <tbody role="rowgroup">
           {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading opportunities" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
           error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25} aria-hidden="true"/><strong>Unable to load opportunities</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr>:
-          !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><TrendingUp size={28} aria-hidden="true"/><strong>{query||stage?"No matching opportunities":"No opportunities yet"}</strong><p>{query||stage?"Try another search or clear your filters.":"Create an opportunity to start tracking a potential deal."}</p>{query||stage?<button type="button" className="cl-button" onClick={()=>{changeSearch("");changeStage("");}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newOpportunity}>New opportunity</button>}</div></td></tr>:
+          !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><TrendingUp size={28} aria-hidden="true"/><strong>{query||filtered?"No matching opportunities":"No opportunities yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create an opportunity to start tracking a potential deal."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");setFilters(EMPTY_FILTERS);setFilterLabels({});}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newOpportunity}>New opportunity</button>}</div></td></tr>:
           rows.map(opportunity=>{
             const id=opportunity.opportunity_id,name=opportunity.opportunity_name||"Unnamed opportunity",checked=selected.includes(id);
             return <tr key={id} role="row" data-selected={checked}>

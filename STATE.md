@@ -10,12 +10,12 @@ Branch feat/opportunities-redesign from 3cc49c0521ad023ab7527ff6b73ef17f01f50433
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-026](docs/tickets/CRM-026-opportunities-workspace-foundation.md) | IN_PROGRESS | CI 46419516563: backend and other frontend gates PASS; opportunity browser 1/3; exact-name locator correction pushed, fresh CI pending |
-| [CRM-027](docs/tickets/CRM-027-opportunities-discovery.md) | BLOCKED | Verify dependencies |
+| [CRM-026](docs/tickets/CRM-026-opportunities-workspace-foundation.md) | IN_REVIEW | CI 46420472960 SUCCESS; progression authorized; review pending |
+| [CRM-027](docs/tickets/CRM-027-opportunities-discovery.md) | IN_PROGRESS | Discovery implementation and tests authored; CI pending |
 | [CRM-028](docs/tickets/CRM-028-opportunities-commercial-context.md) | BLOCKED | Verify dependencies |
 | [CRM-029](docs/tickets/CRM-029-opportunities-selection-export.md) | BLOCKED | Verify dependencies |
 
-Slice 01 reuses Contacts CSS and native Accounts listing patterns, with development-only fixture adapter and dedicated CI. Existing form, schema, API and stage contract unchanged. Local Git DNS failure prevents full checkout; no local runtime evidence, independent review or production writes. CI 46419516563 failed only on two Opportunities browser tests due to ambiguous record/action button names. Corrected three selectors to exact matching without changing application code or assertions; fresh CI and visual acceptance required before advancing. Reconcile state with concurrent creation-experience branch on integration.
+Slice 01 reuses Contacts CSS and native Accounts listing patterns, with development-only fixture adapter and dedicated CI. Existing form, schema, API and stage contract unchanged. Local Git DNS failure prevents full checkout; no local runtime evidence, independent review or production writes. CI 46419516563 failed only on two Opportunities browser tests due to ambiguous record/action button names. Corrected three selectors; fresh CI 46420472960 SUCCESS (3/3 opportunity browser checks, frontend and backend jobs). User authorized CRM-027. Discovery adds bounded tenant-scoped query/filter options, personal views, date range, sorting, synthetic fixture and regression coverage; fresh CI pending. Independent review/visual release acceptance remain pending. Reconcile state with concurrent creation-experience branch on integration.
 
 ## Accounts listing redesign (approved 2026-11-30)
 

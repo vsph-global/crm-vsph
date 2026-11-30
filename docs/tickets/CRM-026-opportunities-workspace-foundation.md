@@ -1,6 +1,6 @@
 # CRM-026 — Opportunities workspace foundation
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Opportunities listing](../opportunities-list-redesign.md)
 - Blocked by: None
 - Owner/session: Opportunities redesign session
@@ -38,10 +38,10 @@ Node 22; focused Node tests, scoped ESLint, frontend build, Chromium at 360/768/
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- CI [46419516563](https://github.com/ThunderKhan/crm-vsph/actions/runs/46419516563) at 11946bc: frontend unit suites, production build, strict and regression lint, Accounts and Contacts browser regressions, backend regression and isolated MySQL/Prisma gates PASS. Opportunities Chromium: 1 passed, 2 failed; both fail at ambiguous accessible-name locator for Enterprise partnership (matches record button and Actions for Enterprise partnership). Three occurrences changed to exact name matching; all assertions retained. Fresh full CI pending. No application code change. Local runtime retest not performed.
+- CI [46419516563](https://github.com/ThunderKhan/crm-vsph/actions/runs/46419516563) at 11946bc: frontend unit suites, production build, strict and regression lint, Accounts and Contacts browser regressions, backend regression and isolated MySQL/Prisma gates PASS. Opportunities Chromium: 1 passed, 2 failed; both fail at ambiguous accessible-name locator for Enterprise partnership (matches record button and Actions for Enterprise partnership). Three occurrences changed to exact name matching; all assertions retained. Fresh full CI [46420472960](https://github.com/ThunderKhan/crm-vsph/actions/runs/46420472960) at 66c8c7e SUCCESS, including 3/3 Opportunities browser checks and both jobs. User authorized progression to CRM-027; independent review and visual release acceptance pending. No application code change. Local runtime retest not performed.
 - Acceptance and independent review: Pending.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Verify Slice 01 CI and visual preview before advancing.
+- Next authorized action: CRM-027 authorized; retain independent review and release acceptance.
 - Updated: 2026-11-30

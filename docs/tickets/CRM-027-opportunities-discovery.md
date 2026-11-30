@@ -1,8 +1,8 @@
 # CRM-027 — Opportunity discovery and personal views
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Opportunities listing](../opportunities-list-redesign.md)
-- Blocked by: CRM-026
+- Blocked by: None — CRM-026 CI 46420472960 passed and progression authorized
 - Owner/session: Opportunities redesign session
 - Branch/base revision: feat/opportunities-redesign / 3cc49c0521ad023ab7527ff6b73ef17f01f50433
 - Risk: high
@@ -20,6 +20,13 @@ Opportunity discovery and personal views for BDEs and organization administrator
 ## Scope
 Server-side bounded filters, search, My opportunities, stable sorting, legacy consumer compatibility.
 
+## Contract
+- Legacy page=1 and limit=20; max limit 1000 and offset 1000000; stable ID tie-breaker. Unknown legacy parameters ignored (never apply tenant IDs from browser).
+- discovery=1 expands search to scoped owner and authorized live account name. Legacy search remains name-only. Stage supports actual enum and unset. owner=me uses authenticated ID; explicit owner/account filters scoped to tenant. Account filter/options require ACCOUNTS VIEW. No platform-wide linked options; no policy expansion.
+- closeFrom/closeTo YYYY-MM-DD, inclusive UTC calendar days, reject reversed/invalid dates. Sort created asc/desc, name asc/desc, updated desc, close asc/desc. Counts and page use same predicate.
+- Filter options route before :id; bounded 50+1 results with stable sort. Legacy response shape preserved; corrupt/deleted related labels suppressed on list; discovery hides account/contact labels without their VIEW grants. Detail authorization review remains CRM-028.
+- UI uses approved segmented views, filter reveal and active chips; page/selection reset; no extra motion libraries.
+
 ## Out of scope
 Global shell, form redesign (CRM-013), role policy changes, schema migrations, new dependencies and deployment.
 
@@ -35,10 +42,10 @@ Node 22; focused Node tests, scoped ESLint, frontend build, Chromium at 360/768/
 
 ## Evidence and review
 - Baseline: 3cc49c0521ad023ab7527ff6b73ef17f01f50433
-- Checks: NOT RUN — local Git DNS failure; remote source and regression tests authored.
+- Checks: NOT RUN locally; source, query unit tests, isolated HTTP and browser regression authored; fresh branch CI pending.
 - Acceptance and independent review: Pending.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Verify blocking ticket evidence before implementation.
+- Next authorized action: Verify CRM-027 CI, review and visual acceptance before progressing.
 - Updated: 2026-11-30

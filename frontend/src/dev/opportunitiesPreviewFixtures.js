@@ -1,15 +1,16 @@
 const names=["Enterprise partnership","Annual service contract","Corporate onboarding","Consulting agreement","Regional expansion","Managed services","Pilot program","Renewal discussion","Distribution agreement","Logistics contract","Platform evaluation","Support renewal","Product trial","Implementation services","Channel partnership","Training agreement","Technical assessment","Supply agreement","Cloud migration","Customer expansion","Research collaboration","Strategic alliance","Maintenance contract","New market launch","Security review","Advisory services","Infrastructure upgrade","Final pilot"];
 const stages=["PITCH_DONE","FOLLOW_UP","CONTRACT_OUT","CLOSED_WON","CLOSED_LOST",null];
 const owner={user_id:"preview-opportunity-owner",user_name:"Demo User",user_email:"demo@example.invalid"};
+const second={user_id:"preview-opportunity-other",user_name:"Maya Rao",user_email:"maya@example.invalid"};
 export const OPPORTUNITY_PREVIEW_SESSION={vsph_user_id:owner.user_id,vsph_user_name:owner.user_name,vsph_user_email:owner.user_email,vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
 const clone=value=>JSON.parse(JSON.stringify(value));
 export function createOpportunitiesPreviewStore({empty=false,failFirst=false,readOnly=false}={}){
   let failed=failFirst;
   let records=empty?[]:names.map((name,index)=>({
     opportunity_id:"preview-opportunity-"+(index+1),opportunity_name:name,opportunity_stage:stages[index%stages.length],
-    opportunity_owner_fk:owner.user_id,opportunity_owner:owner,
-    opportunity_account_fk:index%5===4?null:"preview-linked-"+index,opportunity_account:index%5===4?null:{account_name:["Meridian Technologies","Northstar Solutions","Atlas Industries","Vertex Systems"][index%4]},
-    opportunity_contact:null,opportunity_close_date:new Date(Date.UTC(2026,11,index+1)).toISOString(),opportunity_created_at:new Date(Date.UTC(2026,10,28-index)).toISOString()
+    opportunity_owner_fk:index%2===0?owner.user_id:second.user_id,opportunity_owner:index%2===0?owner:second,
+    opportunity_account_fk:index%5===4?null:"preview-linked-"+(index%4),opportunity_account:index%5===4?null:{account_name:["Meridian Technologies","Northstar Solutions","Atlas Industries","Vertex Systems"][index%4]},
+    opportunity_contact:null,opportunity_close_date:new Date(Date.UTC(2026,11,index+1)).toISOString(),opportunity_created_at:new Date(Date.UTC(2026,10,28-index)).toISOString(),opportunity_updated_at:new Date(Date.UTC(2026,10,28-index)).toISOString()
   }));
   const ok=data=>({success:true,data:clone(data)});
   async function request(method,endpoint){
@@ -19,8 +20,23 @@ export function createOpportunitiesPreviewStore({empty=false,failFirst=false,rea
       if(failed){failed=false;throw Error("Simulated list failure");}
       const search=(url.searchParams.get("search")||"").toLowerCase(),stage=url.searchParams.get("stage");
       const page=Number(url.searchParams.get("page")||1),limit=Number(url.searchParams.get("limit")||20);
-      const matches=records.filter(row=>row.opportunity_name.toLowerCase().includes(search)&&(!stage||row.opportunity_stage===stage));
-      return {...ok(matches.slice((page-1)*limit,page*limit)),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
+      const q=url.searchParams,ownerFilter=q.get("owner"),account=q.get("account"),from=q.get("closeFrom"),to=q.get("closeTo"),sort=q.get("sort")||"created_desc",discovery=q.get("discovery")==="1";
+      const matches=records.filter(row=>[row.opportunity_name,...(discovery?[row.opportunity_owner.user_name,...(!readOnly?[row.opportunity_account?.account_name]:[])]:[])].some(value=>String(value||"").toLowerCase().includes(search))&&
+        (!stage||(stage==="unset"?row.opportunity_stage===null:row.opportunity_stage===stage))&&
+        (!ownerFilter||row.opportunity_owner_fk===(ownerFilter==="me"?owner.user_id:ownerFilter))&&
+        (!account||(account==="unset"?row.opportunity_account_fk===null:row.opportunity_account_fk===account))&&
+        (!from||row.opportunity_close_date.slice(0,10)>=from)&&(!to||row.opportunity_close_date.slice(0,10)<=to));
+      const [field,direction]=({created_desc:["opportunity_created_at",-1],created_asc:["opportunity_created_at",1],name_asc:["opportunity_name",1],name_desc:["opportunity_name",-1],updated_desc:["opportunity_updated_at",-1],close_asc:["opportunity_close_date",1],close_desc:["opportunity_close_date",-1]})[sort]||["opportunity_created_at",-1];
+      matches.sort((a,b)=>direction*String(a[field]).localeCompare(String(b[field]))||a.opportunity_id.localeCompare(b.opportunity_id));
+      const selected=matches.slice((page-1)*limit,page*limit).map(row=>discovery&&readOnly?{...row,opportunity_account:null}:row);
+      return {...ok(selected),pagination:{totalRecords:matches.length,currentPage:page,totalPages:Math.ceil(matches.length/limit)}};
+    }
+    if(method==="GET"&&url.pathname==="/api/opportunities/filter-options"){
+      const kind=url.searchParams.get("kind"),search=(url.searchParams.get("search")||"").toLowerCase();
+      if(!["owner","account"].includes(kind)||kind==="account"&&readOnly)throw Error("Invalid filter kind");
+      const options=records.map(row=>kind==="owner"?{id:row.opportunity_owner_fk,label:row.opportunity_owner.user_name}:{id:row.opportunity_account_fk,label:row.opportunity_account?.account_name}).filter(item=>item.id&&item.label.toLowerCase().includes(search));
+      const unique=[...new Map(options.map(item=>[item.id,item])).values()].sort((a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id));
+      return {...ok(unique.slice(0,50)),hasMore:unique.length>50};
     }
     if(method==="GET"&&url.pathname==="/api/search")return ok([]);
     const id=/^\/api\/opportunities\/([^/]+)$/.exec(url.pathname)?.[1];
