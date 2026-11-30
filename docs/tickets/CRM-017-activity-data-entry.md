@@ -35,7 +35,7 @@ Frontend npm ci, npm run build, npm run lint (compare inherited findings), npm r
 
 ## Evidence and review
 - Baseline/implementation revision: 7f25af8b9e736fd977038a8966dfd56beefe73e2
-- Checks: new helper and browser tests authored; runtime verification pending.
+- Checks: Isolated Node v22.16.0 call helper tests 3/3 PASS. Exact reconstructed helper and test matched Git blob hashes b9e614e10020abc337f80c73471f647408249208 and a8852cde96ef60b304b173498ce71d62017c4457; imported requiredActivityFields function copied unchanged from committed contactMotionUtils.js (only required export reconstructed, not full module). No failing baseline run. Full build/lint/browser NOT RUN; fresh git ls-remote failed GitHub DNS resolution.
 - Acceptance evidence: dashboard call form now uses shared instant surface, exact linked contact selection, bounded search, retry, field validation, multiline notes, dirty dismissal guard and busy lock. Same POST /api/calls fields; no DNC mutation, follow-up or email delivery added. Production dashboard onSaved/onClose wiring unchanged. Development preview renders actual call form with existing synthetic contact API.
 - Independent review: Pending.
 - PR/integration evidence: Pending.

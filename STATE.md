@@ -17,7 +17,7 @@ User approved CRM-wide adaptive creation/data-entry modernization and requested 
 | [CRM-014](docs/tickets/CRM-014-project-create-edit.md) | IN_REVIEW | Project checks PASS at d731377; independent review pending |
 | [CRM-015](docs/tickets/CRM-015-campaign-create-edit.md) | IN_REVIEW | Campaign checks PASS; full browser 61/62 + contact rerun 5/5; root cause unconfirmed |
 | [CRM-016](docs/tickets/CRM-016-task-create-edit.md) | IN_REVIEW | Local build/lint, 3 task + 25 fixture + 3 focused browser PASS at 7f25af8; full regression pending |
-| [CRM-017](docs/tickets/CRM-017-activity-data-entry.md) | IN_PROGRESS | Dashboard call composer adapted; contact/campaign activity surfaces retained; checks pending |
+| [CRM-017](docs/tickets/CRM-017-activity-data-entry.md) | IN_PROGRESS | Dashboard call composer adapted; isolated helper 3/3 PASS; contact/campaign surfaces retained; runtime checks pending |
 | [CRM-018](docs/tickets/CRM-018-template-profile-data-entry.md) | BLOCKED | Wait for CRM-010 |
 | [CRM-019](docs/tickets/CRM-019-employee-invitation-access.md) | BLOCKED | Wait for CRM-010 |
 | [CRM-020](docs/tickets/CRM-020-platform-admin-forms.md) | BLOCKED | Wait for CRM-010 |
