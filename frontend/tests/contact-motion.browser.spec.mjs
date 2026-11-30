@@ -1024,3 +1024,46 @@ test("email preview handles rapid keyboard switches, actual viewport width and r
   await expect(dialog.getByLabel("Subject",{exact:true})).toHaveValue("New draft");
   await cancelActivity(page);
 });
+
+test("email preview fills the viewport while compose stays compact and mobile stays phone-width",async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto(url);
+  await openActivity(page,"Compose email");
+  const dialog=page.getByRole("dialog",{name:"Compose email"});
+  const compose=dialog.getByRole("button",{name:"Compose",exact:true});
+  const preview=dialog.getByRole("button",{name:"Preview",exact:true});
+  const send=dialog.getByRole("button",{name:"Send email",exact:true});
+  const template=dialog.getByRole("combobox",{name:"Email template",exact:true});
+  const initial=await dialog.boundingBox();
+  expect(initial.width).toBeLessThan(700);
+  await template.selectOption("preview-template");
+  await preview.click();
+  const frame=dialog.locator("iframe");
+  await expect(dialog.frameLocator("iframe").getByText("Thank you, Priya.")).toBeVisible();
+  expect(await dialog.boundingBox()).toEqual({x:0,y:0,width:1280,height:900});
+  const desktop=await frame.boundingBox();
+  expect(desktop.width).toBeGreaterThan(1100);
+  expect(desktop.height).toBeGreaterThan(400);
+  const documentBefore=await frame.getAttribute("srcdoc");
+  await dialog.getByRole("button",{name:"Mobile",exact:true}).click();
+  await expect(dialog.locator(".cw-email-envelope")).toHaveCSS("max-width","375px");
+  expect((await dialog.locator(".cw-email-envelope").boundingBox()).width).toBeLessThanOrEqual(375);
+  await expect(frame).toHaveAttribute("srcdoc",documentBefore);
+  await expect(frame).toHaveAttribute("sandbox","");
+  for(const viewport of [{width:390,height:844},{width:360,height:640},{width:844,height:390}]){
+    await page.setViewportSize(viewport);
+    expect(await dialog.boundingBox()).toEqual({x:0,y:0,...viewport});
+    const button=await send.boundingBox();
+    expect(button.y).toBeGreaterThanOrEqual(0);
+    expect(button.y+button.height).toBeLessThanOrEqual(viewport.height);
+    expect(button.x+button.width).toBeLessThanOrEqual(viewport.width);
+    expect(await dialog.locator(".cw-edit-scroll").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize({width:1280,height:900});
+  await compose.click();
+  await expect(compose).toBeFocused();
+  await expect(template).toHaveValue("preview-template");
+  expect((await dialog.boundingBox()).width).toBe(initial.width);
+  await cancelActivity(page);
+});
