@@ -35,7 +35,7 @@ Run frontend npm run lint:contact, npm run build, npm run test:contact-workspace
 ## Evidence and review
 - Baseline: ee9acfaa78c38a218c47c9b30b69916b7d8140d4
 - Checks: Node 22.16.0 isolated harness, node --test tests/contact-list.test.mjs: PASS (4/4). Both source and test git hash-object values matched committed blobs ae36fb9f43f6ac55e1e93c09a20470cde26bb844 and 6da5593d7e3d200aecd6c475e59c256068022b86. Full Vite build, lint, existing regression and browser checks: NOT RUN (local git cannot resolve github.com).
-- Acceptance evidence: Initial listing committed; development-only `/dev/contacts-preview` reuses the actual listing and V2 shell with 28 synthetic contacts and an in-memory API. Existing detail preview remains separate. Preview fixture and browser regression added; execution pending.
+- Acceptance evidence: Initial listing committed; development-only `/dev/contacts-preview` reuses the actual listing and V2 shell with 28 synthetic contacts and an in-memory API. Existing detail preview remains separate. Preview fixture and browser regression added; execution pending. User visual feedback: oversized checkboxes and redundant idle toolbar labels. Scoped reset of inherited global input padding/min-height, 16px checkbox with 36×44px label target, simpler search and header copy; responsive selection regression added, not run.
 - Independent review: Pending
 - PR/integration: Pending
 

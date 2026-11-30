@@ -26,7 +26,7 @@ const exportColumns = [
 function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current) ref.current.indeterminate = mixed; }, [mixed]);
-  return <input ref={ref} type="checkbox" className="cl-checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={onChange}/>;
+  return <label className="cl-checkbox-target" title={label}><input ref={ref} type="checkbox" className="cl-checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={onChange}/></label>;
 }
 
 function RowActions({ contact, canEdit, canDelete, disabled, onView, onEdit, onDelete }) {
@@ -196,7 +196,7 @@ export default function Contacts() {
   const columns = canDelete ? 8 : 7;
   return <section className="cl-page" aria-labelledby="cl-heading">
     <header className="cl-header">
-      <div><div className="cl-heading-line"><h1 id="cl-heading">Contacts</h1>{!loading && !error && <span className="cl-count">{totalRecords.toLocaleString()}</span>}</div><p>Manage customer relationships and outreach.</p></div>
+      <div><div className="cl-heading-line"><h1 id="cl-heading">Contacts</h1>{!loading && !error && <span className="cl-count">{totalRecords.toLocaleString()}</span>}</div></div>
       <div className="cl-header-actions">
         <button type="button" className="cl-button" disabled={loading || Boolean(error) || !contactsData.length || busy} onClick={() => exportCsv("contacts.csv", contactsData, exportColumns)} title="Export the current page"><Download size={17} aria-hidden="true"/> Export page</button>
         {canCreate && <button type="button" className="cl-button cl-primary" disabled={busy} onClick={newContact}><Plus size={18} aria-hidden="true"/> New contact</button>}
@@ -204,10 +204,10 @@ export default function Contacts() {
     </header>
     <div className="cl-panel">
       <div className="cl-toolbar">
-        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search contacts" placeholder="Search name, email, account or code…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" onClick={() => changeSearch("")}><X size={16}/></button>}</div>
+        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search contacts" placeholder="Search contacts…" value={searchTerm} onChange={event => changeSearch(event.target.value)}/>{searchTerm && <button type="button" className="cl-icon" aria-label="Clear search" onClick={() => changeSearch("")}><X size={16}/></button>}</div>
         <div className="cl-toolbar-right">
-          {canDelete && <label className="cl-select-page"><SelectionCheckbox label="Select all contacts on this page" checked={allSelected} mixed={selected.length > 0 && !allSelected} disabled={loading || busy || !contactsData.length} onChange={() => setSelection(allSelected ? [] : contactsData.map(c => c.contact_id))}/> Select page</label>}
-          {selected.length > 0 ? <><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" onClick={() => setSelection([])} disabled={busy}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={() => deleteContacts(selected)}><Trash2 size={16}/> Delete selected</button></> : <span className="cl-muted">All contacts</span>}
+          {canDelete && <SelectionCheckbox label="Select all contacts on this page" checked={allSelected} mixed={selected.length > 0 && !allSelected} disabled={loading || busy || !contactsData.length} onChange={() => setSelection(allSelected ? [] : contactsData.map(c => c.contact_id))}/>}
+          {selected.length > 0 ? <><span className="cl-selection-count" role="status">{selected.length} selected</span><button type="button" className="cl-button" onClick={() => setSelection([])} disabled={busy}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={() => deleteContacts(selected)}><Trash2 size={16}/> Delete selected</button></> : null}
         </div>
       </div>
       <div className="cl-table-wrap" aria-busy={loading}>

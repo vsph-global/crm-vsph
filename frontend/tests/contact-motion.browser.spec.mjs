@@ -577,3 +577,34 @@ test("populated contacts listing runs without login and paginates, searches and 
   await expect(page.getByRole("heading",{name:"Contacts",exact:true})).toBeVisible();
   expect(apiRequests).toEqual([]);
 });
+
+
+test("contact listing selection stays compact with an accessible hit target and contextual controls", async ({page}) => {
+  for (const width of [1440, 768, 360]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/dev/contacts-preview?clean=1");
+    await expect(page.getByText("Showing 1–20 of 28 contacts",{exact:true})).toBeVisible();
+    const all = page.getByRole("checkbox",{name:"Select all contacts on this page",exact:true});
+    const first = page.locator(".cl-table tbody").getByRole("checkbox").first();
+    for (const checkbox of [all,first]) {
+      await expect(checkbox).toHaveCSS("width","16px");
+      await expect(checkbox).toHaveCSS("height","16px");
+      await expect(checkbox).toHaveCSS("padding","0px");
+      await expect(checkbox.locator("..")).toHaveCSS("height","44px");
+    }
+    await expect(page.locator(".cl-toolbar").getByText("Select page",{exact:true})).toHaveCount(0);
+    await expect(page.locator(".cl-toolbar").getByText("All contacts",{exact:true})).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+    await first.focus();
+    await page.keyboard.press("Space");
+    await expect(first).toBeChecked();
+    await expect(all).toHaveJSProperty("indeterminate",true);
+    await expect(page.getByText("1 selected",{exact:true})).toBeVisible();
+    await all.check();
+    await expect(page.getByText("20 selected",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Clear",exact:true}).click();
+    await expect(first).not.toBeChecked();
+    await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+    await expect(page.getByRole("searchbox",{name:"Search contacts"})).toHaveCSS("border-top-width","0px");
+  }
+});
