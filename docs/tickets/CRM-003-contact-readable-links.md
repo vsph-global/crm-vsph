@@ -1,6 +1,6 @@
 # CRM-003 — Readable contact links
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: user-approved contact permalink improvement (2026-11-30)
 - Blocked by: None
 - Owner/session: ChatGPT implementation session
@@ -20,8 +20,8 @@ Canonical /v2/contacts/CON-000008 route; resolve exact unique contact code using
 Other module URLs, identifier generation, authorization policy changes, contacts-list redesign, deployment.
 
 ## Acceptance criteria
-- [ ] Contact list and adjacent record navigation use readable links; direct/reloaded URL resolves the correct contact.
-- [ ] Existing UUID deep links still work and canonicalize; tab changes and unsaved-draft protections remain intact.
+- [x] Contact list and adjacent record navigation use readable links; direct/reloaded URL resolves the correct contact (preview/browser evidence).
+- [x] Existing UUID deep links still work and canonicalize; tab changes and unsaved-draft protections remain intact (browser evidence).
 - [ ] Unknown, deleted, unauthorized or cross-tenant code cannot disclose a contact.
 - [ ] Existing contact tests and focused route regressions pass.
 
@@ -47,3 +47,6 @@ User requested authentication-free local visual review. Extended existing Vite-o
 
 ## Local verification and user review (2026-11-30)
 Developer logs at 4983dfc: scoped lint PASS, workspace 16/16 PASS, Vite build PASS (783.90 kB JS chunk warning), browser 21/21 PASS including picker/drop/remove/retry; Playwright installed with CI-pinned no-save/no-lock command. Prior backend 64 passed / 5 skipped (including isolated DB suite). Developer then pulled 3179771, started Vite and visually approved the preview with request for more attachment motion. Latest 3179771 route/fixture regressions not rerun in the provided output; no real delivery or DB integration verified.
+
+## Release review evidence (2026-11-30)
+Developer-reported at 43c827b (pull output confirms revision): scoped contact lint PASS, contact workspace 16/16 PASS, contact preview 14/14 PASS, Vite production build PASS (815.91 kB minified JS chunk warning), contact browser 23/23 PASS including canonical/legacy link and attachment motion regressions. Earlier developer-reported backend 64 passed, 5 skipped and contact motion unit 9/9 passed; no backend or motion utility changes since those checks. User accepted the preview and authorized PR preparation. Independent review and isolated DB regression remain pending; actual Resend inbox delivery not tested. Existing dashboard-release-validation PR workflow runs locked-dependency build, contact/browser regressions and full backend tests with isolated MySQL. No production database action or real email performed. Next: open upstream PR; require CI and review before merge/deployment.

@@ -6,8 +6,8 @@ Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md)
 
 ## Contact links and email attachments (feat/contact-links-email-attachments)
 
-- [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_PROGRESS; canonical contact-code route, UUID compatibility and tenant-scoped lookup.
-- [CRM-004](docs/tickets/CRM-004-contact-email-attachments.md) — IN_PROGRESS; transient local attachments through existing Resend transport.
+- [CRM-003](docs/tickets/CRM-003-contact-readable-links.md) — IN_REVIEW; canonical contact-code route, UUID compatibility and tenant-scoped lookup.
+- [CRM-004](docs/tickets/CRM-004-contact-email-attachments.md) — IN_REVIEW; transient local attachments through existing Resend transport.
 - Base: upstream and fork main `b375a29` after fast-forward. User authorized both slices; no dependencies between them, shared feature branch requested.
 - Application source implemented on the feature branch; 5/5 isolated attachment validation tests passed (four source/test blob hashes matched remote). Readable-route DB, mocked transport, full build/lint/browser suites and independent review pending. Checkout blocked in the sandbox by GitHub DNS resolution.
 - Next action: fetch feature branch locally, run applicable regression gates, inspect rendered behavior and record review evidence. No production email, DB write or deployment.
@@ -66,3 +66,5 @@ Developer-reported at 4cfeb29: scoped contact lint PASS, contact workspace 16/16
 Contact preview follow-up: existing development-only contact preview extended for code routes, list navigation, legacy UUID demonstration, simulated attachment validation; shared layout now recognizes code paths. User can run frontend npm run dev and open /dev/contact-preview?contact_code=CON-000003. No authentication or backend required. New tests authored; runtime verification pending.
 
 Developer-reported at 4983dfc: lint PASS, workspace 16/16 PASS, Vite build PASS (chunk warning), browser 21/21 PASS. User visually approved 3179771 preview and requested attachment microinteractions; implemented scoped CSS motion, accessible feedback, immediate removal, and a focused browser regression on same branch. Latest full checks, DB integration, independent review and actual email delivery remain unverified. No live send performed.
+
+At 43c827b developer reports scoped lint, 16/16 workspace, 14/14 preview, production build and 23/23 browser tests PASS; previous backend 64 pass/5 skip and motion 9/9 pass. User accepted preview. Both tickets IN_REVIEW; open upstream PR, await existing PR CI (isolated MySQL and locked build) and independent review. No live email or deployment performed.

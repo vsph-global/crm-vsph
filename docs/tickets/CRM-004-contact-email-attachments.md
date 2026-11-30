@@ -1,6 +1,6 @@
 # CRM-004 — Contact email attachments
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: user-approved contact email composer attachments (2026-11-30)
 - Blocked by: None
 - Owner/session: ChatGPT implementation session
@@ -53,3 +53,6 @@ Developer logs at 4983dfc: scoped lint PASS, workspace 16/16 PASS, Vite build PA
 
 ## Attachment microinteraction follow-up
 User authorized scoped polish on the same branch. Added interruptible drag-state icon and copy, bounded storage-capacity meter (not an upload progress indicator), stable row IDs, short entry/exit transitions, immediate draft removal independent of exit animation, accessible status announcements and focus restoration; reduced-motion bypasses movement. No provider, schema, permission, attachment limits, dependencies or API changes. Motion skill references: better-motion and animation-performance; verification-before-completion. Official Resend email API supports inline base64; provider dashboard may retain attachments. Latest lint/build/browser regression not executed in connector; independent review and isolated DB checks pending.
+
+## Release review evidence (2026-11-30)
+Developer-reported at 43c827b (pull output confirms revision): scoped contact lint PASS, contact workspace 16/16 PASS, contact preview 14/14 PASS, Vite production build PASS (815.91 kB minified JS chunk warning), contact browser 23/23 PASS including canonical/legacy link and attachment motion regressions. Earlier developer-reported backend 64 passed, 5 skipped and contact motion unit 9/9 passed; no backend or motion utility changes since those checks. User accepted the preview and authorized PR preparation. Independent review and isolated DB regression remain pending; actual Resend inbox delivery not tested. Existing dashboard-release-validation PR workflow runs locked-dependency build, contact/browser regressions and full backend tests with isolated MySQL. No production database action or real email performed. Next: open upstream PR; require CI and review before merge/deployment.
