@@ -9,6 +9,8 @@ import AddTaskModal from "./modals/AddTaskModal";
 import Breadcrumbs from "./ui/Breadcrumbs";
 import { canDoAction, canManageOrganization, currentOrgRole } from "../utils/modules";
 import toast from "react-hot-toast";
+import { readSessionValue } from "../utils/session.js";
+import { taskEditable } from "./task/taskWorkspace.mjs";
 
 const PRIORITY_COLORS = {
   HIGH: "bg-rose-50 text-rose-700 border-rose-100",
@@ -35,10 +37,10 @@ const statusLabel = (status) =>
   (status || "TODO").replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
 const TaskDetailView = ({ isOpen, onClose, taskId, onChanged, onDeleted }) => {
-  const currentUserId = localStorage.getItem("vsph_user_id");
-  const canEdit = canDoAction("TASKS", "EDIT");
-  const canManage = canManageOrganization();
-  const canDelete = canDoAction("TASKS", "DELETE");
+  const currentUserId = readSessionValue("vsph_user_id");
+  const editGrant = canDoAction("TASKS", "EDIT");
+  const manageGrant = canManageOrganization();
+  const canDelete = currentOrgRole() !== "EMPLOYEE" && canDoAction("TASKS", "DELETE");
 
   const [taskData, setTaskData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -80,6 +82,8 @@ const TaskDetailView = ({ isOpen, onClose, taskId, onChanged, onDeleted }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, taskId]);
 
+  const canEdit = editGrant && Boolean(taskData) && taskEditable(currentOrgRole(), currentUserId, taskData);
+  const canManage = manageGrant && canEdit;
   if (!isOpen) return null;
 
   // Only show moves the current user can actually make; admins may set any.

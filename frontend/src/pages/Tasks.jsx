@@ -1,365 +1,171 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Plus, Search, Edit2, Loader2, Trash2, ListChecks,
-} from "lucide-react";
-import Button from "../components/ui/Button";
-import PageHeader from "../components/ui/PageHeader";
-import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv";
-import { canDoAction, currentOrgRole } from "../utils/modules";
-import AddTaskModal from "../components/modals/AddTaskModal";
-import TaskDetailView from "../components/TaskDetailView";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Download, Edit2, Flag, ListChecks, Plus, Search, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { api } from "../utils/api.js";
+import { exportCsv } from "../utils/csv.js";
+import { canDoAction, currentOrgRole } from "../utils/modules.js";
+import { readSessionValue } from "../utils/session.js";
+import AddTaskModal from "../components/modals/AddTaskModal.jsx";
+import TaskDetailView from "../components/TaskDetailView.jsx";
+import { TASK_GROUPS, dayBounds, taskGroup, taskLabel, dueLabel, taskEditable, canComplete, safeTaskCell } from "../components/task/taskWorkspace.mjs";
+import "./tasksWorkspace.css";
 
-const PRIORITY_COLORS = {
-  HIGH: "bg-rose-50 text-rose-700 border-rose-100",
-  NORMAL: "bg-vsph-grey text-vsph-navy border-slate-200",
-  LOW: "bg-emerald-50 text-emerald-700 border-emerald-100",
-};
+const LIMIT = 20;
+const metrics = [["active","Open"],["dueToday","Due today"],["overdue","Overdue"],["completedToday","Completed today"]];
+const emptyFilters = { search: "", status: "", priority: "", deadline: "", sort: "due_asc" };
+const exportColumns = [
+  ["Subject", t=>t.task_subject], ["Status",t=>taskLabel(t.task_status)], ["Priority",t=>taskLabel(t.task_priority)],
+  ["Progress",t=>t.task_progress], ["Due date",t=>t.task_due_date], ["Assigned to",t=>t.user?.user_name],
+].map(([label, value])=>({ label, value: row=>safeTaskCell(value(row)) }));
 
-const STATUS_COLORS = {
-  TODO: "bg-slate-100 text-slate-600 border-slate-200",
-  IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-100",
-  BLOCKED: "bg-amber-50 text-amber-700 border-amber-100",
-  COMPLETED: "bg-emerald-50 text-emerald-700 border-emerald-100",
-};
-
-const statusLabel = (status) =>
-  (status || "TODO").replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
-
-const label = (value) =>
-  (value || "-").replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
-
-const Tasks = () => {
-  const [searchParams] = useSearchParams();
-  const assignedTo = searchParams.get("assigned_to") || "";
-  const canCreate = canDoAction("TASKS", "CREATE");
-  const canEdit = canDoAction("TASKS", "EDIT");
-  const canManageTasks = canEdit && currentOrgRole() !== "EMPLOYEE";
-  const canDelete = canManageTasks;
-
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectAll, setSelectAll] = useState(false);
-  const [selectedRows, setSelectedRows] = useState([]);
-  const [tasksData, setTasksData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [limit] = useState(20);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [taskToEdit, setTaskToEdit] = useState(null);
-  const [viewTaskId, setViewTaskId] = useState(null);
-
-  useEffect(() => {
-    const taskId = searchParams.get("task_id");
-    if (taskId) setViewTaskId(taskId);
-  }, [searchParams]);
-
-  useEffect(() => {
-    const t = setTimeout(() => fetchTasks(), 300);
-    return () => clearTimeout(t);
-  }, [searchTerm, currentPage, assignedTo]);
-
-  const fetchTasks = async () => {
-    try {
-      setLoading(true);
-      const query = `?page=${currentPage}&limit=${limit}${
-        searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : ""
-      }${assignedTo ? `&assigned_to=${encodeURIComponent(assignedTo)}` : ""}`;
-      const response = await api.get(`/api/tasks${query}`);
-      if (response.success) {
-        setTasksData(response.data);
-        setTotalRecords(response.pagination.totalRecords || response.data.length);
-      }
-    } catch (error) {
-      console.error("Failed to fetch tasks", error);
-      toast.error("Failed to load tasks");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const toggleSelectAll = () => {
-    if (selectAll) {
-      setSelectedRows([]);
-      setSelectAll(false);
-    } else {
-      setSelectedRows(tasksData.map((t) => t.task_id));
-      setSelectAll(true);
-    }
-  };
-
-  const toggleRow = (id) => {
-    if (selectedRows.includes(id)) {
-      setSelectedRows(selectedRows.filter((r) => r !== id));
-      setSelectAll(false);
-    } else {
-      const next = [...selectedRows, id];
-      setSelectedRows(next);
-      if (next.length === tasksData.length) setSelectAll(true);
-    }
-  };
-
-  const handleDelete = async (task) => {
-    if (!window.confirm(`Delete task "${task.task_subject || "Untitled"}"?`)) return;
-    const res = await api.delete(`/api/tasks/${task.task_id}`);
-    if (res.success !== false) {
-      toast.success("Task deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchTasks();
-    } else {
-      toast.error(res.message || "Could not delete task");
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    if (!window.confirm(`Delete ${selectedRows.length} selected task(s)?`)) return;
-    const results = await Promise.all(selectedRows.map((id) => api.delete(`/api/tasks/${id}`)));
-    if (results.every((res) => res.success)) {
-      toast.success("Tasks deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchTasks();
-    } else {
-      toast.error("Some tasks could not be deleted");
-      fetchTasks();
-    }
-  };
-
-  const priorityBadge = (priority) => {
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${PRIORITY_COLORS[priority] || PRIORITY_COLORS.NORMAL}`}>
-        {label(priority)}
-      </span>
-    );
-  };
-
-  return (
-    <div className="flex flex-col h-full bg-page-bg animate-fade-in relative overflow-hidden">
-      <PageHeader
-        title="Tasks"
-        description="Manage your to-dos and follow-ups"
-        exportData={{
-          filename: "tasks.csv",
-          onExport: () =>
-            exportCsv("tasks.csv", tasksData, [
-              { label: "Subject", value: (row) => row.task_subject },
-              { label: "Priority", value: (row) => row.task_priority },
-              { label: "Due date", value: (row) => row.task_due_date && new Date(row.task_due_date).toLocaleDateString() },
-              { label: "Assigned to", value: (row) => row.user?.user_name },
-            ]),
-        }}
-        primaryAction={{
-          label: "New task",
-          icon: <Plus size={16} />,
-          onClick: () => setIsAddModalOpen(true),
-          disabled: !canCreate,
-          title: canCreate ? "Create a task" : "You do not have create access",
-        }}
-      />
-      <div className="px-8 py-4 border-b border-border surface flex items-center justify-between shrink-0">
-        <div className="relative w-80">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-            <Search size={18} className="text-slate-400" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search tasks&hellip;"
-            className="w-full pl-10 pr-4 py-2.5 border border-border rounded-lg text-sm focus:ring-2 focus:ring-vsph-core-blue focus:border-vsph-core-blue"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          {canDelete && selectedRows.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleBulkDelete}
-              className="gap-2 font-semibold text-danger border border-rose-100 hover:bg-rose-50"
-            >
-              <Trash2 size={16} /> Delete selected ({selectedRows.length})
-            </Button>
-          )}
-        </div>
-      </div>
-      <div className="flex-1 p-8 overflow-hidden flex flex-col">
-        <div className="card flex-1 flex flex-col overflow-hidden">
-          <div className="overflow-auto flex-1">
-            <div className="table-container">
-              <table className="table-modern" style={{ tableLayout: "fixed" }}>
-                <thead className="sticky top-0 z-10">
-                  <tr>
-                    <th className="w-10 min-w-[44px] max-w-[44px] text-center z-10">
-                      {canDelete && (
-                        <input
-                          type="checkbox"
-                          className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                          checked={selectAll}
-                          onChange={toggleSelectAll}
-                        />
-                      )}
-                    </th>
-                    <th className="w-80 min-w-[220px]">Subject</th>
-                    <th className="w-36 min-w-[120px]">Status</th>
-                    <th className="w-32 min-w-[100px]">Priority</th>
-                    <th className="w-40 min-w-[140px]">Progress</th>
-                    <th className="w-40 min-w-[130px]">Due Date</th>
-                    <th className="w-44 min-w-[140px]">Assigned to</th>
-                    <th className="w-24 min-w-[96px] text-center sticky right-0 shadow-[-1px_0_0_rgba(0,0,0,0.05)] z-10">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-surface">
-                  {loading ? (
-                    <tr>
-                      <td colSpan="8" className="py-24 text-center text-secondary">
-                        <div className="flex flex-col items-center justify-center gap-3">
-                          <Loader2 className="animate-spin text-vsph-core-blue" size={28} />
-                          <p className="text-sm font-medium">Loading tasks&hellip;</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : tasksData.length === 0 ? (
-                    <tr>
-                      <td colSpan="8" className="py-24 text-center text-secondary font-medium">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <ListChecks size={48} className="text-slate-200 mx-auto" />
-                          <p>No tasks found.</p>
-                          <button
-                            onClick={() => setIsAddModalOpen(true)}
-                            className="mt-3 text-xs font-semibold text-vsph-core-blue hover:underline"
-                          >
-                            Add your first task
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    tasksData.map((task) => (
-                      <tr
-                        key={task.task_id}
-                        className={`hover:bg-vsph-light-blue/20 group cursor-pointer transition-colors ${selectedRows.includes(task.task_id) ? "bg-vsph-light-blue/30" : ""}`}
-                      >
-                        <td className="border-b border-border px-6 py-4 text-center">
-                          {canDelete && (
-                            <input
-                              type="checkbox"
-                              className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                              checked={selectedRows.includes(task.task_id)}
-                              onChange={(e) => { e.stopPropagation(); toggleRow(task.task_id); }}
-                            />
-                          )}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 font-medium text-sidebar hover:underline cursor-pointer truncate group-hover:text-vsph-core-blue"
-                          onClick={(e) => { e.stopPropagation(); setViewTaskId(task.task_id); }}
-                        >
-                          {task.task_subject || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4">
-                          <span className={`px-2 py-1 rounded text-xs font-medium border ${STATUS_COLORS[task.task_status] || STATUS_COLORS.TODO}`}>
-                            {statusLabel(task.task_status)}
-                          </span>
-                        </td>
-                        <td className="border-b border-border px-6 py-4">
-                          {task.task_priority ? (
-                            <span className={`px-2 py-1 rounded text-xs font-medium ${PRIORITY_COLORS[task.task_priority] || "bg-vsph-grey text-slate-600"}`}>
-                              {task.task_priority?.replace(/_/g, " ") || "-"}
-                            </span>
-                          ) : (
-                            "-"
-                          )}
-                        </td>
-                        <td className="border-b border-border px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <div className="h-1.5 w-20 rounded-full bg-slate-200 overflow-hidden">
-                              <div className="h-full rounded-full bg-vsph-core-blue" style={{ width: `${task.task_progress || 0}%` }} />
-                            </div>
-                            <span className="text-xs font-semibold text-slate-600">{task.task_progress || 0}%</span>
-                          </div>
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {task.task_due_date ? new Date(task.task_due_date).toLocaleDateString() : "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {task.user?.user_name || "-"}
-                        </td>
-                        <td className={`px-6 py-4 text-center sticky right-0 group-hover:bg-vsph-light-blue/20 shadow-[-1px_0_0_rgba(0,0,0,0.05)] ${selectedRows.includes(task.task_id) ? "bg-vsph-light-blue/30" : "bg-surface"}`}>
-                          <div className="flex items-center justify-center gap-2 opacity-70 group-hover:opacity-100 transition-opacity">
-                            {canManageTasks && (
-                              <button
-                                className="btn-icon"
-                                title="Edit"
-                                aria-label={"Edit "+(task.task_subject||"task")}
-                                onClick={(e) => { e.stopPropagation(); setTaskToEdit(task); setIsAddModalOpen(true); }}
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                            )}
-                            {canDelete && (
-                              <button
-                                className="p-2 rounded text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                                title="Delete"
-                                onClick={(e) => { e.stopPropagation(); handleDelete(task); }}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="px-8 py-4 border-t border-border surface flex items-center justify-between shrink-0">
-            <span className="text-xs text-secondary font-medium">
-              Showing {totalRecords === 0 ? 0 : (currentPage - 1) * limit + 1} to{" "}
-              {Math.min(currentPage * limit, totalRecords)} of {totalRecords} records
-            </span>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage * limit >= totalRecords}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <AddTaskModal
-        isOpen={isAddModalOpen}
-        onClose={() => { setIsAddModalOpen(false); setTaskToEdit(null); }}
-        onSuccess={fetchTasks}
-        taskToEdit={taskToEdit}
-      />
-      {viewTaskId && (
-        <TaskDetailView
-          isOpen={!!viewTaskId}
-          onClose={() => setViewTaskId(null)}
-          taskId={viewTaskId}
-          onChanged={fetchTasks}
-          onDeleted={fetchTasks}
-        />
-      )}
+function Filter({label, value, onChange, options}) {
+  return <label className="tw-filter"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>
+    {options.map(([key,text])=><option key={key} value={key}>{text}</option>)}
+  </select></label>;
+}
+function TaskRow({task, role, actor, editGrant, deleteGrant, checked, busy, onSelect, onComplete, onView, onEdit, onDelete}) {
+  const editable=editGrant&&taskEditable(role,actor,task);
+  const completed=task.task_status==="COMPLETED";
+  const complete=editGrant&&canComplete(role,actor,task);
+  return <div className="tw-task" data-selected={checked||undefined}>
+    <div className="tw-task-main">
+      {deleteGrant&&<label className="tw-select"><input type="checkbox" checked={checked} disabled={busy} aria-label={"Select "+(task.task_subject||"task")} onChange={onSelect}/></label>}
+      <button type="button" className="tw-complete" data-complete={completed} disabled={!complete||busy} aria-label={completed?"Completed: "+task.task_subject:"Complete "+task.task_subject} title={completed?"Completed":complete?"Mark complete":"Completion not available for this task"} onClick={onComplete}><span>{completed&&<Check size={14}/>}</span></button>
+      <div className="tw-task-name"><button type="button" className="tw-title" onClick={onView}>{task.task_subject||"Untitled task"}</button>
+        {task.task_description&&<span className="tw-description">{task.task_description}</span>}</div>
     </div>
-  );
-};
+    <div className="tw-cell"><span className="tw-mobile-label">Status</span><span className="tw-status" data-status={task.task_status}><span className="tw-dot"/>{taskLabel(task.task_status)}</span></div>
+    <div className="tw-cell"><span className="tw-mobile-label">Priority</span><span className="tw-priority" data-priority={task.task_priority}><Flag size={13}/>{taskLabel(task.task_priority)}</span></div>
+    <div className="tw-cell tw-progress"><span className="tw-mobile-label">Progress</span>{completed?<span>Done</span>:<><progress max="100" value={Number(task.task_progress)||0}/><span>{Number(task.task_progress)||0}%</span></>}</div>
+    <div className="tw-cell tw-due"><span className="tw-mobile-label">Due</span>{dueLabel(task.task_due_date)}</div>
+    <div className="tw-cell tw-assignee"><span className="tw-mobile-label">Assigned to</span><span className="tw-avatar" aria-hidden="true">{task.user?.user_name?.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"—"}</span><span>{task.user?.user_name||"Unassigned"}</span></div>
+    <div className="tw-actions">
+      {editable&&role!=="EMPLOYEE"&&<button className="tw-icon" type="button" aria-label={"Edit "+task.task_subject} disabled={busy} onClick={onEdit}><Edit2 size={16}/></button>}
+      {deleteGrant&&<button className="tw-icon tw-danger" type="button" aria-label={"Delete "+task.task_subject} disabled={busy} onClick={onDelete}><Trash2 size={16}/></button>}
+    </div>
+  </div>;
+}
 
-export default Tasks;
+export default function Tasks() {
+  const role=currentOrgRole(), actor=readSessionValue("vsph_user_id");
+  const employee=role==="EMPLOYEE";
+  const canCreate=canDoAction("TASKS","CREATE"), canEdit=canDoAction("TASKS","EDIT"), canDelete=!employee&&canDoAction("TASKS","DELETE");
+  const [params,setParams]=useSearchParams();
+  const assigned=employee?"":params.get("assigned_to")||"";
+  const scope=employee?"mine":params.get("scope")==="mine"?"mine":"all";
+  const taskId=params.get("task_id");
+  const [filters,setFilters]=useState(emptyFilters);
+  const [page,setPage]=useState(1),[revision,setRevision]=useState(0);
+  const [result,setResult]=useState(null),[selection,setSelection]=useState({key:"",ids:[]});
+  const [collapsed,setCollapsed]=useState({}),[composer,setComposer]=useState(null),[busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const [assignees,setAssignees]=useState(null);
+  const key=JSON.stringify([scope,assigned,filters,page,revision]);
+  const ready=result?.key===key;
+  const data=ready?result.data:null;
+  const error=ready?result.error:"";
+  const rows=data?.data||[];
+  const selected=selection.key===key?selection.ids:[];
+  useEffect(()=>{
+    if(employee)return;
+    let active=true;
+    api.get("/api/users?limit=100").then(res=>{
+      if(!res.success||!Array.isArray(res.data))throw new Error("Assignees unavailable");
+      if(active)setAssignees(res.data);
+    }).catch(()=>{if(active)setAssignees([]);});
+    return ()=>{active=false;};
+  },[employee]);
+  useEffect(()=>{
+    let active=true;
+    const timer=setTimeout(async()=>{
+      try{
+        const query=new URLSearchParams({workspace:"1",scope,page:String(page),limit:String(LIMIT),...dayBounds(),...filters});
+        if(assigned&&scope==="all")query.set("assigned_to",assigned);
+        const res=await api.get("/api/tasks?"+query);
+        if(!res.success||!Array.isArray(res.data)||!res.pagination||!res.summary)throw Error(res.message||"Invalid task response");
+        if(active){
+          if(page>1&&page>Math.max(1,res.pagination.totalPages)){setPage(Math.max(1,res.pagination.totalPages));return;}
+          setResult({key,data:res,error:""});
+        }
+      }catch(err){if(active)setResult({key,data:null,error:err.message||"Could not load tasks."});}
+    },250);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[key,scope,assigned,filters,page]);
+  const refresh=()=>setRevision(n=>n+1);
+  const change=(name,value)=>{setFilters(old=>({...old,[name]:value}));setPage(1);};
+  const changeParams=(update)=>{const next=new URLSearchParams(params);update(next);setParams(next);};
+  const changeScope=value=>{setPage(1);changeParams(next=>{next.set("scope",value);next.delete("assigned_to");});};
+  const changeAssignee=value=>{setPage(1);changeParams(next=>{if(value)next.set("assigned_to",value);else next.delete("assigned_to");next.set("scope","all");});};
+  const open=id=>changeParams(next=>next.set("task_id",id));
+  const close=()=>changeParams(next=>next.delete("task_id"));
+  const select=id=>setSelection({key,ids:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
+  const reset=()=>{setFilters(emptyFilters);setPage(1);changeParams(next=>next.delete("assigned_to"));};
+  async function completeTask(task){
+    if(lock.current||!canEdit||!canComplete(role,actor,task))return;
+    lock.current=true;setBusy(true);
+    try{
+      const res=await api.patch("/api/tasks/"+encodeURIComponent(task.task_id),{task_status:"COMPLETED",task_progress:100});
+      if(!res.success)throw Error(res.message||"Could not complete task");
+      toast.success("Task completed");refresh();
+    }catch(err){toast.error(err.message||"Could not complete task");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function remove(ids){
+    if(lock.current||!canDelete||!ids.length||!window.confirm("Delete "+ids.length+" task"+(ids.length===1?"":"s")+"?"))return;
+    lock.current=true;setBusy(true);
+    const failed=[];
+    for(const id of ids){
+      try{const res=await api.delete("/api/tasks/"+encodeURIComponent(id));if(!res.success)throw Error("Delete failed");}
+      catch{failed.push(id);}
+    }
+    const count=ids.length-failed.length;
+    if(count)toast.success(count+" task"+(count===1?"":"s")+" deleted");
+    if(failed.length)toast.error(failed.length+" task"+(failed.length===1?"":"s")+" could not be deleted. Refresh and retry.");
+    setSelection({key,ids:failed});refresh();lock.current=false;setBusy(false);
+  }
+  const groups=TASK_GROUPS.map(([id,label])=>({id,label,rows:rows.filter(t=>taskGroup(t,data?.asOf,data?.dayEnd)===id)}));
+  const total=data?.pagination.totalRecords??0;
+  const allSelected=rows.length>0&&selected.length===rows.length;
+  return <section className="tw-page" aria-label="Tasks workspace">
+    <header className="tw-header">
+      <div><h1>Tasks</h1><p>Plan work, follow up and stay on track.</p></div>
+      <div className="tw-header-actions">
+        <button type="button" className="tw-button" disabled={!rows.length||busy} onClick={()=>exportCsv("tasks-current-page.csv",rows,exportColumns)}><Download size={16}/> Export page</button>
+        {canCreate&&<button type="button" className="tw-button tw-primary" onClick={()=>setComposer({})}><Plus size={18}/> New task</button>}
+      </div>
+    </header>
+    <nav className="tw-tabs" aria-label="Task scope">
+      {!employee&&<button type="button" aria-pressed={scope==="all"} onClick={()=>changeScope("all")}>All tasks</button>}
+      <button type="button" aria-pressed={scope==="mine"} onClick={()=>changeScope("mine")}>My tasks</button>
+    </nav>
+    <div className="tw-metrics" aria-label="Task summary">
+      {metrics.map(([id,label])=><div key={id} className="tw-metric" data-metric={id}><span>{label}</span><strong>{data?data.summary[id]:"—"}</strong></div>)}
+    </div>
+    <div className="tw-tools">
+      <label className="tw-search"><Search size={17}/><input type="search" aria-label="Search tasks" placeholder="Search tasks…" maxLength={200} value={filters.search} onChange={e=>change("search",e.target.value)}/></label>
+      <Filter label="Deadline" value={filters.deadline} onChange={v=>change("deadline",v)} options={[["","All deadlines"],...TASK_GROUPS]}/>
+      <Filter label="Status" value={filters.status} onChange={v=>change("status",v)} options={[["","All statuses"],...["TODO","IN_PROGRESS","BLOCKED","COMPLETED"].map(v=>[v,taskLabel(v)])]}/>
+      <Filter label="Priority" value={filters.priority} onChange={v=>change("priority",v)} options={[["","All priorities"],...["HIGH","NORMAL","LOW"].map(v=>[v,taskLabel(v)])]}/>
+      {!employee&&scope==="all"&&<Filter label="Assignee" value={assigned} onChange={changeAssignee} options={[["","Everyone"],...(assigned&&!assignees?.some(u=>u.user_id===assigned)?[[assigned,"Selected assignee"]]:[]),...(assignees||[]).map(u=>[u.user_id,u.user_name||"Unnamed user"])]}/>}
+      <Filter label="Sort" value={filters.sort} onChange={v=>change("sort",v)} options={[["due_asc","Due soonest"],["due_desc","Due latest"],["created_desc","Newest"],["created_asc","Oldest"],["subject_asc","Subject A–Z"]]}/>
+      <button type="button" className="tw-text-button" onClick={reset}>Reset filters</button>
+    </div>
+    <div className="tw-listbar">
+      <span><ListChecks size={16}/> List <span className="tw-muted">{data?total+" tasks":""}</span></span>
+      {canDelete&&rows.length>0&&<div className="tw-bulk"><label><input type="checkbox" checked={allSelected} disabled={busy} onChange={()=>setSelection({key,ids:allSelected?[]:rows.map(t=>t.task_id)})}/> Select page</label>{selected.length>0&&<button type="button" className="tw-button tw-danger" disabled={busy} onClick={()=>remove(selected)}><Trash2 size={15}/> Delete {selected.length}</button>}</div>}
+    </div>
+    <div className="tw-list" aria-busy={!ready}>
+      {!ready?<div className="tw-skeletons" role="status" aria-label="Loading tasks">{Array.from({length:5},(_,i)=><div key={i}/>)}</div>:error?<div className="tw-state" role="alert"><AlertCircle size={24}/><strong>Couldn't load tasks</strong><span>{error}</span><button className="tw-button" onClick={refresh}>Retry</button></div>:rows.length===0?<div className="tw-state"><ListChecks size={28}/><strong>No tasks found</strong><span>{Object.values(filters).some((v,i)=>i<4&&v)||assigned?"Try changing your filters.":"You're all caught up."}</span>{canCreate&&<button className="tw-button tw-primary" onClick={()=>setComposer({})}><Plus size={16}/> New task</button>}</div>:<>
+        <div className="tw-column-head"><span>Task</span><span>Status</span><span>Priority</span><span>Progress</span><span>Due date</span><span>Assigned to</span><span>Actions</span></div>
+        {groups.filter(group=>group.rows.length).map(group=><section key={group.id} className="tw-group" data-group={group.id}>
+          <button type="button" className="tw-group-head" aria-expanded={!collapsed[group.id]} onClick={()=>setCollapsed(old=>({...old,[group.id]:!old[group.id]}))}><ChevronRight size={15} className={!collapsed[group.id]?"tw-expanded":""}/><strong>{group.label}</strong><span>{group.rows.length}</span></button>
+          {!collapsed[group.id]&&group.rows.map(task=><TaskRow key={task.task_id} task={task} actor={actor} role={role} editGrant={canEdit} deleteGrant={canDelete} checked={selected.includes(task.task_id)} busy={busy} onSelect={()=>select(task.task_id)} onComplete={()=>completeTask(task)} onView={()=>open(task.task_id)} onEdit={()=>setComposer({task})} onDelete={()=>remove([task.task_id])}/>)}
+        </section>)}
+      </>}
+    </div>
+    {data&&<footer className="tw-footer"><span>Showing {total?((page-1)*LIMIT+1):0}–{Math.min(page*LIMIT,total)} of {total} · Groups on this page</span><div><button className="tw-button" type="button" disabled={page===1||busy} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={16}/> Previous</button><button className="tw-button" type="button" disabled={page>=data.pagination.totalPages||busy} onClick={()=>setPage(p=>p+1)}>Next <ChevronRight size={16}/></button></div></footer>}
+    <AddTaskModal isOpen={Boolean(composer)} taskToEdit={composer?.task||null} onClose={()=>setComposer(null)} onSuccess={refresh}/>
+    {taskId&&<TaskDetailView key={taskId} isOpen taskId={taskId} onClose={close} onChanged={refresh} onDeleted={refresh}/>}
+  </section>;
+}
