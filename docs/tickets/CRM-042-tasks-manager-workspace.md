@@ -1,10 +1,10 @@
 # CRM-042 — Managerial task management
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Tasks workspace](../tasks-redesign.md)
-- Blocked by: CRM-039, CRM-040 and CRM-041 verified and accepted
-- Owner/session: Unassigned
-- Branch/base revision: feat/tasks-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
+- Blocked by: None for implementation; maintainer explicitly authorized progression after CRM-041 green CI. Release review pending.
+- Owner/session: Tasks redesign implementation session
+- Branch/base revision: feat/tasks-redesign / a7843b7a560da134572b18d8a85fee28279521da
 - Risk: High (aggregation and bulk mutation)
 
 ## Objective
@@ -31,12 +31,14 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN (planning checkpoint; local git DNS unavailable)
-- Acceptance evidence: Pending
+- Baseline CRM-041 CI 46603852507: SUCCESS. Source checkpoints 19e3560 and de17ab5; integrated CI pending. Local full checkout previously blocked by DNS.
+- Source: organization-manager-only GET /api/tasks/workload, explicit tenant scope, bounded member pagination, name search, database status/deadline groups across all tasks, zero-task and inactive members, unassigned active count and drilldown. Organization totals include historical assignments, member table excludes deleted users. Overdue/status drilldowns use existing list/board filters. No ranking, score or new schema.
+- Current list page only (max 20), role-aware selection; bulk reassignment, priority, status and deletion reuse per-task API and expected revision, preserve individual failure outcomes and visible failed selection, no optimistic success. Admin source-assignee guard closes pre-existing reassignment bypass and protects manager-owned deletion. Target completion remains enforced. CSV export is explicit current task/member page, safeTaskCell neutralizes formula prefixes; no XLSX dependency added.
+- Added unit, isolated HTTP and Playwright coverage for workload scope, cross-page counts, unassigned, stale revisions, hierarchy, partial failures, drilldown, mobile and export. New CI, local runtime and independent review pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work: Wait for dependencies and explicit authorization.
-- Next authorized action: None until approved.
+- Remaining work: Verify CI, local/visual acceptance for CRM-041/042 and independent integrated release review; reconcile upstream Campaigns changes, plan migration/deployment separately.
+- Next authorized action: Verify CRM-042 only; CRM-043 remains deferred. No merge or deployment authorization.
 - Updated: 2026-12-01

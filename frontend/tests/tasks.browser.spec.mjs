@@ -176,3 +176,50 @@ test("employee uses starter, records target and completes explicitly",async({pag
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button",{name:"Completed: Send 20 outreach messages"})).toBeVisible();
 });
+
+test("manager workload counts all tasks and drilldown reuses filtered list and board",async({page})=>{
+  await page.goto("/dev/tasks-preview?clean=1&view=workload");
+  await expect(page.getByRole("heading",{name:"Team workload"})).toBeVisible();
+  const maya=page.getByRole("row").filter({hasText:"Maya Rao"});
+  await expect(maya.getByRole("button",{name:"Maya Rao active: 14",exact:true})).toBeVisible();
+  await expect(maya.getByRole("button",{name:"Maya Rao BLOCKED: 7",exact:true})).toBeVisible();
+  await expect(page.getByRole("row").filter({hasText:"Demo Manager"}).getByRole("button",{name:"Demo Manager active: 0",exact:true})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Search team members"}).fill("Maya");
+  await expect(page.locator(".tw-workload-table tbody tr")).toHaveCount(1);
+  await maya.getByRole("button",{name:"Maya Rao BLOCKED: 7",exact:true}).click();
+  await expect(page.getByLabel("Assignee",{exact:true})).toHaveValue("task-employee");
+  await expect(page.getByLabel("Status",{exact:true})).toHaveValue("BLOCKED");
+  await expect(page.locator(".tw-task")).toHaveCount(7);
+  await page.getByRole("button",{name:"Board",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Blocked lane"}).locator(".tw-lane-count")).toHaveText("7");
+});
+test("employee cannot open workload by deep link",async({page})=>{
+  await page.goto("/dev/tasks-preview?clean=1&role=employee&view=workload");
+  await expect(page.getByRole("button",{name:"Workload",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("heading",{name:"Team workload"})).toHaveCount(0);
+  await expect(page.locator(".tw-task").first()).toBeVisible();
+});
+test("bulk update retains failed row and reports partial success",async({page})=>{
+  await page.goto("/dev/tasks-preview?clean=1&failWrite=1");
+  const checks=page.locator(".tw-task input[type=checkbox]");
+  await expect(checks.first()).toBeVisible();
+  const firstName=await checks.first().getAttribute("aria-label");
+  await checks.nth(0).check();await checks.nth(1).check();
+  await page.getByLabel("Bulk action",{exact:true}).selectOption("priority");
+  await page.getByLabel("New priority",{exact:true}).selectOption("HIGH");
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Apply to selected"}).click();
+  await expect(page.getByText("1 succeeded · 1 failed",{exact:true})).toBeVisible();
+  await expect(page.locator(".tw-bulk-report").getByText("Simulated preview failure",{exact:true})).toBeVisible();
+  await expect(page.getByRole("checkbox",{name:firstName,exact:true})).toBeChecked();
+  await expect(page.locator(".tw-task input:checked")).toHaveCount(1);
+});
+test("workload fits mobile with bounded internal table scrolling and exports current page",async({page})=>{
+  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/dev/tasks-preview?clean=1&view=workload");
+  await expect(page.getByRole("row").filter({hasText:"Maya Rao"})).toBeVisible();
+  expect(await page.locator(".tw-page").evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export workload page"}).click();
+  const download=await downloadPromise;expect(download.suggestedFilename()).toBe("team-workload-current-page.csv");
+});

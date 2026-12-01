@@ -4,3 +4,6 @@ CRM-039 and CRM-040. On the feature branch, from frontend run npm ci and npm run
 
 ## CRM-041 preview
 Open /dev/tasks-preview?clean=1 as manager; choose Templates → New template, edit or deactivate a custom template. In ?role=employee&clean=1 use Outreach 20, create the task, open its inspector, record 12 then 25 messages, and explicitly complete. Synthetic template state resets on full reload. Starter presets are immutable; custom templates are manager-only. No production requests.
+
+## CRM-042 preview
+Open /dev/tasks-preview?clean=1&view=workload as manager. Team workload uses all synthetic records, not the first task page; search team names, click a member or status/overdue count to open the filtered list, then switch to Board. Export workload page downloads the displayed members. In List select up to 20 eligible tasks, choose Reassign, Change priority or Change status, and Apply to selected. Use ?failWrite=1 to simulate a failed first mutation and check the retained failure report and selection. Employee deep links to workload fall back to list. No live API or production data.

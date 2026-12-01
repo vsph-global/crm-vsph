@@ -37,10 +37,11 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
 - Quantity is bounded integer 0–1 billion; target positive; percentage floor capped at 100; completion explicit and blocked below target; correction below target requires reopen. CAS revision on all task updates, expected revision required for quantity updates, atomic activity history and status. No automatic backfill.
 - Migration 20261201133000_task_templates_targets additive; CI bootstraps exact CRM-040 baseline, creates an ordinary task/history, applies new migration and checks parity + preservation. Rollback: keep expanded nullable columns/table and deploy compatible prior code only after disabling target workflows; prior backend does not enforce target invariants so do not roll back while measured tasks remain writable. Prefer forward fix; destructive down migration explicitly not authorized. No production execution.
 - Preview catalog, creation, inspector, list and board quantity display; browser and isolated HTTP tests cover role/cross-tenant restrictions, snapshot, deactivation, invalid quantity, explicit completion, concurrent conflict and history. Fresh checks and visual/independent review pending.
+- CI [46603852507](https://github.com/ThunderKhan/crm-vsph/actions/runs/46603852507) at a7843b7: both jobs SUCCESS. Actual logs confirm 129/129 backend tests, 158/158 creation suite, Tasks browser 10/10, all related browser suites, exact migration schema parity and preservation of pre-migration ordinary task/history. Maintainer explicitly authorized CRM-042; local/visual CRM-041 acceptance not separately reported.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
 - Remaining work: Verify migration and full CI, local preview and independent review; address regressions.
-- Next authorized action: Verify CRM-041 only; CRM-042 remains blocked.
+- Next authorized action: CRM-042 implementation authorized; keep CRM-041 local/visual and independent review outstanding.
 - Updated: 2026-12-01

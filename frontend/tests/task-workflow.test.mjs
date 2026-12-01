@@ -37,3 +37,19 @@ test("measurable tasks cannot complete until target and never send manual progre
   assert.ok(taskMoves("ORG_ADMIN","admin",{...measured,task_quantity:25}).includes("COMPLETED"));
   assert.deepEqual(taskMovePayload("COMPLETED",measured),{task_status:"COMPLETED"});
 });
+
+import {bulkAssigneeEligible,bulkOperation,runTaskBulk} from "../src/components/task/taskBulk.mjs";
+test("bulk operation honors assignment hierarchy and target completion",()=>{
+  assert.equal(bulkAssigneeEligible("ORG_ADMIN",{user_id:"e",user_role:"SALES",user_status:true}),true);
+  assert.equal(bulkAssigneeEligible("ORG_ADMIN",{user_id:"a",user_role:"ADMIN",user_status:true}),false);
+  assert.equal(bulkAssigneeEligible("ORG_SUPER_ADMIN",{user_id:"e",user_role:"SALES",user_status:false}),false);
+  const measured={...task,task_status:"TODO",task_target:20,task_quantity:12,task_revision:4};
+  assert.throws(()=>bulkOperation(measured,"ORG_ADMIN","manager","status","COMPLETED"));
+  assert.deepEqual(bulkOperation(measured,"ORG_ADMIN","manager","assign","next"),{task_revision:4,task_user_fk:"next",note:"Bulk reassignment"});
+  assert.throws(()=>bulkOperation({...measured,user:{user_role:"ADMIN"}},"ORG_ADMIN","manager","assign","next"));
+});
+test("bulk reports actual success and retains individual failures",async()=>{
+  const tasks=[{...task,task_id:"a",task_subject:"One"},{...task,task_id:"b",task_subject:"Two"}];
+  const result=await runTaskBulk(tasks,t=>({id:t.task_id}),async id=>id==="a"?{success:false,message:"Stale revision"}:{success:true});
+  assert.deepEqual(result,{succeeded:["b"],failed:[{id:"a",subject:"One",message:"Stale revision"}]});
+});

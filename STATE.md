@@ -12,10 +12,10 @@ Branch `feat/tasks-redesign`. [Specification](docs/tasks-redesign.md). CRM-043 c
 | --- | --- | --- |
 | [CRM-039](docs/tickets/CRM-039-tasks-daily-workspace.md) | IN_REVIEW | Maintainer accepted; green CI prerequisite satisfied; independent release review pending |
 | [CRM-040](docs/tickets/CRM-040-tasks-visual-workflow.md) | IN_REVIEW | Maintainer accepted; CI and visual/local checks green; independent release review pending |
-| [CRM-041](docs/tickets/CRM-041-tasks-templates-targets.md) | IN_REVIEW | Templates and targets implemented; verify additive migration and CI |
-| [CRM-042](docs/tickets/CRM-042-tasks-manager-workspace.md) | BLOCKED | Await prerequisites and authorization |
+| [CRM-041](docs/tickets/CRM-041-tasks-templates-targets.md) | IN_REVIEW | CI and populated migration passed; progression authorized; local/visual review pending |
+| [CRM-042](docs/tickets/CRM-042-tasks-manager-workspace.md) | IN_REVIEW | Workload and bulk controls implemented; fresh CI and release review pending |
 
-CRM-039 accepted; final CI [46597539273](https://github.com/ThunderKhan/crm-vsph/actions/runs/46597539273) passed both jobs at 2b93ecc. Maintainer authorized CRM-040. CRM-040 accepted: CI 46600297392 SUCCESS, local checks and visual audit green (maintainer). CRM-041 source implemented at a44f860; additive migration and regression tests pending fresh CI. No merge, deployment, or CRM-042 work. Local checkout previously blocked by DNS; independent review and actual rendered visual review outstanding. Upstream Campaigns merge needs shared preview entrypoint and STATE reconciliation before integration.
+CRM-039 accepted; final CI [46597539273](https://github.com/ThunderKhan/crm-vsph/actions/runs/46597539273) passed both jobs at 2b93ecc. Maintainer authorized CRM-040. CRM-040 accepted: CI 46600297392 SUCCESS, local checks and visual audit green (maintainer). CRM-041 CI 46603852507 SUCCESS (129 backend, 10 Tasks browser; populated migration preserved); maintainer authorized CRM-042. CRM-042 source checkpoints 19e3560 and de17ab5, regression tests pending fresh CI. No merge, deployment, or CRM-043 work. Local checkout previously blocked by DNS; independent review and actual rendered visual review outstanding. Upstream Campaigns merge needs shared preview entrypoint and STATE reconciliation before integration.
 
 ## Projects listing redesign (approved 2026-11-30)
 
