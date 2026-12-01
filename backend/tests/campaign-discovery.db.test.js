@@ -26,15 +26,20 @@ test("campaigns HTTP discovery validates input and applies full tenant-scoped fi
     const alpha=await create(a,"Alpha",reader),beta=await create(a,"Beta",reader);
     const other=await create(a,"Other",second),unassigned=await create(a,"Unassigned",null);
     await create(a,"Outside",reader,{campaign_created_at:new Date("2026-12-01T00:00:00.000Z")});
-    await create(a,"Deleted",reader,{campaign_deleted_at:new Date()});
+    const deleted=await create(a,"Deleted",reader,{campaign_deleted_at:new Date()});
     await create(b,"Foreign",foreign);
     const corrupt=await create(a,"Corrupt owner",foreign);
+    const full=await user(a,"full","CAMPAIGNS:VIEW,EDIT|CONTACTS:VIEW|OPPORTUNITIES:VIEW"),contactsOnly=await user(a,"contacts-only","CAMPAIGNS:VIEW|CONTACTS:VIEW"),oppsOnly=await user(a,"opps-only","CAMPAIGNS:VIEW|OPPORTUNITIES:VIEW");
+    const contact=(org,name,extra={})=>prisma.contact.create({data:{tenant_fk:org.tenant_id,contact_code:"C"+stamp+name,contact_firstname:name,contact_campaign_fk:alpha.campaign_id,...extra}});
+    const live=await contact(a,"Live");await contact(a,"Deleted",{contact_deleted_at:new Date()});await contact(b,"Foreign");
+    const opp=(org,owner,name,stage)=>prisma.opportunity.create({data:{tenant_fk:org.tenant_id,opportunity_owner_fk:owner.user_id,opportunity_campaign_id:alpha.campaign_id,opportunity_name:name,opportunity_close_date:new Date("2027-01-01"),opportunity_stage:stage}});
+    await opp(a,reader,"Open","FOLLOW_UP");await opp(a,reader,"Won","CLOSED_WON");await opp(a,reader,"Lost","CLOSED_LOST");await opp(a,reader,"Unset",null);await opp(b,foreign,"Foreign","PITCH_DONE");
     server=app.listen(0,"127.0.0.1");await new Promise((resolve,reject)=>{server.once("listening",resolve);server.once("error",reject);});
     const base="http://127.0.0.1:"+server.address().port;
     const request=async(actor,path)=>{const response=await fetch(base+path,{headers:{Authorization:"Bearer "+signSessionToken(actor)}});return {status:response.status,body:await response.json()};};
     const list=(actor,q="")=>request(actor,"/api/campaigns?"+q);
     const q="discovery=1&search=reader&owner=me&dateFrom=2026-11-01&dateTo=2026-11-30&sort=name_asc&limit=1";
-    const first=await list(reader,q);assert.equal(first.status,200,JSON.stringify(first.body));assert.equal(first.body.pagination.totalRecords,2);assert.equal(first.body.data[0].campaign_id,alpha.campaign_id);assert.equal(first.body.data[0]._count,undefined);
+    const first=await list(reader,q);assert.equal(first.status,200,JSON.stringify(first.body));assert.equal(first.body.pagination.totalRecords,2);assert.equal(first.body.data[0].campaign_id,alpha.campaign_id);assert.deepEqual(first.body.data[0]._count,{});assert.deepEqual(first.body.data[0].relationshipContext,{contacts:{status:"restricted"},openOpportunities:{status:"restricted"}});
     assert.equal((await list(reader,q+"&page=2")).body.data[0].campaign_id,beta.campaign_id);
     const ties=await list(reader,"owner=me&dateTo=2026-11-30");assert.deepEqual(ties.body.data.map(row=>row.campaign_id),[alpha.campaign_id,beta.campaign_id].sort());
     const legacy=await list(reader,"limit=100&tenant_fk="+b.tenant_id);assert.equal(legacy.status,200);assert.equal(legacy.body.pagination.totalRecords,6);assert.ok(legacy.body.data.every(row=>row.tenant_fk===a.tenant_id&&row._count));
@@ -51,9 +56,28 @@ test("campaigns HTTP discovery validates input and applies full tenant-scoped fi
     assert.equal(owners.status,200,JSON.stringify(owners.body));assert.deepEqual(new Set(owners.body.data.map(x=>x.id)),new Set([reader.user_id,second.user_id]));
     assert.deepEqual((await request(reader,"/api/campaigns/owner-options?search=second")).body.data,[{id:second.user_id,label:"second"}]);
     assert.equal((await request(denied,"/api/campaigns/owner-options")).status,403);
+    const related=await list(full,"discovery=1&search=Alpha");
+    assert.equal(related.status,200,JSON.stringify(related.body));assert.deepEqual(related.body.data[0]._count,{contacts:1,opportunities:4});assert.deepEqual(related.body.data[0].relationshipContext,{contacts:{status:"available",count:1},openOpportunities:{status:"available",count:1}});
+    const zero=await list(full,"discovery=1&search=Beta");assert.deepEqual(zero.body.data[0].relationshipContext,{contacts:{status:"available",count:0},openOpportunities:{status:"available",count:0}});
+    assert.deepEqual((await list(reader,"search=Alpha")).body.data[0]._count,{});
+    assert.deepEqual((await list(contactsOnly,"discovery=1&search=Alpha")).body.data[0].relationshipContext,{contacts:{status:"available",count:1},openOpportunities:{status:"restricted"}});
+    assert.deepEqual((await list(oppsOnly,"discovery=1&search=Alpha")).body.data[0].relationshipContext,{contacts:{status:"restricted"},openOpportunities:{status:"available",count:1}});
+    const detailPath="/api/campaigns/"+alpha.campaign_id;
+    const restricted=await request(reader,detailPath);assert.equal(restricted.status,200);assert.equal("contacts" in restricted.body.data,false);assert.equal("opportunities" in restricted.body.data,false);assert.deepEqual(restricted.body.data._count,{});
+    const contactDetail=await request(contactsOnly,detailPath);assert.deepEqual(contactDetail.body.data.contacts.map(x=>x.contact_id),[live.contact_id]);assert.equal("opportunities" in contactDetail.body.data,false);
+    const oppDetail=await request(oppsOnly,detailPath);assert.equal("contacts" in oppDetail.body.data,false);assert.equal(oppDetail.body.data.opportunities.length,4);assert.ok(oppDetail.body.data.opportunities.every(row=>row.opportunity_name!=="Foreign"));
+    const fullDetail=await request(full,detailPath);assert.deepEqual(fullDetail.body.data._count,{contacts:1,opportunities:4});
+    assert.equal((await request(reader,"/api/campaigns/"+corrupt.campaign_id)).body.data.user,null);
+    assert.equal((await request(foreign,detailPath)).status,404);assert.equal((await request(denied,detailPath)).status,403);
+    const deletedPath="/api/campaigns/"+deleted.campaign_id;
+    assert.equal((await request(full,deletedPath)).status,404);
+    const update=async(actor,path)=>fetch(base+path,{method:"PUT",headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},body:JSON.stringify({campaign_name:"Should not change"})});
+    assert.equal((await update(full,deletedPath)).status,404);
+    assert.equal((await update(reader,detailPath)).status,403);
+    assert.equal((await prisma.campaign.findUnique({where:{campaign_id:deleted.campaign_id}})).campaign_name,"Deleted");
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));
-    if(tenants.length){const where={tenant_fk:{in:tenants}};await prisma.campaign.deleteMany({where});await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});}
+    if(tenants.length){const where={tenant_fk:{in:tenants}};await prisma.opportunity.deleteMany({where});await prisma.contact.deleteMany({where});await prisma.campaign.deleteMany({where});await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});}
     await prisma.$disconnect();
   }
 });
