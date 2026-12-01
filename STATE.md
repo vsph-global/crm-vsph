@@ -21,6 +21,8 @@ Maintainer verified CRM-039 locally and authorized CRM-040 on 2026-12-01. CI 465
 
 CI 46593497399: frontend PASS, backend CANCELLED at task HTTP regression again. Focused test lifecycle cleanup, diagnostic checkpoints and hard process timeout added; fresh CI required. CRM-040 remains authorized but blocked. No product behavior changed.
 
+CI 46596967083: task HTTP hang resolved in observed run; all dedicated HTTP regressions PASS, full backend 125/126 PASS (existing invitation concurrency deadlock). Added isolated invitation test and serial test-file execution in Tasks CI only; actual intra-test concurrency retained. Fresh CI required; CRM-040 still blocked.
+
 ## Projects listing redesign (approved 2026-11-30)
 
 Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6b73ef17f01f50433`. CRM-030–033 reserved; coordinate with Opportunities CRM-026–029 and creation-experience CRM-014. [Specification](docs/projects-list-redesign.md).

@@ -164,12 +164,28 @@ jobs:
       - name: Account HTTP release regression
         if: always() && steps.contact_migrations.outcome == 'success'
         run: node --test tests/account-discovery.db.test.js
+      - name: Isolated invitation concurrency regression
+        if: always() && steps.contact_migrations.outcome == 'success'
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          timeout --signal=TERM --kill-after=5s 90s node --test tests/invitation-concurrency.db.test.js 2>&1 | tee "$RUNNER_TEMP/tasks-invitation-concurrency.log"
+      - name: Preserve invitation concurrency diagnostic output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tasks-invitation-concurrency-diagnostics
+          path: ${{ runner.temp }}/tasks-invitation-concurrency.log
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Full backend regression
         if: always() && steps.contact_migrations.outcome == 'success'
         timeout-minutes: 6
         run: |
           set -o pipefail
-          timeout --signal=TERM --kill-after=5s 300s npm test 2>&1 | tee "$RUNNER_TEMP/tasks-backend-full.log"
+          # Separate test files share the same isolated MySQL schema. Serialize files,
+          # not the concurrent operations within individual test cases.
+          timeout --signal=TERM --kill-after=5s 300s node --test --test-concurrency=1 "tests/*.test.js" 2>&1 | tee "$RUNNER_TEMP/tasks-backend-full.log"
       - name: Preserve full backend diagnostic output
         if: failure()
         uses: actions/upload-artifact@v4
