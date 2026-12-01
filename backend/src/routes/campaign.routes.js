@@ -1,6 +1,7 @@
 import express from "express";
 import {
   getCampaigns,
+  getCampaignOwnerOptions,
   createCampaign,
   updateCampaign,
   deleteCampaign,
@@ -34,6 +35,7 @@ router.post("/emails/test", view, sendCampaignEmailTest);
 
 router.get("/", view, getCampaigns);
 router.post("/", create, createCampaign);
+router.get("/owner-options", view, getCampaignOwnerOptions);
 router.get("/:id", view, getCampaignById);
 router.put("/:id", edit, updateCampaign);
 router.delete("/:id", remove, deleteCampaign);

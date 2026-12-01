@@ -1,3 +1,4 @@
+import { CampaignQueryError, buildCampaignListQuery, buildCampaignOwnerOptions, projectCampaignOwner } from "../lib/campaignListQuery.js";
 import { resolveCampaignOwner } from "../lib/campaignOwnership.js";
 import { prisma } from "../lib/prisma.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
@@ -10,22 +11,17 @@ const cleanName = (value) => {
 
 export const getCampaigns = async (req, res) => {
   try {
-    const { page = 1, limit = 20, search = "" } = req.query;
-    const take = Math.max(1, Number(limit) || 20);
-    const skip = (Math.max(1, Number(page) || 1) - 1) * take;
-
-    const where = { campaign_deleted_at: null, ...getTenantFilter(req) };
-    if (search) where.campaign_name = { contains: search };
+    const {page,limit:take,skip,where,orderBy,discovery}=buildCampaignListQuery(req.query,getTenantFilter(req),req.user.id);
 
     const [campaigns, totalRecords] = await Promise.all([
       prisma.campaign.findMany({
         where,
         skip,
         take,
-        orderBy: { campaign_created_at: "desc" },
+        orderBy,
         include: {
-          user: { select: { user_name: true } },
-          _count: { select: { contacts: true, opportunities: true } },
+          user: { select: { user_name: true, tenant_fk: true, user_role: true } },
+          ...(!discovery ? {_count:{select:{contacts:true,opportunities:true}}} : {}),
         },
       }),
       prisma.campaign.count({ where }),
@@ -33,7 +29,7 @@ export const getCampaigns = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: campaigns,
+      data: campaigns.map(projectCampaignOwner),
       pagination: {
         totalRecords,
         currentPage: Number(page),
@@ -41,8 +37,20 @@ export const getCampaigns = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof CampaignQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("Error fetching campaigns:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({success:false,message:"Could not load campaigns."});
+  }
+};
+
+export const getCampaignOwnerOptions = async (req,res) => {
+  try{
+    const rows=await prisma.user.findMany(buildCampaignOwnerOptions(req.query,getTenantFilter(req)));
+    return res.json({success:true,data:rows.slice(0,50).map(row=>({id:row.user_id,label:row.user_name})),hasMore:rows.length>50});
+  }catch(error){
+    if(error instanceof CampaignQueryError)return res.status(400).json({success:false,message:error.message});
+    console.error("Error fetching campaign owner options:",error);
+    return res.status(500).json({success:false,message:"Could not load campaign owners."});
   }
 };
 
