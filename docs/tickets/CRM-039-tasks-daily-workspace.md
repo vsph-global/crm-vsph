@@ -1,6 +1,6 @@
 # CRM-039 — Daily task workspace
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Tasks workspace](../tasks-redesign.md)
 - Blocked by: None; maintainer approved 2026-12-01
 - Owner/session: Tasks redesign implementation session
@@ -33,12 +33,27 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN (planning checkpoint; local git DNS unavailable)
-- Acceptance evidence: Pending
+- Implementation revision: 7284e75c7445e9135f9cf1fbe6d9452dc407e5b7
+- Local Node 22.16.0, TZ=Asia/Kolkata: backend node --test tests/task-workspace.test.js 4/4 PASS; frontend node --test tests/task-workspace.test.mjs 3/3 PASS. Reconstructed exact Git blobs verified with git hash-object (query d9c88537, test f9bd7b1f, frontend d8f31bf3, test fe47fa8b, existing roles ebc82f6b and tasks 1f530408). Full local checkout BLOCKED (GitHub DNS resolution); no meaningful red/green baseline executed.
+- CI [46588831886](https://github.com/ThunderKhan/crm-vsph/actions/runs/46588831886), observed checkpoint:
+  - Run npm run test:creation-release: SUCCESS (GitHub Actions run 46588831886)
+  - Run npm run test:contact-workspace && npm run test:contact-preview && npm run test:contact-motion: SUCCESS (GitHub Actions run 46588831886)
+  - Run npm run build: SUCCESS (GitHub Actions run 46588831886)
+  - Run npm run lint:contact: SUCCESS (GitHub Actions run 46588831886)
+  - Scoped Tasks lint: SUCCESS (GitHub Actions run 46588831886)
+  - Full repository lint regression gate: SUCCESS (GitHub Actions run 46588831886)
+  - Validate and generate Prisma client: SUCCESS (GitHub Actions run 46588831886)
+  - Bootstrap empty MySQL using verified historical baseline: SUCCESS (GitHub Actions run 46588831886)
+  - Reject a second bootstrap without modifying existing schema: SUCCESS (GitHub Actions run 46588831886)
+  - Task HTTP workspace regression: IN_PROGRESS (GitHub Actions run 46588831886)
+  - Full backend regression: PENDING (GitHub Actions run 46588831886)
+  - Run npx playwright test --config=playwright.tasks.config.mjs: IN_PROGRESS (GitHub Actions run 46588831886)
+  - Run npm run test:contact-browser: PENDING (GitHub Actions run 46588831886)
+- Acceptance evidence: Source implements opt-in workspace query, bounded page/limit and scoped filtered summaries; role-aware list, deadline grouping and filters, task composer, quick complete, explicit current-page CSV, page-local deletion, synthetic preview and regression tests. Legacy list contract unchanged; inactive assignee rejection added. Scope review: no schema change; no CRM-040–042 implementation. Browser and isolated HTTP checks must be confirmed; visual acceptance and independent review pending. Assignee picker currently uses existing first-100 user lookup; workload/bulk expansion deferred to CRM-042. Existing full-page task detail preserved, inspector deferred to CRM-040. Group header counts are page-local, summary totals filtered full-dataset.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work: Implement authorized slice, verify and review.
-- Next authorized action: Implement CRM-039 only.
+- Remaining work: Verify final CI result, actual local runtime/browser smoke and responsive visual acceptance, independent review; address findings on this branch.
+- Next authorized action: Review and verify CRM-039 only; do not begin CRM-040 without approval.
 - Updated: 2026-12-01

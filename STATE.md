@@ -1,6 +1,6 @@
 # VSPH CRM — current engineering state
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
@@ -10,12 +10,12 @@ Branch `feat/tasks-redesign` from synchronized main `dfa9e1fd10198f8c66944957721
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-039](docs/tickets/CRM-039-tasks-daily-workspace.md) | IN_PROGRESS | Implement and verify daily workspace |
+| [CRM-039](docs/tickets/CRM-039-tasks-daily-workspace.md) | IN_REVIEW | Source implemented; CI/visual and independent review pending |
 | [CRM-040](docs/tickets/CRM-040-tasks-visual-workflow.md) | BLOCKED | Await prerequisites and authorization |
 | [CRM-041](docs/tickets/CRM-041-tasks-templates-targets.md) | BLOCKED | Await prerequisites and authorization |
 | [CRM-042](docs/tickets/CRM-042-tasks-manager-workspace.md) | BLOCKED | Await prerequisites and authorization |
 
-Only CRM-039 authorized for implementation. Local container GitHub DNS failed; remote connector access verified. No runtime evidence yet. No upstream changes, PR, merge or deployment.
+Only CRM-039 authorized. Implementation `7284e75c7445e9135f9cf1fbe6d9452dc407e5b7`; isolated exact-blob Node checks 7/7 PASS. CI [46588831886](https://github.com/ThunderKhan/crm-vsph/actions/runs/46588831886) initial model/build/scoped lint/regression lint and isolated DB bootstrap PASS; final CI, browser and independent/maintainer visual review pending. Local Git checkout BLOCKED by DNS. Preview: /dev/tasks-preview (synthetic DEV only). No schema change, PR, merge, upstream write or deployment. CRM-040–042 remain blocked; CRM-043 deferred.
 
 ## Projects listing redesign (approved 2026-11-30)
 
