@@ -1,10 +1,10 @@
 # CRM-041 — Task templates and measurable targets
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Tasks workspace](../tasks-redesign.md)
-- Blocked by: CRM-039 verified and accepted; execute after CRM-040 on same branch
-- Owner/session: Unassigned
-- Branch/base revision: feat/tasks-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
+- Blocked by: None; CRM-040 CI and maintainer acceptance recorded
+- Owner/session: Tasks redesign implementation session
+- Branch/base revision: feat/tasks-redesign / 6754d047866ee974a6e2bae9843085fdad35311c
 - Risk: High (schema and authorization)
 
 ## Objective
@@ -32,12 +32,15 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN (planning checkpoint; local git DNS unavailable)
-- Acceptance evidence: Pending
+- Baseline CI 46600297392 SUCCESS; CRM-041 source commits 87d0457, 26e8b79, a44f860. Integrated CI pending; local full checkout unavailable previously.
+- Source: tenant-scoped template list/create/patch, explicit organization manager guard, active-only employee listing and use. Six immutable starter presets (including outreach 10 and 20) are exposed rather than inserted into every tenant; custom templates persist and may be deactivated/reactivated. Template snapshot authoritative for name/subject/description/category/priority/target/unit, optional due date override; default relative due days are elapsed 24-hour periods. No automatic recurrence or CRM event tracking.
+- Quantity is bounded integer 0–1 billion; target positive; percentage floor capped at 100; completion explicit and blocked below target; correction below target requires reopen. CAS revision on all task updates, expected revision required for quantity updates, atomic activity history and status. No automatic backfill.
+- Migration 20261201133000_task_templates_targets additive; CI bootstraps exact CRM-040 baseline, creates an ordinary task/history, applies new migration and checks parity + preservation. Rollback: keep expanded nullable columns/table and deploy compatible prior code only after disabling target workflows; prior backend does not enforce target invariants so do not roll back while measured tasks remain writable. Prefer forward fix; destructive down migration explicitly not authorized. No production execution.
+- Preview catalog, creation, inspector, list and board quantity display; browser and isolated HTTP tests cover role/cross-tenant restrictions, snapshot, deactivation, invalid quantity, explicit completion, concurrent conflict and history. Fresh checks and visual/independent review pending.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work: Wait for dependencies and explicit authorization.
-- Next authorized action: None until approved.
+- Remaining work: Verify migration and full CI, local preview and independent review; address regressions.
+- Next authorized action: Verify CRM-041 only; CRM-042 remains blocked.
 - Updated: 2026-12-01

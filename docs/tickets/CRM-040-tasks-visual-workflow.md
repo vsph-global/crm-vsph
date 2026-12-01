@@ -21,10 +21,10 @@ Four status columns, bounded lane loading and counts, shared filters, permitted 
 Templates, new status enum, calendar, new role. No unauthorized deployment, production data or unrelated changes.
 
 ## Acceptance criteria
-- [ ] List and board share records and filters; lane counts accurate beyond first page.
-- [ ] Valid moves persist; disallowed transitions and unauthorized edits rejected; failure rollback and accessible move control.
-- [ ] Inspector preserves deep links and work notes, progress, permitted contact context; completed display consistent without historical rewrite.
-- [ ] Motion, responsive, browser and API regression checks recorded.
+- [x] List and board share records and filters; lane counts accurate beyond first page.
+- [x] Valid moves persist; disallowed transitions and unauthorized edits rejected; failure rollback and accessible move control.
+- [x] Inspector preserves deep links and work notes, progress, permitted contact context; completed display consistent without historical rewrite.
+- [x] Motion, responsive, browser and API regression checks recorded.
 
 ## Verification plan
 Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts; frontend npm ci, npm run build, strict scoped lint and baseline lint regression, focused Node and Playwright tests. Check 360/768/1440, keyboard, reduced motion, success/error and role variants. Revert focused change if needed; review migration rollback for CRM-041 separately.
@@ -33,10 +33,11 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Baseline CI 46597539273: PASS for CRM-039. Implementation source checkpoint 81e1d1b; CRM-040 integrated checks pending. Local checkout previously blocked by DNS.
 - Source evidence: URL-backed List/Board toggle; same filters/scope/revision; each of four lanes queries 5 records and server total independently, clamps page, exposes independent errors/retry. Native desktop drag and accessible select alternative; server-confirmed moves, unchanged card on failure, explicit completion sets 100%. No schema or endpoint changes. Native modal side inspector with role-gated existing composer, work status/progress/note and permitted employee self-reschedule; activity and permission-gated linked contact using existing contact endpoint. Legacy TaskDetailView preserved for other entrypoints. Tests added for scope, lane totals, status moves, failed writes, drag, inspector, contact grant, mobile and reduced motion. Browser, API and independent review not yet verified.
-- Independent review: Pending
+- CI [46600297392](https://github.com/ThunderKhan/crm-vsph/actions/runs/46600297392) at 6754d04: SUCCESS. Maintainer reported local checks and visual audit GREEN and authorized CRM-041. Separate independent review remains pending for integration.
+- Independent review: Pending (maintainer acceptance recorded)
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work: Verify new CI, visual review and independent review; address any regressions.
-- Next authorized action: Verify CRM-040 only. CRM-041/042 blocked until maintainer approval.
+- Remaining work: Independent integrated release review.
+- Next authorized action: CRM-041 authorized; CRM-042 remains blocked.
 - Updated: 2026-12-01

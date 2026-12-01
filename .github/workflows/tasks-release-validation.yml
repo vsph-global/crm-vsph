@@ -130,7 +130,17 @@ jobs:
           grep -F "Refusing bootstrap: DATABASE_URL" bootstrap-guard.log
       - name: Bootstrap empty MySQL using verified historical baseline
         id: contact_migrations
-        run: npm run db:bootstrap:local -- --database crm_release_test --confirm-empty
+        run: |
+          legacy_dir="$(mktemp -d)"
+          git worktree add --detach "$legacy_dir" 6754d047866ee974a6e2bae9843085fdad35311c
+          trap 'git worktree remove --force "$legacy_dir"' EXIT
+          ln -s "$PWD/node_modules" "$legacy_dir/backend/node_modules"
+          (cd "$legacy_dir/backend"; npm run db:bootstrap:local -- --database crm_release_test --confirm-empty)
+          node scripts/verifyTaskTargetMigration.js before
+          npx prisma migrate deploy
+          npx prisma migrate status
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          node scripts/verifyTaskTargetMigration.js after
       - name: Reject a second bootstrap without modifying existing schema
         if: steps.contact_migrations.outcome == 'success'
         run: |
