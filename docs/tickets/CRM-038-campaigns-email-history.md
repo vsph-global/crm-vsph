@@ -1,4 +1,4 @@
-# CRM-38 — Email history workspace
+# CRM-038 — Email history workspace
 
 - Status: BLOCKED
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)

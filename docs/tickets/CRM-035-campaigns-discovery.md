@@ -1,14 +1,14 @@
-# CRM-36 — Secure relationship context
+# CRM-035 — Campaign discovery
 
 - Status: BLOCKED
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)
-- Blocked by: CRM-035
+- Blocked by: CRM-034
 - Owner/session: Unassigned
 - Branch/base revision: feat/campaigns-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: high
 
 ## Objective
-Secure relationship context for authorized CRM users.
+Campaign discovery for authorized CRM users.
 
 ## Required reading
 - [AGENTS.md](../../AGENTS.md)
@@ -19,17 +19,17 @@ Secure relationship context for authorized CRM users.
 - [CRM-015](CRM-015-campaign-create-edit.md)
 
 ## Scope
-Permission-aware live contacts/open opportunities and related detail/update hardening.
+All/My views, server-side owner/date filters and search, bounded pagination and deterministic sorting.
 
 ## Out of scope
 Global shell, creation form redesign, delivery engine changes, schema migrations, new dependencies, unapproved permission-policy changes, production deployment and unrelated refactors.
 
 ## Acceptance criteria
-- [ ] Independent related VIEW.
-- [ ] no false zero.
-- [ ] foreign/deleted records excluded.
-- [ ] direct ID denied.
-- [ ] negative tests.
+- [ ] Combined dataset filters.
+- [ ] validated inputs.
+- [ ] same-tenant results.
+- [ ] existing list callers.
+- [ ] request freshness.
 
 ## Verification plan
 Node 22; npm ci, frontend build, scoped lint and full lint regression, focused Node and Playwright tests, responsive/keyboard/reduced motion checks, existing module regressions, backend npm test and isolated MySQL where applicable. No production data or email delivery.

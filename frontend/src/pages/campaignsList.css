@@ -12,3 +12,6 @@
 .cm-page #cm-panel-emails:not([hidden]){padding-top:12px;min-width:0}
 .cm-page #cm-panel-emails .table-modern{min-width:900px}
 @media(max-width:480px){.cm-tabs{gap:16px}.cm-page .cl-header-actions{gap:6px}}
+
+.cm-detail-host>.cl-button{margin-bottom:8px}
+.cm-detail-host>div{position:relative;inset:auto;min-height:320px;z-index:auto}

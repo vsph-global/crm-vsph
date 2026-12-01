@@ -10,13 +10,13 @@ Branch `feat/campaigns-redesign` from synchronized main `dfa9e1fd10198f8c6694495
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-34](docs/tickets/CRM-34-campaigns-workspace-foundation.md) | IN_REVIEW | Source implementation and tests authored; CI, independent review and visual acceptance pending |
-| [CRM-35](docs/tickets/CRM-35-campaigns-discovery.md) | BLOCKED | Dependency/progression authorization pending |
-| [CRM-36](docs/tickets/CRM-36-campaigns-relationship-context.md) | BLOCKED | Dependency/progression authorization pending |
-| [CRM-37](docs/tickets/CRM-37-campaigns-selection-export.md) | BLOCKED | Dependency/progression authorization pending |
-| [CRM-38](docs/tickets/CRM-38-campaigns-email-history.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-034](docs/tickets/CRM-034-campaigns-workspace-foundation.md) | IN_REVIEW | Source implementation and tests authored; CI, independent review and visual acceptance pending |
+| [CRM-035](docs/tickets/CRM-035-campaigns-discovery.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-036](docs/tickets/CRM-036-campaigns-relationship-context.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-037](docs/tickets/CRM-037-campaigns-selection-export.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-038](docs/tickets/CRM-038-campaigns-email-history.md) | BLOCKED | Dependency/progression authorization pending |
 
-Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, email composer or production changes. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. Only CRM-034 authorized for execution; no PR/merge/deploy.
+Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, sending logic or production changes. Composer preference persistence is disabled in DEV preview only. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. Only CRM-034 authorized for execution; no PR/merge/deploy.
 
 ## Projects listing redesign (approved 2026-11-30)
 

@@ -162,6 +162,10 @@ export default function Campaigns() {
   };
   const columns = 4 + Number(canDelete);
   if (!canView) return <section className="cl-page"><div className="cl-state" role="alert">Campaigns are not available for your role.</div></section>;
+  if (viewCampaignId) return <section className="cl-page cm-page cm-detail-host" aria-label="Campaign details">
+    <button type="button" className="cl-button" onClick={()=>{setViewCampaignId(null);refresh();}}><ChevronLeft size={17} aria-hidden="true"/> Back to campaigns</button>
+    <CampaignDetailView key={viewCampaignId} isOpen campaignId={viewCampaignId} onClose={()=>{setViewCampaignId(null);refresh();}} onEdit={campaign=>{setViewCampaignId(null);editCampaign(campaign);}}/>
+  </section>;
   return <section className="cl-page cm-page" aria-labelledby="cm-heading">
     <header className="cl-header">
       <div className="cl-heading-line"><h1 id="cm-heading">Campaigns</h1>{activeTab === "campaigns" && !loading && !error && <span className="cl-count">{total.toLocaleString()}</span>}</div>
@@ -214,7 +218,6 @@ export default function Campaigns() {
     </div>
     <div id="cm-panel-emails" role="tabpanel" aria-labelledby="cm-tab-emails" hidden={activeTab!=="emails"}>{activeTab==="emails"&&<CampaignEmailHistory refreshKey={historyRefresh}/>}</div>
     <AddCampaignModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setCampaignToEdit(null);}} onSuccess={refresh} campaignToEdit={campaignToEdit}/>
-    {viewCampaignId&&<CampaignDetailView key={viewCampaignId} isOpen campaignId={viewCampaignId} onClose={()=>{setViewCampaignId(null);refresh();}} onEdit={campaign=>{setViewCampaignId(null);editCampaign(campaign);}}/>}
     <CampaignEmailComposer isOpen={composerOpen} onClose={()=>setComposerOpen(false)} onSent={()=>{setHistoryRefresh(value=>value+1);setSelection([]);setActiveTab("emails");}}/>
   </section>;
 }

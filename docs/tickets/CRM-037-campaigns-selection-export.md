@@ -1,14 +1,14 @@
-# CRM-35 — Campaign discovery
+# CRM-037 — Selection and safe exports
 
 - Status: BLOCKED
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)
-- Blocked by: CRM-034
+- Blocked by: CRM-036
 - Owner/session: Unassigned
 - Branch/base revision: feat/campaigns-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: high
 
 ## Objective
-Campaign discovery for authorized CRM users.
+Selection and safe exports for authorized CRM users.
 
 ## Required reading
 - [AGENTS.md](../../AGENTS.md)
@@ -19,17 +19,17 @@ Campaign discovery for authorized CRM users.
 - [CRM-015](CRM-015-campaign-create-edit.md)
 
 ## Scope
-All/My views, server-side owner/date filters and search, bounded pagination and deterministic sorting.
+VIEW selection, page/selected CSV and branded XLSX, exact deletion confirmations and retry.
 
 ## Out of scope
 Global shell, creation form redesign, delivery engine changes, schema migrations, new dependencies, unapproved permission-policy changes, production deployment and unrelated refactors.
 
 ## Acceptance criteria
-- [ ] Combined dataset filters.
-- [ ] validated inputs.
-- [ ] same-tenant results.
-- [ ] existing list callers.
-- [ ] request freshness.
+- [ ] Page-local selection.
+- [ ] independent DELETE.
+- [ ] spreadsheet safety.
+- [ ] confirmed outcomes.
+- [ ] failed selection retained.
 
 ## Verification plan
 Node 22; npm ci, frontend build, scoped lint and full lint regression, focused Node and Playwright tests, responsive/keyboard/reduced motion checks, existing module regressions, backend npm test and isolated MySQL where applicable. No production data or email delivery.

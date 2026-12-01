@@ -3,3 +3,5 @@
 From frontend, run npm ci and npm run dev. Open http://localhost:5173/dev/campaigns-preview. Options: ?clean=1, ?empty=1, ?error=1, ?readonly=1, ?holdSearch=1 (test hook). Uses native shell and synthetic API adapter only in Vite DEV; unsupported calls fail closed. Existing create/edit and composer can open but mutation/delivery requests are deliberately rejected; synthetic campaign deletion is local in memory. Email history uses a synthetic send record. No credentials or production services required.
 
 CRM-034 excludes unscoped legacy relationship counts pending CRM-036. Current-page CSV includes name/owner/created only. Verify creation, edit and send integrations separately against an isolated authenticated backend with mocked transport. Never send real mail.
+
+Composer last-used sender/template preferences are not read or written by the DEV preview. The existing detail workspace has an explicit Back to campaigns action.

@@ -24,7 +24,7 @@ export function createCampaignsPreviewStore({empty=false,failFirst=false,readonl
     if(method==="GET"&&url.pathname==="/api/campaigns/emails/preview-email-1"&&!empty)return ok(email);
     if(method==="GET"&&url.pathname==="/api/users"&&!readonly)return ok([{user_id:"preview-campaign-user",user_name:"Demo User"}]);
     if(method==="GET"&&url.pathname==="/api/email-templates")return ok([]);
-    if(method==="GET"&&url.pathname==="/api/campaigns/email-senders")return ok([{email:"demo@example.invalid",user_name:"Demo User"}]);
+    if(method==="GET"&&url.pathname==="/api/campaigns/email-senders")return ok([{email:"demo@example.invalid",name:"Demo User"}]);
     if(method==="GET"&&url.pathname==="/api/campaigns/email-recipients")return {...ok([]),total:0,skipped:0};
     if(method==="GET"&&url.pathname.startsWith("/api/campaigns/")){
       const row=rows.find(row=>url.pathname==="/api/campaigns/"+row.campaign_id);

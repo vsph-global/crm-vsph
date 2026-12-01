@@ -54,3 +54,11 @@ for(const width of [360,768,1440])test("campaign listing fits "+width,async({pag
   await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
   expect(await page.locator(".cm-page").evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
+
+test("campaign detail opens and returns to the native list",async({page})=>{
+  await page.goto(path);
+  await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Enterprise outreach",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Back to campaigns",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
+});
