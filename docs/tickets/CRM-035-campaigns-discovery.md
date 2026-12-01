@@ -36,7 +36,7 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: Source implementation and regression tests authored. Fresh branch CI pending; no local integrated run.
+- Checks: Node 22.16.0 focused tests on Git-hash-verified copies from 1356295: backend campaign-list-query.test.js 5/5 PASS; frontend campaign-list.test.mjs 6/6 PASS, zero failures/skips. Full checkout unavailable locally (GitHub DNS resolution failed). [Combined CI run 46577504478](https://github.com/ThunderKhan/crm-vsph/actions/runs/46577504478) status pending at handoff. Integrated browser, build, lint and database acceptance depend on this CI; no independent review or maintainer preview yet.
 - Acceptance evidence: Pending execution and independent review. Legacy name-only search and limit=100 retained; discovery=1 enables tenant-scoped owner search and suppresses legacy unscoped relationship counts.
 - PR/integration: Pending.
 
