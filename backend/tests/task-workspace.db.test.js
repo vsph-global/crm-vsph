@@ -56,6 +56,10 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
     assert.equal(personal.status,200,JSON.stringify(personal.body));assert.equal(personal.body.pagination.totalRecords,3);
     assert.equal(personal.body.data.length,1);assert.equal(personal.body.summary.active,2);assert.equal(personal.body.summary.overdue,1);assert.equal(personal.body.summary.completedToday,1);
     const team=await request(manager,query);assert.equal(team.status,200);assert.equal(team.body.pagination.totalRecords,4);
+    // Board lanes use the same scope and bounded query, not a loaded list page.
+    const lane1=await request(manager,query+"&status=TODO");assert.equal(lane1.status,200);assert.equal(lane1.body.pagination.totalRecords,2);assert.equal(lane1.body.data.length,1);
+    const lane2=await request(manager,query+"&status=TODO&page=2");assert.equal(lane2.status,200);assert.equal(lane2.body.pagination.totalRecords,2);assert.notEqual(lane1.body.data[0].task_id,lane2.body.data[0].task_id);
+    const employeeLane=await request(employee,query+"&status=TODO&assigned_to="+peer.user_id);assert.equal(employeeLane.status,200);assert.equal(employeeLane.body.pagination.totalRecords,1);assert.equal(employeeLane.body.data[0].task_id,own.task_id);
     const filtered=await request(manager,query+"&priority=HIGH&deadline=overdue");assert.equal(filtered.body.pagination.totalRecords,1);assert.equal(filtered.body.data[0].task_id,own.task_id);
     assert.equal((await request(employee,query+"&limit=101")).status,400);
     assert.equal((await request(denied,query)).status,403);

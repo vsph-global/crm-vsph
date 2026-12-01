@@ -62,3 +62,64 @@ test("list and write failure recover, narrow layout and reduced motion",async({p
   await complete.click();
   await expect(page.getByRole("button",{name:"Completed: Follow up with Atlas",exact:true})).toBeVisible();
 });
+
+test("board has full lane counts, bounded pages and shared filters",async({page})=>{
+  await page.goto("/dev/tasks-preview?clean=1&view=board");
+  const todo=page.getByRole("region",{name:"Todo lane",exact:true});
+  await expect(todo.locator(".tw-lane-count")).toHaveText("7");
+  await expect(todo.locator(".tw-board-card")).toHaveCount(5);
+  await todo.getByRole("button",{name:"Next Todo page"}).click();
+  await expect(todo.locator(".tw-board-card")).toHaveCount(2);
+  await page.getByLabel("Status",{exact:true}).selectOption("BLOCKED");
+  await expect(todo.locator(".tw-lane-count")).toHaveText("0");
+  await expect(page.getByRole("region",{name:"Blocked lane"}).locator(".tw-lane-count")).toHaveText("7");
+  await page.getByRole("button",{name:"List",exact:true}).click();
+  await expect(page.locator(".tw-task")).toHaveCount(7);
+  await expect(page.getByLabel("Status",{exact:true})).toHaveValue("BLOCKED");
+});
+test("employee keyboard moves reject restricted transitions and survive failed writes",async({page})=>{
+  await page.goto("/dev/tasks-preview?clean=1&role=employee&view=board&failWrite=1");
+  await page.getByRole("searchbox",{name:"Search tasks"}).fill("Research qualified prospects");
+  const blocked=page.getByRole("region",{name:"Blocked lane"});
+  const move=blocked.getByRole("combobox",{name:"Move Research qualified prospects"});
+  await expect(move).toBeVisible();
+  await expect(move.locator("option[value=COMPLETED]")).toHaveCount(0);
+  await move.selectOption("IN_PROGRESS");
+  await expect(page.getByText("Simulated preview failure",{exact:true})).toBeVisible();
+  await expect(blocked.locator(".tw-board-card")).toHaveCount(1);
+  await move.selectOption("IN_PROGRESS");
+  await expect(page.getByRole("region",{name:"In progress lane"}).locator(".tw-board-card")).toContainText("Research qualified prospects");
+  await page.getByRole("button",{name:"List",exact:true}).click();
+  await expect(page.locator(".tw-task .tw-status")).toHaveText("In progress");
+});
+test("manager drag moves persist and inspector has linked contact and notes",async({page})=>{
+  await page.goto("/dev/tasks-preview?clean=1&view=board");
+  await page.getByRole("searchbox",{name:"Search tasks"}).fill("Follow up with Atlas");
+  const source=page.getByRole("region",{name:"Todo lane"}).locator(".tw-board-card");
+  await expect(source).toHaveCount(1);
+  await source.dragTo(page.getByRole("region",{name:"In progress lane"}));
+  const lane=page.getByRole("region",{name:"In progress lane"});
+  await expect(lane.locator(".tw-board-card")).toHaveCount(1);
+  await lane.getByRole("button",{name:"Follow up with Atlas"}).click();
+  const inspector=page.getByRole("dialog",{name:"Task details"});
+  await expect(inspector.getByRole("link",{name:"Asha Mehta"})).toHaveAttribute("href","/v2/contacts/PREVIEW-CON-01");
+  await inspector.getByLabel("Work note").fill("Client asked for a revised offer.");
+  await inspector.getByRole("button",{name:"Save update"}).click();
+  await expect(inspector.getByText("Client asked for a revised offer.",{exact:true})).toBeVisible();
+  await inspector.getByRole("button",{name:"Close",exact:true}).first().click();
+  await expect(inspector).toHaveCount(0);
+  await expect(lane.locator(".tw-board-card")).toHaveCount(1);
+});
+test("deep-linked inspector and read-only board on mobile",async({page})=>{
+  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});
+  await page.goto("/dev/tasks-preview?clean=1&readonly=1&view=board&task_id=preview-task-1");
+  const inspector=page.getByRole("dialog",{name:"Task details"});
+  await expect(inspector.getByRole("heading",{name:"Follow up with Atlas"})).toBeVisible();
+  await expect(inspector.getByRole("button",{name:"Save update"})).toHaveCount(0);
+  await expect(inspector.getByText("Linked contact",{exact:true})).toHaveCount(0);
+  expect(await inspector.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(inspector).toHaveCount(0);
+  await expect(page.locator(".tw-move")).toHaveCount(0);
+  expect(await page.locator(".tw-page").evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+});

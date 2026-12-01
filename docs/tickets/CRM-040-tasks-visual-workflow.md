@@ -1,10 +1,10 @@
 # CRM-040 — Visual workflow management
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Tasks workspace](../tasks-redesign.md)
-- Blocked by: CRM-039 CI verification (maintainer acceptance and progression authorization received 2026-12-01; browser failure and cancelled backend job unresolved)
-- Owner/session: Unassigned
-- Branch/base revision: feat/tasks-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
+- Blocked by: None; CRM-039 verified and accepted (CI 46597539273)
+- Owner/session: Tasks redesign implementation session
+- Branch/base revision: feat/tasks-redesign / 2b93ecc16bcde148473cf350199a14708a906d31
 - Risk: Standard
 
 ## Objective
@@ -31,12 +31,12 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN (planning checkpoint; local git DNS unavailable)
-- Acceptance evidence: Pending
+- Baseline CI 46597539273: PASS for CRM-039. Implementation source checkpoint 81e1d1b; CRM-040 integrated checks pending. Local checkout previously blocked by DNS.
+- Source evidence: URL-backed List/Board toggle; same filters/scope/revision; each of four lanes queries 5 records and server total independently, clamps page, exposes independent errors/retry. Native desktop drag and accessible select alternative; server-confirmed moves, unchanged card on failure, explicit completion sets 100%. No schema or endpoint changes. Native modal side inspector with role-gated existing composer, work status/progress/note and permitted employee self-reschedule; activity and permission-gated linked contact using existing contact endpoint. Legacy TaskDetailView preserved for other entrypoints. Tests added for scope, lane totals, status moves, failed writes, drag, inspector, contact grant, mobile and reduced motion. Browser, API and independent review not yet verified.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work: Wait for verified CRM-039 corrective CI. Authorization for CRM-040 received; no implementation started.
-- Next authorized action: Start CRM-040 after dependency verification; retain single feature branch.
+- Remaining work: Verify new CI, visual review and independent review; address any regressions.
+- Next authorized action: Verify CRM-040 only. CRM-041/042 blocked until maintainer approval.
 - Updated: 2026-12-01
