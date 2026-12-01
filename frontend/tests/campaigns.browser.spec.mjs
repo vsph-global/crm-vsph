@@ -62,3 +62,37 @@ test("campaign detail opens and returns to the native list",async({page})=>{
   await page.getByRole("button",{name:"Back to campaigns",exact:true}).click();
   await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
 });
+
+test("personal view, owner options, dates and sort work across the dataset",async({page})=>{
+ await page.goto(path);
+ await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"My campaigns",exact:true}).click();
+ await expect(page.getByRole("button",{name:"My campaigns",exact:true})).toHaveAttribute("aria-pressed","true");
+ await expect(page.getByRole("button",{name:"AMC",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"All campaigns",exact:true}).click();
+ await page.getByRole("button",{name:"Filter",exact:true}).click();
+ await page.getByRole("searchbox",{name:"Search owner options"}).fill("Alex");
+ await expect(page.getByRole("option",{name:"Alex Example",exact:true})).toHaveCount(1);
+ await page.getByRole("combobox",{name:"Filter by owner"}).selectOption("preview-owner-alex");
+ await expect(page.getByRole("button",{name:"AMC",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toHaveCount(0);
+ await page.getByLabel("Created from",{exact:true}).fill("2026-11-27");
+ await page.getByLabel("Created to",{exact:true}).fill("2026-11-27");
+ await expect(page.getByText("Showing 1–1 of 1 campaigns",{exact:true})).toBeVisible();
+ await page.getByLabel("Created from",{exact:true}).fill("2026-11-28");
+ await expect(page.getByText("Invalid date range",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Reset filters",exact:true}).click();
+ await page.getByRole("combobox",{name:"Sort campaigns"}).selectOption("created_asc");
+ await expect(page.getByRole("button",{name:"Example campaign 28",exact:true})).toBeVisible();
+ await expect(page.getByText("Page 1 of 2")).toBeVisible();
+});
+test("owner search matches across pages and clears prior selection",async({page})=>{
+ await page.goto(path);
+ await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await page.getByRole("checkbox",{name:"Select Enterprise outreach",exact:true}).check();
+ await page.getByRole("searchbox",{name:"Search campaigns"}).fill("Alex");
+ await expect(page.getByRole("button",{name:"AMC",exact:true})).toBeVisible();
+ await expect(page.getByText("1 selected",{exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toHaveCount(0);
+});

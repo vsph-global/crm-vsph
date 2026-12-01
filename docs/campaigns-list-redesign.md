@@ -11,3 +11,6 @@ Flat compact responsive native workspace, campaign identity, owner, created date
 - CRM-038 email history: responsive history, subject/sender/status/date discovery, detail and correct export; no change to sending logic.
 
 No schema migrations, new runtime dependencies, delivery engine changes, production tests, PR, merge or deployment. All slices require scoped regression checks; independent review and real isolated smoke/visual acceptance before release. Normal revert by authorized maintainer.
+
+## CRM-035 discovery contract
+Existing list response and name-only search remain available to legacy pickers. Page limits 1–1000 include existing limit=100 callers; offset capped at 1,000,000. Workspace opts in via discovery=1 (name and same-tenant owner search; no legacy unscoped counts). Owner filters: authenticated me, unassigned, specific same-tenant ID; platform owner lookup/name search unavailable without tenant scope. Owner projection checks row tenant and excludes platform role. GET /api/campaigns/owner-options requires CAMPAIGNS:VIEW and returns 50 searchable owners with live campaigns and hasMore. Date bounds are inclusive UTC calendar days with exclusive next-day upper bound; sort ties use campaign_id ascending. Browser tenant IDs ignored. Existing detail and legacy related counts remain CRM-036 release blockers. No mail delivery changes.

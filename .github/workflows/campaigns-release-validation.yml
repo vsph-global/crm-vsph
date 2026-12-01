@@ -141,6 +141,12 @@ jobs:
           grep -F 'Refusing bootstrap: database is not empty.' bootstrap-refusal.log
           npx prisma migrate status
           npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Campaign query unit regression
+        if: always()
+        run: node --test tests/campaign-list-query.test.js
+      - name: Campaign HTTP discovery regression
+        if: always() && steps.contact_migrations.outcome == 'success'
+        run: node --test tests/campaign-discovery.db.test.js
       - name: Project HTTP discovery regression
         if: always() && steps.contact_migrations.outcome == 'success'
         run: node --test tests/project-discovery.db.test.js

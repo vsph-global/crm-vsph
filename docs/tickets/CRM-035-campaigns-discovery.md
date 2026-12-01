@@ -1,9 +1,9 @@
 # CRM-035 — Campaign discovery
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)
-- Blocked by: CRM-034 shared browser regression remediation; fresh CI required
-- Owner/session: Unassigned
+- Blocked by: None — CRM-034 remediation [CI 46575340878](https://github.com/ThunderKhan/crm-vsph/actions/runs/46575340878) completed SUCCESS on exact branch head 2dc40e5. User accepted preview and authorized CRM-035. Independent final review remains pending.
+- Owner/session: Campaign discovery implementation session
 - Branch/base revision: feat/campaigns-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: high
 
@@ -36,10 +36,10 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN
-- Acceptance evidence: Pending.
+- Checks: Source implementation and regression tests authored. Fresh branch CI pending; no local integrated run.
+- Acceptance evidence: Pending execution and independent review. Legacy name-only search and limit=100 retained; discovery=1 enables tenant-scoped owner search and suppresses legacy unscoped relationship counts.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: User approved CRM-035; start only after CRM-034 remediation verification. No additional scope approval required.
+- Next authorized action: Verify combined CI and local preview; CRM-036 needs progression authorization.
 - Updated: 2026-12-01

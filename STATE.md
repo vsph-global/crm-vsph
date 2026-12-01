@@ -10,13 +10,13 @@ Branch `feat/campaigns-redesign` from synchronized main `dfa9e1fd10198f8c6694495
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-034](docs/tickets/CRM-034-campaigns-workspace-foundation.md) | IN_REVIEW | Shared creation browser regression failed; remediation CI pending |
-| [CRM-035](docs/tickets/CRM-035-campaigns-discovery.md) | BLOCKED | User authorized progression; CRM-034 remediation CI pending |
+| [CRM-034](docs/tickets/CRM-034-campaigns-workspace-foundation.md) | IN_REVIEW | Remediation CI SUCCESS; user preview accepted |
+| [CRM-035](docs/tickets/CRM-035-campaigns-discovery.md) | IN_REVIEW | Implementation authored; combined CI and review pending |
 | [CRM-036](docs/tickets/CRM-036-campaigns-relationship-context.md) | BLOCKED | Dependency/progression authorization pending |
 | [CRM-037](docs/tickets/CRM-037-campaigns-selection-export.md) | BLOCKED | Dependency/progression authorization pending |
 | [CRM-038](docs/tickets/CRM-038-campaigns-email-history.md) | BLOCKED | Dependency/progression authorization pending |
 
-Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, sending logic or production changes. Composer preference persistence is disabled in DEV preview only. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. Only CRM-034 authorized for execution; no PR/merge/deploy.
+Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, sending logic or production changes. Composer preference persistence is disabled in DEV preview only. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. CRM-034 and CRM-035 authorized for execution; no PR/merge/deploy.
 
 CRM-034 verification checkpoint: Isolated Node 22.16.0 `node --test tests/campaign-list.test.mjs`: 5/5 PASS, zero failures/skips. The three local source/test blobs exactly match Git at 0d0fb93 (verified with git hash-object). Integrated application build/lint/browser/backend NOT RUN locally because GitHub DNS is unavailable. [CI run 46573440787](https://github.com/ThunderKhan/crm-vsph/actions/runs/46573440787) for 0d0fb93 was pending at handoff. Independent review and maintainer visual/real smoke pending.
 
@@ -201,3 +201,5 @@ At 43c827b developer reports scoped lint, 16/16 workspace, 14/14 preview, produc
 ### Creation experience release corrective pass (CRM-021, 2026-11-30)
 
 Maintainer authorized the five review findings after local e6b0c3e verification (359 pass, 9 DB skips). Corrective source and regression tests address serialized invitations/membership writes, direct owner invariants, partial account/opportunity/project edits and dedicated CI. Focused Node 22.16.0 tests 14/14 passed on exact eight helper/test blobs at 5bef4f4; full corrective revision verification, isolated DB tests and independent human review pending. See docs/tickets/CRM-021-creation-release-review.md and docs/creation-release-audit.md. Dependency/TLS risks remain separate. No PR, merge or deployment authorized in this corrective pass.
+
+CRM-035 checkpoint: CRM-034 remediation [CI 46575340878](https://github.com/ThunderKhan/crm-vsph/actions/runs/46575340878) completed SUCCESS on exact branch head 2dc40e5. User accepted preview and authorized CRM-035. Independent final review remains pending. Discovery, owner options, UTC filters, stable sorting and tests authored; combined CI pending. CRM-036 blocked pending verification and authorization. No schema/dependency or delivery engine changes.

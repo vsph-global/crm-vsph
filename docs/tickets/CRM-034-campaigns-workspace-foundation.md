@@ -47,3 +47,6 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 
 ## 2026-12-01 regression remediation
 CI [46573440787](https://github.com/ThunderKhan/crm-vsph/actions/runs/46573440787) on 0d0fb93 completed FAILURE: backend job SUCCESS; frontend build, lint, campaign browser and Projects/Opportunities/Accounts browser gates SUCCESS; shared Contacts/creation browser suite 75/76 PASS, one timeout at contact-motion.browser.spec.mjs:1530 waiting for obsolete inline Edit Preview campaign button. Source review confirms new row overflow menu replaces this locator. Corrected both create/edit test locators to open named campaign action menu, then select Edit campaign; preserved form validation, retry, persistence and owner/name assertions. Strengthened read-only check to open the menu and assert Edit and Delete absent. Fresh CI required; no production behavior changed in this remediation.
+
+## Verified progression
+CRM-034 remediation [CI 46575340878](https://github.com/ThunderKhan/crm-vsph/actions/runs/46575340878) completed SUCCESS on exact branch head 2dc40e5. User accepted preview and authorized CRM-035. Independent final review remains pending.

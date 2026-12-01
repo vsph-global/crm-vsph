@@ -7,6 +7,8 @@ import AddCampaignModal from "../components/modals/AddCampaignModal";
 import CampaignDetailView from "../components/CampaignDetailView";
 import CampaignEmailComposer from "../components/CampaignEmailComposer";
 import CampaignEmailHistory from "../components/CampaignEmailHistory";
+import CampaignListFilters from "../components/campaign/CampaignListFilters.jsx";
+import { readSessionValue } from "../utils/session.js";
 import { canDoAction } from "../utils/modules";
 import { pageRange, safeSpreadsheetValue } from "../components/contact/contactListUtils.js";
 import { campaignDateLabel, visibleCampaignSelection, validateCampaignPage, deleteCampaignIds } from "../components/campaign/campaignListUtils.mjs";
@@ -15,6 +17,7 @@ import "./contactsList.css";
 import "./campaignsList.css";
 
 const LIMIT = 20;
+const EMPTY_FILTERS={owner:"",dateFrom:"",dateTo:""};
 const exportColumns = [
   { label: "Name", value: row => safeSpreadsheetValue(row.campaign_name) },
   { label: "Owner", value: row => safeSpreadsheetValue(row.user?.user_name) },
@@ -86,6 +89,9 @@ function Cell({ label, children }) {
 
 export default function Campaigns() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [ownerLabel,setOwnerLabel]=useState("");
+  const [sort,setSort]=useState("created_desc");
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
@@ -104,11 +110,14 @@ export default function Campaigns() {
   const canDelete = canDoAction("CAMPAIGNS", "DELETE");
   const canView = canDoAction("CAMPAIGNS", "VIEW");
   const query = searchTerm.trim();
-  const requestQuery = new URLSearchParams({page:String(page), limit:String(LIMIT), ...(query ? {search:query} : {})}).toString();
+  const scoped=readSessionValue("vsph_user_role")!=="SUPER_ADMIN";
+  const filtered=Object.values(filters).some(Boolean);
+  const dateError=filters.dateFrom&&filters.dateTo&&filters.dateFrom>filters.dateTo?"Start date must be on or before end date.":"";
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),discovery:"1",sort,...(query?{search:query}:{}),...Object.fromEntries(Object.entries(filters).filter(([,value])=>value))}).toString();
   const key = JSON.stringify([requestQuery, revision]);
   const current = result?.key === key ? result : null;
-  const loading = activeTab === "campaigns" && canView && !current;
-  const error = current?.error;
+  const loading = activeTab === "campaigns" && canView && !current && !dateError;
+  const error = dateError||current?.error;
   const rows = error ? [] : current?.data || [];
   const total = error ? 0 : current?.total || 0;
   const selected = canDelete ? visibleCampaignSelection(selection, rows) : [];
@@ -117,7 +126,7 @@ export default function Campaigns() {
   const refresh = () => { setSelection([]); setRevision(value => value + 1); };
 
   useEffect(() => {
-    if (!canView || activeTab !== "campaigns") return;
+    if (!canView || activeTab !== "campaigns" || dateError) return;
     let active = true;
     const timer = setTimeout(async () => {
       try {
@@ -131,9 +140,12 @@ export default function Campaigns() {
       }
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [key, requestQuery, page, activeTab, canView]);
+  }, [key, requestQuery, page, activeTab, canView, dateError]);
 
   const changeSearch = value => { setSelection([]); setPage(1); setSearchTerm(value); };
+  const changeFilter=(field,value,label="")=>{setSelection([]);setPage(1);setFilters(previous=>({...previous,[field]:value}));if(field==="owner")setOwnerLabel(label);};
+  const resetFilters=()=>{setSelection([]);setPage(1);setFilters(EMPTY_FILTERS);setOwnerLabel("");};
+  const changeSort=value=>{setSelection([]);setPage(1);setSort(value);};
   const changePage = value => { setSelection([]); setPage(value); };
   const changeTab = value => {
     if (busy || value === activeTab) return;
@@ -185,9 +197,7 @@ export default function Campaigns() {
     </div>
     <div id="cm-panel-campaigns" role="tabpanel" aria-labelledby="cm-tab-campaigns" hidden={activeTab!=="campaigns"}>
       {activeTab==="campaigns" && <>
-      <div className="cl-toolbar">
-        <div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search campaigns" placeholder="Search campaigns…" maxLength={200} value={searchTerm} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>
-      </div>
+      <CampaignListFilters filters={filters} ownerLabel={ownerLabel} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} dateError={dateError} scoped={scoped} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search campaigns" placeholder="Search campaigns…" maxLength={200} value={searchTerm} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>}/>
       {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteCampaigns(selected)}><Trash2 size={16} aria-hidden="true"/> Delete selected</button></div></div>}
       <div className="cl-table-wrap" aria-busy={loading}>
         <table className="cl-table cm-table" data-selectable={canDelete} aria-label="Campaigns" role="table">
@@ -198,8 +208,8 @@ export default function Campaigns() {
           </tr></thead>
           <tbody role="rowgroup">
             {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading campaigns" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
-            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>Unable to load campaigns</strong><p>{error}</p><button type="button" className="cl-button" onClick={refresh}>Retry</button></div></td></tr>:
-            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Megaphone size={28}/><strong>{query?"No matching campaigns":"No campaigns yet"}</strong><p>{query?"Try another search.":"Create a campaign to organize outreach."}</p>{query?<button type="button" className="cl-button" onClick={()=>changeSearch("")}>Clear search</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newCampaign}>New campaign</button>}</div></td></tr>:
+            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>{dateError?"Invalid date range":"Unable to load campaigns"}</strong><p>{error}</p>{dateError?<button type="button" className="cl-button" onClick={resetFilters}>Reset filters</button>:<button type="button" className="cl-button" onClick={refresh}>Retry</button>}</div></td></tr>:
+            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Megaphone size={28}/><strong>{query||filtered?"No matching campaigns":"No campaigns yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create a campaign to organize outreach."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");resetFilters();}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newCampaign}>New campaign</button>}</div></td></tr>:
             rows.map(campaign=>{
               const id=campaign.campaign_id,name=campaign.campaign_name||"Unnamed campaign",checked=selected.includes(id);
               return <tr key={id} role="row" data-selected={checked}>

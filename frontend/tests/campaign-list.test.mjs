@@ -32,3 +32,13 @@ test("isolated preview paginates, searches, retries and blocks communication wri
   const restricted=createCampaignsPreviewStore({readonly:true});
   await assert.rejects(restricted.request("DELETE","/api/campaigns/preview-campaign-1"));
 });
+
+test("preview combines discovery and preserves legacy name search",async()=>{
+ const {request}=createCampaignsPreviewStore();
+ const owners=await request("GET","/api/campaigns/owner-options?search=Alex");assert.deepEqual(owners.data,[{id:"preview-owner-alex",label:"Alex Example"}]);
+ const mine=await request("GET","/api/campaigns?discovery=1&owner=me&dateFrom=2026-11-20&dateTo=2026-11-28&sort=created_asc");
+ assert.ok(mine.data.length>0);assert.ok(mine.data.every(row=>row.campaign_user_fk==="preview-campaign-user"&&row.campaign_created_at.slice(0,10)>="2026-11-20"));
+ assert.deepEqual(mine.data.map(row=>row.campaign_created_at),mine.data.map(row=>row.campaign_created_at).sort());
+ const legacy=await request("GET","/api/campaigns?search=Alex");assert.equal(legacy.data.length,0);
+ const discovered=await request("GET","/api/campaigns?discovery=1&search=Alex");assert.ok(discovered.data.length>0);assert.ok(discovered.data.every(row=>row.user.user_name==="Alex Example"));
+});
