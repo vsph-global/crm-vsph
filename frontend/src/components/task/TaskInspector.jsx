@@ -10,7 +10,7 @@ import AddContactModal from "../modals/AddContactModal.jsx";
 import { taskLabel, taskEditable, taskMoves, dueLabel, mayRescheduleTask } from "./taskWorkspace.mjs";
 import { localTaskDate } from "./taskCreationUtils.js";
 
-const initialDraft=task=>({status:task.task_status,progress:task.task_progress??0,note:"",due:localTaskDate(task.task_due_date)});
+const initialDraft=task=>({status:task.task_status,progress:task.task_progress??0,quantity:task.task_quantity??0,note:"",due:localTaskDate(task.task_due_date)});
 function LinkedContact({id}) {
   const [result,setResult]=useState(null);
   useEffect(()=>{
@@ -51,11 +51,12 @@ export default function TaskInspector({taskId,role,actor,editGrant,deleteGrant,o
   async function save(event){
     event.preventDefault();
     if(!editable||saving||!dirty)return;
-    if(draft.progress===""||!Number.isInteger(Number(draft.progress))||Number(draft.progress)<0||Number(draft.progress)>100){setError("Enter a whole number from 0 to 100.");return;}
-    if(draft.status!==task.task_status&&!taskMoves(role,actor,task,editGrant).includes(draft.status)){setError("This status change is not available.");return;}
+    if(task.task_target!=null&&(draft.quantity===""||!Number.isInteger(Number(draft.quantity))||Number(draft.quantity)<0||Number(draft.quantity)>1000000000)){setError("Enter a nonnegative whole quantity.");return;}
+    if(task.task_target==null&&(draft.progress===""||!Number.isInteger(Number(draft.progress))||Number(draft.progress)<0||Number(draft.progress)>100)){setError("Enter a whole number from 0 to 100.");return;}
+    if(draft.status!==task.task_status&&!taskMoves(role,actor,task,editGrant,draft.quantity).includes(draft.status)){setError("This status change is not available.");return;}
     const payload={};
     if(draft.status!==task.task_status)payload.task_status=draft.status;
-    if(Number(draft.progress)!==task.task_progress)payload.task_progress=Number(draft.progress);
+    if(task.task_target!=null){if(Number(draft.quantity)!==task.task_quantity){payload.task_quantity=Number(draft.quantity);payload.task_revision=task.task_revision;}}else if(Number(draft.progress)!==task.task_progress)payload.task_progress=Number(draft.progress);
     if(draft.note.trim())payload.note=draft.note.trim();
     if(reschedule&&draft.due!==localTaskDate(task.task_due_date)){
       if(draft.due&&!Number.isFinite(Date.parse(draft.due))){setError("Enter a valid due date.");return;}
@@ -94,17 +95,18 @@ export default function TaskInspector({taskId,role,actor,editGrant,deleteGrant,o
           {tab==="details"?<div className="tw-inspector-section">
             <h4>Description</h4><p className="tw-inspector-description">{task.task_description||"No description"}</p>
             <dl className="tw-inspector-grid">
+              {task.task_template_name&&<Field label="Template">{task.task_template_name}</Field>}{task.task_category&&<Field label="Category">{task.task_category}</Field>}{task.task_target!=null&&<Field label="Target">{(task.task_quantity??0)+" / "+task.task_target+" "+task.task_unit}</Field>}
               <Field label="Priority">{taskLabel(task.task_priority)}</Field><Field label="Progress">{task.task_status==="COMPLETED"?"Done":(task.task_progress??0)+"%"}</Field>
               <Field label="Assigned to">{task.user?.user_name||"Unassigned"}</Field><Field label="Assigned by">{task.task_assigned_by?.user_name}</Field>
               <Field label="Due date">{dueLabel(task.task_due_date)}</Field><Field label="Start date">{task.task_start_date?dueLabel(task.task_start_date):"—"}</Field>
               <Field label="Completed">{task.task_completed_at?dueLabel(task.task_completed_at):"—"}</Field><Field label="Created">{task.task_created_at?dueLabel(task.task_created_at):"—"}</Field>
               {canContact&&task.task_contact_fk&&<Field label="Linked contact"><LinkedContact id={task.task_contact_fk}/></Field>}
             </dl>
-          </div>:<div className="tw-inspector-section"><h4>Work activity</h4>{updates.length===0?<p>No work updates recorded yet.</p>:<ol className="tw-activity">{updates.map(update=><li key={update.task_update_id}><History size={16}/><div><strong>{update.user?.user_name||"Unknown user"}</strong><span>{dueLabel(update.created_at)}</span>{update.previous_status!==update.new_status&&<p>{taskLabel(update.previous_status)} → {taskLabel(update.new_status)}</p>}{update.previous_progress!==update.new_progress&&<p>Progress {update.previous_progress??0}% → {update.new_progress??0}%</p>}{update.note&&<p className="tw-inspector-description">{update.note}</p>}</div></li>)}</ol>}</div>}
+          </div>:<div className="tw-inspector-section"><h4>Work activity</h4>{updates.length===0?<p>No work updates recorded yet.</p>:<ol className="tw-activity">{updates.map(update=><li key={update.task_update_id}><History size={16}/><div><strong>{update.user?.user_name||"Unknown user"}</strong><span>{dueLabel(update.created_at)}</span>{update.previous_status!==update.new_status&&<p>{taskLabel(update.previous_status)} → {taskLabel(update.new_status)}</p>}{update.previous_progress!==update.new_progress&&<p>Progress {update.previous_progress??0}% → {update.new_progress??0}%</p>}{update.previous_quantity!==update.new_quantity&&<p>Quantity {update.previous_quantity??0} → {update.new_quantity??0}</p>}{update.note&&<p className="tw-inspector-description">{update.note}</p>}</div></li>)}</ol>}</div>}
           {editable&&draft?<form id="task-inspector-update" className="tw-inspector-section tw-update" onSubmit={save}>
             <h4>Work update</h4>
-            <div className="creation-field"><label htmlFor="tw-update-status">Status</label><select id="tw-update-status" disabled={saving} value={draft.status} onChange={e=>change("status",e.target.value)}>{[task.task_status,...taskMoves(role,actor,task,editGrant)].map(value=><option key={value} value={value}>{taskLabel(value)}</option>)}</select></div>
-            <div className="creation-field"><label htmlFor="tw-update-progress">Progress %</label><input id="tw-update-progress" type="number" min="0" max="100" step="1" value={draft.progress} disabled={saving} onChange={e=>change("progress",e.target.value)}/></div>
+            <div className="creation-field"><label htmlFor="tw-update-status">Status</label><select id="tw-update-status" disabled={saving} value={draft.status} onChange={e=>change("status",e.target.value)}>{[task.task_status,...taskMoves(role,actor,task,editGrant,draft.quantity)].map(value=><option key={value} value={value}>{taskLabel(value)}</option>)}</select></div>
+            {task.task_target!=null?<div className="creation-field"><label htmlFor="tw-update-quantity">Recorded quantity ({task.task_unit})</label><input id="tw-update-quantity" type="number" min="0" max="1000000000" step="1" value={draft.quantity} disabled={saving} onChange={e=>change("quantity",e.target.value)}/><span className="creation-help">Target {task.task_target} · {Math.min(100,Math.max(0,Math.floor((Number(draft.quantity)||0)*100/task.task_target)))}% · Completion is explicit.</span></div>:<div className="creation-field"><label htmlFor="tw-update-progress">Progress %</label><input id="tw-update-progress" type="number" min="0" max="100" step="1" value={draft.progress} disabled={saving} onChange={e=>change("progress",e.target.value)}/></div>}
             {reschedule&&<div className="creation-field"><label htmlFor="tw-update-due">Due date and time</label><input id="tw-update-due" type="datetime-local" disabled={saving} value={draft.due} onChange={e=>change("due",e.target.value)}/></div>}
             <div className="creation-field"><label htmlFor="tw-update-note">Work note</label><textarea id="tw-update-note" rows="3" value={draft.note} disabled={saving} onChange={e=>change("note",e.target.value)} placeholder="Record progress or a blocker"/></div>
           </form>:<p className="tw-inspector-section tw-muted">View-only task.</p>}

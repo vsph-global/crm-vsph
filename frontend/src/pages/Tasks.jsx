@@ -8,6 +8,7 @@ import { canDoAction, currentOrgRole } from "../utils/modules.js";
 import { readSessionValue } from "../utils/session.js";
 import AddTaskModal from "../components/modals/AddTaskModal.jsx";
 import TaskBoard from "../components/task/TaskBoard.jsx";
+import TaskTemplates from "../components/task/TaskTemplates.jsx";
 import TaskInspector from "../components/task/TaskInspector.jsx";
 import { TASK_GROUPS, dayBounds, taskGroup, taskLabel, dueLabel, taskEditable, canComplete, safeTaskCell, taskMoves, taskMovePayload } from "../components/task/taskWorkspace.mjs";
 import "./tasksWorkspace.css";
@@ -38,7 +39,7 @@ function TaskRow({task, role, actor, editGrant, deleteGrant, checked, busy, onSe
     </div>
     <div className="tw-cell"><span className="tw-mobile-label">Status</span><span className="tw-status" data-status={task.task_status}><span className="tw-dot"/>{taskLabel(task.task_status)}</span></div>
     <div className="tw-cell"><span className="tw-mobile-label">Priority</span><span className="tw-priority" data-priority={task.task_priority}><Flag size={13}/>{taskLabel(task.task_priority)}</span></div>
-    <div className="tw-cell tw-progress"><span className="tw-mobile-label">Progress</span>{completed?<span>Done</span>:<><progress aria-label={"Progress for "+(task.task_subject||"task")} max="100" value={Number(task.task_progress)||0}/><span>{Number(task.task_progress)||0}%</span></>}</div>
+    <div className="tw-cell tw-progress"><span className="tw-mobile-label">Progress</span>{completed?<span>Done</span>:<><progress aria-label={"Progress for "+(task.task_subject||"task")} max="100" value={Number(task.task_progress)||0}/><span>{task.task_target!=null?(task.task_quantity??0)+"/"+task.task_target+" "+task.task_unit:(Number(task.task_progress)||0)+"%"}</span></>}</div>
     <div className="tw-cell tw-due"><span className="tw-mobile-label">Due</span>{dueLabel(task.task_due_date)}</div>
     <div className="tw-cell tw-assignee"><span className="tw-mobile-label">Assigned to</span><span className="tw-avatar" aria-hidden="true">{task.user?.user_name?.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"—"}</span><span>{task.user?.user_name||"Unassigned"}</span></div>
     <div className="tw-actions">
@@ -58,6 +59,7 @@ export default function Tasks() {
   const taskId=params.get("task_id");
   const view=params.get("view")==="board"?"board":"list";
   const [filters,setFilters]=useState(emptyFilters);
+  const [templatesOpen,setTemplatesOpen]=useState(false);
   const [page,setPage]=useState(1),[revision,setRevision]=useState(0);
   const [result,setResult]=useState(null),[selection,setSelection]=useState({key:"",ids:[]});
   const [collapsed,setCollapsed]=useState({}),[composer,setComposer]=useState(null),[busy,setBusy]=useState(false);
@@ -108,7 +110,7 @@ export default function Tasks() {
     if(lock.current||!taskMoves(role,actor,task,canEdit).includes(status))return;
     lock.current=true;setBusy(true);
     try{
-      const res=await api.patch("/api/tasks/"+encodeURIComponent(task.task_id),taskMovePayload(status));
+      const res=await api.patch("/api/tasks/"+encodeURIComponent(task.task_id),taskMovePayload(status,task));
       if(!res.success)throw Error(res.message||"Could not move task");
       toast.success(status==="COMPLETED"?"Task completed":"Moved to "+taskLabel(status));
       listHeading.current?.focus();refresh();
@@ -136,6 +138,7 @@ export default function Tasks() {
     <header className="tw-header">
       <div><h1>Tasks</h1><p>Plan work, follow up and stay on track.</p></div>
       <div className="tw-header-actions">
+        <button className="tw-button" type="button" onClick={()=>setTemplatesOpen(true)}>Templates</button>
         {view==="list"&&<button type="button" className="tw-button" disabled={!rows.length||busy} onClick={()=>exportCsv("tasks-current-page.csv",rows,exportColumns)}><Download size={16}/> Export page</button>}
         <button type="button" className="tw-button tw-primary" disabled={!canCreate} title={!canCreate?"You do not have task creation access":undefined} onClick={()=>setComposer({})}><Plus size={18}/> New task</button>
       </div>
@@ -173,7 +176,8 @@ export default function Tasks() {
     </div>
     {data&&<footer className="tw-footer"><span>Showing {total?((page-1)*LIMIT+1):0}–{Math.min(page*LIMIT,total)} of {total} · Groups on this page</span><div><button className="tw-button" type="button" disabled={page===1||busy} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={16}/> Previous</button><button className="tw-button" type="button" disabled={page>=data.pagination.totalPages||busy} onClick={()=>setPage(p=>p+1)}>Next <ChevronRight size={16}/></button></div></footer>}
     </>}
-    <AddTaskModal isOpen={Boolean(composer)} taskToEdit={composer?.task||null} onClose={()=>setComposer(null)} onSuccess={refresh}/>
+    <AddTaskModal isOpen={Boolean(composer)} taskToEdit={composer?.task||null} template={composer?.template||null} onClose={()=>setComposer(null)} onSuccess={refresh}/>
+    {templatesOpen&&<TaskTemplates manager={["ORG_ADMIN","ORG_SUPER_ADMIN"].includes(role)} canCreate={canCreate} onClose={()=>setTemplatesOpen(false)} onUse={template=>{setTemplatesOpen(false);setComposer({template});}}/>}
     {taskId&&<TaskInspector key={taskId} taskId={taskId} role={role} actor={actor} editGrant={canEdit} deleteGrant={canDelete} onClose={close} onChanged={refresh}/>}
   </section>;
 }

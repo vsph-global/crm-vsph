@@ -23,6 +23,7 @@ export function taskEditable(role, actor, task) {
 }
 export function canComplete(role, actor, task) {
   return taskEditable(role, actor, task) && task.task_status !== "COMPLETED" &&
+    (task.task_target==null||(task.task_quantity??0)>=task.task_target) &&
     (role !== "EMPLOYEE" || ["TODO", "IN_PROGRESS"].includes(task.task_status));
 }
 export const safeTaskCell = value => /^[\s\uFEFF]*[=+\-@\t\r\n]/.test(String(value ?? "")) ? "'" + value : value;
@@ -38,13 +39,13 @@ const employeeMoves = {
   BLOCKED: ["TODO", "IN_PROGRESS"],
   COMPLETED: ["IN_PROGRESS"],
 };
-export function taskMoves(role, actor, task, editGrant = true) {
+export function taskMoves(role, actor, task, editGrant = true, quantity = task.task_quantity) {
   if (!editGrant || !taskEditable(role, actor, task)) return [];
   return (role === "EMPLOYEE" ? employeeMoves[task.task_status] || [] : TASK_STATUSES)
-    .filter(status => status !== task.task_status);
+    .filter(status => status !== task.task_status && (status!=="COMPLETED"||task.task_target==null||Number(quantity)>=task.task_target));
 }
-export function taskMovePayload(status) {
-  return status === "COMPLETED" ? { task_status: status, task_progress: 100 } : { task_status: status };
+export function taskMovePayload(status,task) {
+  return status === "COMPLETED" && task?.task_target==null ? { task_status: status, task_progress: 100 } : { task_status: status };
 }
 export function laneQuery(filters, scope, assigned, status, page, limit, bounds = dayBounds()) {
   if (filters.status && filters.status !== status) return null;

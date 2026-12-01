@@ -46,7 +46,7 @@ function Lane({status, filters, scope, assigned, revision, role, actor, editGran
           <div className="tw-board-card-top"><span className="tw-priority" data-priority={task.task_priority}><Flag size={12}/>{taskLabel(task.task_priority)}</span>{moves.length>0&&<GripVertical size={16} className="tw-grip" aria-hidden="true"/>}</div>
           <button type="button" className="tw-title" disabled={busy} onClick={()=>onOpen(task.task_id)}>{title}</button>
           {task.task_description&&<p className="tw-card-description">{task.task_description}</p>}
-          <div className="tw-board-progress"><progress aria-label={"Progress for "+title} max="100" value={status==="COMPLETED"?100:task.task_progress||0}/><span>{status==="COMPLETED"?"Done":(task.task_progress||0)+"%"}</span></div>
+          <div className="tw-board-progress"><progress aria-label={"Progress for "+title} max="100" value={status==="COMPLETED"?100:task.task_progress||0}/><span>{task.task_target!=null?(task.task_quantity??0)+"/"+task.task_target+" "+task.task_unit:status==="COMPLETED"?"Done":(task.task_progress||0)+"%"}</span></div>
           <div className="tw-card-meta"><span>{task.user?.user_name||"Unassigned"}</span><span>{dueLabel(task.task_due_date)}</span></div>
           {moves.length>0&&<select className="tw-move" aria-label={"Move "+title} value="" disabled={busy} onChange={event=>{if(event.target.value)onMove(task,event.target.value);}}><option value="">Move to…</option>{moves.map(next=><option key={next} value={next}>{taskLabel(next)}</option>)}</select>}
         </article>;

@@ -6,15 +6,15 @@ import {api} from "../../utils/api";
 import {currentOrgRole,canManageOrganization} from "../../utils/modules";
 import {readSessionValue} from "../../utils/session.js";
 import {assignableTaskUser} from "../contact/contactMotionUtils.js";
-import {taskDraft,taskErrors,taskPayload} from "../task/taskCreationUtils.js";
+import {localTaskDate,taskDraft,taskErrors,taskPayload} from "../task/taskCreationUtils.js";
 import toast from "react-hot-toast";
 
 const statuses=["TODO","IN_PROGRESS","BLOCKED","COMPLETED"];
 const priorities=["NORMAL","HIGH","LOW"];
 const label=value=>value.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
-function TaskForm({isOpen,onClose,onSuccess,taskToEdit}){
+function TaskForm({isOpen,onClose,onSuccess,taskToEdit,template}){
   const role=currentOrgRole(),actor=readSessionValue("vsph_user_id")||"",manager=canManageOrganization();
-  const [draft,setDraft]=useState(()=>taskDraft(taskToEdit,role,actor));
+  const [draft,setDraft]=useState(()=>{const values=taskDraft(taskToEdit,role,actor);return template&&!taskToEdit?{...values,task_subject:template.subject,task_description:template.description||"",task_priority:template.priority,task_due_date:template.due_days==null?"":localTaskDate(new Date(Date.now()+template.due_days*86400000)),task_status:"TODO",task_progress:0}:values;});
   const initial=useRef(JSON.stringify(draft)),lock=useRef(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[errors,setErrors]=useState({});
   const [users,setUsers]=useState([]),[lookup,setLookup]=useState("loading"),[attempt,setAttempt]=useState(0);
@@ -38,6 +38,7 @@ function TaskForm({isOpen,onClose,onSuccess,taskToEdit}){
     lock.current=true;setBusy(true);
     try{
       const payload=taskPayload(draft,taskToEdit,role,actor);
+      if(template&&!taskToEdit)payload.template_id=template.template_id;
       if(taskToEdit&&!Object.keys(payload).length){onClose();return;}
       const result=taskToEdit?await api.put("/api/tasks/"+taskToEdit.task_id,payload):await api.post("/api/tasks",payload);
       if(!result.success){setError(result.message||"Could not save task.");return;}
@@ -51,15 +52,16 @@ function TaskForm({isOpen,onClose,onSuccess,taskToEdit}){
       data-creation-initial-focus={name==="task_subject"?"":undefined} {...extra}/>
     {errors[name]&&<p role="alert" id={"task-error-"+name}>{errors[name]}</p>}
   </div>;
-  const choice=(name,title,values)=><div className="creation-field"><label htmlFor={"task-field-"+name}>{title}</label><select id={"task-field-"+name} value={draft[name]} onChange={e=>change(name,e.target.value)}>{values.map(value=><option key={value} value={value}>{label(value)}</option>)}</select></div>;
+  const choice=(name,title,values)=><div className="creation-field"><label htmlFor={"task-field-"+name}>{title}</label><select id={"task-field-"+name} disabled={Boolean(template&&!taskToEdit)} value={draft[name]} onChange={e=>change(name,e.target.value)}>{values.map(value=><option key={value} value={value}>{label(value)}</option>)}</select></div>;
   const assignee=draft.task_user_fk;
   return <CreationSurface isOpen={isOpen} busy={busy} variant="instant" onClose={close} title={taskToEdit?"Edit task":"New task"}
     footer={<><Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancel</Button><Button type="submit" form="add-task-form" disabled={busy}>{busy?<><Loader2 size={16} className="animate-spin mr-2"/>Saving...</>:taskToEdit?"Save task":"Create task"}</Button></>}>
     <form id="add-task-form" onSubmit={submit} noValidate>
       {error&&<div role="alert" className="creation-account-error">{error}</div>}
       <fieldset disabled={busy} inert={busy||undefined} className="creation-quick-fields account-creation-fields task-creation-fields">
-        {field("task_subject","Subject *","text",{placeholder:"e.g. Follow up with client"})}
-        <div className="creation-field"><label htmlFor="task-field-task_description">Description</label><textarea id="task-field-task_description" rows={3} value={draft.task_description} onChange={e=>change("task_description",e.target.value)}/></div>
+        {template&&<p className="creation-help">From {template.name}{template.target!=null?" · "+template.target+" "+template.unit:""}</p>}
+        {field("task_subject","Subject *","text",{placeholder:"e.g. Follow up with client",readOnly:Boolean(template&&!taskToEdit)})}
+        <div className="creation-field"><label htmlFor="task-field-task_description">Description</label><textarea id="task-field-task_description" rows={3} readOnly={Boolean(template&&!taskToEdit)} value={draft.task_description} onChange={e=>change("task_description",e.target.value)}/></div>
         {choice("task_priority","Priority",priorities)}
         {field("task_due_date","Due date and time","datetime-local")}
         {manager?<div className="creation-field"><label htmlFor="task-field-task_user_fk">Assigned to</label>
@@ -73,12 +75,12 @@ function TaskForm({isOpen,onClose,onSuccess,taskToEdit}){
           {lookup==="loading"&&<span role="status" className="creation-help">Loading assignees…</span>}
           {lookup==="error"&&<div className="creation-lookup-error"><span role="status">Assignees unavailable. Current selection retained.</span><button type="button" onClick={()=>{setLookup("loading");setAttempt(a=>a+1);}}>Retry assignees</button></div>}
         </div>:<span className="creation-help">This task will be assigned to you.</span>}
-        {role!=="EMPLOYEE"&&<div className="creation-field-row">{choice("task_status","Status",statuses)}{field("task_progress","Progress %","number",{min:0,max:100,step:1})}</div>}
+        {role!=="EMPLOYEE"&&!template&&taskToEdit?.task_target==null&&<div className="creation-field-row">{choice("task_status","Status",statuses)}{field("task_progress","Progress %","number",{min:0,max:100,step:1})}</div>}
       </fieldset>
     </form>
   </CreationSurface>;
 }
 export default function AddTaskModal(props){
   if(!props.isOpen)return null;
-  return <TaskForm key={props.taskToEdit?.task_id||"new"} {...props}/>;
+  return <TaskForm key={props.taskToEdit?.task_id||props.template?.template_id||"new"} {...props}/>;
 }
