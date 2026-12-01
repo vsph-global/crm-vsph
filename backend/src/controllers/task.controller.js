@@ -41,6 +41,7 @@ const findTenantUser = (userId, tenantId) =>
       user_name: true,
       user_role: true,
       user_is_tenant_owner: true,
+      user_status: true,
     },
   });
 
@@ -91,8 +92,8 @@ export const createTask = async (req, res) => {
 
     const assigneeId = task_user_fk || req.user.id;
     const target = await findTenantUser(assigneeId, tenantId);
-    if (!target) {
-      return res.status(400).json({ success: false, message: "The assignee does not belong to this organization." });
+    if (!target || !target.user_status) {
+      return res.status(400).json({ success: false, message: "The assignee is inactive or does not belong to this organization." });
     }
     if (!canAssignTaskTo(req.user, target)) {
       return res.status(403).json({
@@ -271,8 +272,8 @@ export const updateTask = async (req, res) => {
       }
       if (req.body.task_user_fk !== undefined) {
         const target = await findTenantUser(req.body.task_user_fk || req.user.id, existing.tenant_fk);
-        if (!target) {
-          return res.status(400).json({ success: false, message: "The assignee does not belong to this organization." });
+        if (!target || !target.user_status) {
+          return res.status(400).json({ success: false, message: "The assignee is inactive or does not belong to this organization." });
         }
         if (!canAssignTaskTo(req.user, target)) {
           return res.status(403).json({ success: false, message: "You are not allowed to assign a task to this person." });

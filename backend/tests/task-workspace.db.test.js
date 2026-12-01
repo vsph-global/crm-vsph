@@ -46,6 +46,8 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
     assert.equal((await request(employee,"/api/tasks/"+outside.task_id)).status,404);
     assert.equal((await request(employee,"/api/tasks","POST",{task_subject:"Forbidden",task_user_fk:peer.user_id})).status,403);
     const self=await request(employee,"/api/tasks","POST",{task_subject:"Self assigned"});assert.equal(self.status,201);assert.equal(self.body.task_user_fk,employee.user_id);
+    const inactive=await user(a,"inactive","SALES","TASKS:VIEW");await prisma.user.update({where:{user_id:inactive.user_id},data:{user_status:false}});
+    assert.equal((await request(manager,"/api/tasks","POST",{task_subject:"Inactive",task_user_fk:inactive.user_id})).status,400);
     const assigned=await request(manager,"/api/tasks","POST",{task_subject:"Assigned",task_user_fk:peer.user_id});assert.equal(assigned.status,201);assert.equal(assigned.body.task_user_fk,peer.user_id);
     assert.equal((await request(employee,"/api/tasks/"+blocked.task_id,"PATCH",{task_status:"COMPLETED",task_progress:100})).status,400);
     assert.equal((await request(employee,"/api/tasks/"+own.task_id,"PATCH",{task_status:"COMPLETED",task_progress:100})).status,200);

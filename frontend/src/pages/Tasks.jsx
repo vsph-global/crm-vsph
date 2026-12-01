@@ -59,7 +59,7 @@ export default function Tasks() {
   const [page,setPage]=useState(1),[revision,setRevision]=useState(0);
   const [result,setResult]=useState(null),[selection,setSelection]=useState({key:"",ids:[]});
   const [collapsed,setCollapsed]=useState({}),[composer,setComposer]=useState(null),[busy,setBusy]=useState(false);
-  const lock=useRef(false);
+  const lock=useRef(false),listHeading=useRef(null);
   const [assignees,setAssignees]=useState(null),[assigneeError,setAssigneeError]=useState(false),[assigneeAttempt,setAssigneeAttempt]=useState(0);
   const key=JSON.stringify([scope,assigned,filters,page,revision]);
   const ready=result?.key===key;
@@ -107,7 +107,7 @@ export default function Tasks() {
     try{
       const res=await api.patch("/api/tasks/"+encodeURIComponent(task.task_id),{task_status:"COMPLETED",task_progress:100});
       if(!res.success)throw Error(res.message||"Could not complete task");
-      toast.success("Task completed");refresh();
+      toast.success("Task completed");listHeading.current?.focus();refresh();
     }catch(err){toast.error(err.message||"Could not complete task");}
     finally{lock.current=false;setBusy(false);}
   }
@@ -122,7 +122,7 @@ export default function Tasks() {
     const count=ids.length-failed.length;
     if(count)toast.success(count+" task"+(count===1?"":"s")+" deleted");
     if(failed.length)toast.error(failed.length+" task"+(failed.length===1?"":"s")+" could not be deleted. Refresh and retry.");
-    setSelection({key,ids:failed});refresh();lock.current=false;setBusy(false);
+    setSelection({key:"",ids:[]});refresh();lock.current=false;setBusy(false);
   }
   const groups=TASK_GROUPS.map(([id,label])=>({id,label,rows:rows.filter(t=>taskGroup(t,data?.asOf,data?.dayEnd)===id)}));
   const total=data?.pagination.totalRecords??0;
@@ -153,7 +153,7 @@ export default function Tasks() {
       <button type="button" className="tw-text-button" onClick={reset}>Reset filters</button>
     </div>
     <div className="tw-listbar">
-      <span><ListChecks size={16}/> List <span className="tw-muted">{data?total+" tasks":""}</span></span>
+      <span ref={listHeading} tabIndex={-1}><ListChecks size={16}/> List <span className="tw-muted">{data?total+" tasks":""}</span></span>
       {canDelete&&rows.length>0&&<div className="tw-bulk"><label><input type="checkbox" checked={allSelected} disabled={busy} onChange={()=>setSelection({key,ids:allSelected?[]:rows.map(t=>t.task_id)})}/> Select page</label>{selected.length>0&&<button type="button" className="tw-button tw-danger" disabled={busy} onClick={()=>remove(selected)}><Trash2 size={15}/> Delete {selected.length}</button>}</div>}
     </div>
     <div className="tw-list" aria-busy={!ready}>

@@ -25,7 +25,7 @@ export function previewTaskList(records, query, actor, employee, instant = new D
   const active=filtered.filter(t=>t.task_status!=="COMPLETED");
   const inDay=value=>Boolean(value)&&Date.parse(value)>=+start&&Date.parse(value)<+end;
   const page=Number(query.page||1),limit=Number(query.limit||20);
-  return {success:true,data:filtered.slice((page-1)*limit,page*limit).map(t=>{const {task_updates: _updates,...row}=t;return row;}),pagination:{totalRecords:filtered.length,currentPage:page,totalPages:Math.ceil(filtered.length/limit)},
+  return {success:true,data:filtered.slice((page-1)*limit,page*limit).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),pagination:{totalRecords:filtered.length,currentPage:page,totalPages:Math.ceil(filtered.length/limit)},
     summary:{active:active.length,dueToday:active.filter(t=>inDay(t.task_due_date)).length,overdue:active.filter(t=>t.task_due_date&&Date.parse(t.task_due_date)<+now).length,completedToday:filtered.filter(t=>t.task_status==="COMPLETED"&&inDay(t.task_completed_at)).length},asOf,dayEnd};
 }
 const users=[
