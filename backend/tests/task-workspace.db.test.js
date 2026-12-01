@@ -116,13 +116,16 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
     assert.equal((await request(employee,"/api/tasks/"+ordinary.body.task_id,"PATCH",{task_progress:50})).status,200);
     const oldTask=await prisma.task.findUnique({where:{task_id:own.task_id}});assert.equal(oldTask.task_target,null);assert.equal(oldTask.task_quantity,null);assert.equal(oldTask.task_progress,100);
     checkpoint("testing team workload and guarded bulk operations");
-    const workload="/api/tasks/workload?"+new URLSearchParams({day_start:start.toISOString(),day_end:end.toISOString(),limit:"1"});
+    const workloadUrl=(overrides={})=>"/api/tasks/workload?"+new URLSearchParams({day_start:start.toISOString(),day_end:end.toISOString(),limit:"1",...overrides});
+    const workload=workloadUrl();
     assert.equal((await request(employee,workload)).status,403);
     assert.equal((await request(denied,workload)).status,403);
-    assert.equal((await request(manager,workload+"&limit=51")).status,400);
+    assert.equal((await request(manager,workloadUrl({limit:"51"}))).status,400);
+    // Duplicate pagination keys must still be rejected, independently of the upper bound.
+    assert.equal((await request(manager,workload+"&limit=50")).status,400);
     const firstPage=await request(manager,workload);assert.equal(firstPage.status,200,JSON.stringify(firstPage.body));assert.equal(firstPage.body.data.length,1);assert.equal(firstPage.body.pagination.totalRecords,5);
-    const secondPage=await request(manager,workload+"&page=2");assert.equal(secondPage.status,200);assert.notEqual(firstPage.body.data[0].user_id,secondPage.body.data[0].user_id);
-    const teamCounts=await request(manager,workload+"&limit=50");assert.equal(teamCounts.status,200);
+    const secondPage=await request(manager,workloadUrl({page:"2"}));assert.equal(secondPage.status,200);assert.notEqual(firstPage.body.data[0].user_id,secondPage.body.data[0].user_id);
+    const teamCounts=await request(manager,workloadUrl({limit:"50"}));assert.equal(teamCounts.status,200,JSON.stringify(teamCounts.body));
     const employeeCounts=teamCounts.body.data.find(u=>u.user_id===employee.user_id).counts;
     const employeeRows=await prisma.task.findMany({where:{tenant_fk:a.tenant_id,task_user_fk:employee.user_id,task_deleted_at:null}});
     assert.equal(employeeCounts.total,employeeRows.length);assert.equal(employeeCounts.active,employeeRows.filter(t=>t.task_status!=="COMPLETED").length);
@@ -130,7 +133,7 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
     assert.equal(teamCounts.body.data.find(u=>u.user_id===inactive.user_id).counts.total,0);
     assert.equal(teamCounts.body.data.find(u=>u.user_id===inactive.user_id).user_status,false);
     assert.ok(!teamCounts.body.data.some(u=>u.user_id===foreign.user_id));
-    const otherTenant=await request(foreignManager,workload+"&limit=50");assert.equal(otherTenant.status,200);assert.ok(!otherTenant.body.data.some(u=>u.user_id===employee.user_id));
+    const otherTenant=await request(foreignManager,workloadUrl({limit:"50"}));assert.equal(otherTenant.status,200,JSON.stringify(otherTenant.body));assert.ok(!otherTenant.body.data.some(u=>u.user_id===employee.user_id));
     const unassigned=await make(a,employee,"Unassigned",{task_user_fk:null});
     const unassignedCount=await request(manager,workload);assert.equal(unassignedCount.body.summary.unassigned,1);
     const unassignedList=await request(manager,query+"&assigned_to=__unassigned__");assert.equal(unassignedList.status,200);assert.equal(unassignedList.body.pagination.totalRecords,1);assert.equal(unassignedList.body.data[0].task_id,unassigned.task_id);

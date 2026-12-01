@@ -10,7 +10,7 @@ test("workload requires org manager and bounds member page, ignores tenant overr
   const p=workloadPlan(query,"t","manager",now);
   assert.equal(p.skip,10);assert.deepEqual(p.userWhere,{tenant_fk:"t",user_deleted_at:null,user_name:{contains:"Maya"}});
   assert.deepEqual(p.where.AND[0],{tenant_fk:"t",task_deleted_at:null});
-  for(const q of [{...query,limit:"51"},{...query,search:["a"]},{...query,page:"0"}])assert.throws(()=>workloadPlan(q,"t","manager",now));
+  for(const q of [{...query,limit:"51"},{...query,limit:["1","50"]},{...query,search:["a"]},{...query,page:"0"}])assert.throws(()=>workloadPlan(q,"t","manager",now));
 });
 test("counts combine status and deadline aggregates, include zero-task members",()=>{
   const group=(task_user_fk,task_status,n)=>({task_user_fk,task_status,_count:{_all:n}});

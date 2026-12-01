@@ -17,6 +17,8 @@ Branch `feat/tasks-redesign`. [Specification](docs/tasks-redesign.md). CRM-043 c
 
 CRM-039 accepted; final CI [46597539273](https://github.com/ThunderKhan/crm-vsph/actions/runs/46597539273) passed both jobs at 2b93ecc. Maintainer authorized CRM-040. CRM-040 accepted: CI 46600297392 SUCCESS, local checks and visual audit green (maintainer). CRM-041 CI 46603852507 SUCCESS (129 backend, 10 Tasks browser; populated migration preserved); maintainer authorized CRM-042. CRM-042 source checkpoints 19e3560 and de17ab5, regression tests pending fresh CI. No merge, deployment, or CRM-043 work. Local checkout previously blocked by DNS; independent review and actual rendered visual review outstanding. Upstream Campaigns merge needs shared preview entrypoint and STATE reconciliation before integration.
 
+CRM-042 CI 46607018363 frontend PASS; backend failed at workload HTTP test line 125 because test URL supplied duplicate limit keys. Corrected request construction and added explicit duplicate-key regression; strict API unchanged. Fresh CI pending.
+
 ## Projects listing redesign (approved 2026-11-30)
 
 Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6b73ef17f01f50433`. CRM-030–033 reserved; coordinate with Opportunities CRM-026–029 and creation-experience CRM-014. [Specification](docs/projects-list-redesign.md).
