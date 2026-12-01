@@ -1,0 +1,14 @@
+/* Use the existing Contacts listing primitives; scope module-specific sizing. */
+.cm-page{position:relative;min-height:320px}
+.cm-tabs{display:flex;gap:24px;border-bottom:1px solid var(--cl-border);margin-top:8px}
+.cm-tabs button{min-height:44px;padding:0 2px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--cl-muted);font:inherit;font-weight:600;cursor:pointer}
+.cm-tabs button[aria-selected=true]{color:var(--cl-blue);border-bottom-color:var(--cl-blue)}
+.cm-tabs button:disabled{cursor:wait}
+.cm-table .cm-check-col{width:44px}
+.cm-table .cm-name-col{width:43%}
+.cm-table .cm-actions-col{width:74px}
+.cm-avatar{border-radius:8px}
+.cm-name{border:0;background:transparent;padding:0;text-align:left;max-width:100%;cursor:pointer;min-height:44px}
+.cm-page #cm-panel-emails:not([hidden]){padding-top:12px;min-width:0}
+.cm-page #cm-panel-emails .table-modern{min-width:900px}
+@media(max-width:480px){.cm-tabs{gap:16px}.cm-page .cl-header-actions{gap:6px}}

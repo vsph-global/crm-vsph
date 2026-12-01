@@ -1,8 +1,22 @@
 # VSPH CRM — current engineering state
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
+
+## Campaigns listing redesign (approved 2026-12-01)
+
+Branch `feat/campaigns-redesign` from synchronized main `dfa9e1fd10198f8c66944957721c22fb028d61aa`. [Specification](docs/campaigns-list-redesign.md); [preview](docs/campaigns-list-preview.md).
+
+| Ticket | Status | Next action |
+| --- | --- | --- |
+| [CRM-34](docs/tickets/CRM-34-campaigns-workspace-foundation.md) | IN_REVIEW | Source implementation and tests authored; CI, independent review and visual acceptance pending |
+| [CRM-35](docs/tickets/CRM-35-campaigns-discovery.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-36](docs/tickets/CRM-36-campaigns-relationship-context.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-37](docs/tickets/CRM-37-campaigns-selection-export.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-38](docs/tickets/CRM-38-campaigns-email-history.md) | BLOCKED | Dependency/progression authorization pending |
+
+Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, email composer or production changes. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. Only CRM-034 authorized for execution; no PR/merge/deploy.
 
 ## Projects listing redesign (approved 2026-11-30)
 

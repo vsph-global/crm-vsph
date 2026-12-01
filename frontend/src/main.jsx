@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import { isContactPreview, isContactsListPreview, isAccountsListPreview, isOpportunitiesListPreview, isProjectsListPreview } from './utils/session.js'
+import { isContactPreview, isContactsListPreview, isAccountsListPreview, isOpportunitiesListPreview, isProjectsListPreview, isCampaignsListPreview } from './utils/session.js'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 
@@ -20,6 +20,13 @@ if (import.meta.env.DEV && /^\/dev\/dashboard-preview\/?$/.test(window.location.
   }).catch(error => {
     console.error('Unable to start opportunities preview', error)
     root.render(<p role="alert">Unable to load the local opportunities preview.</p>)
+  })
+} else if (import.meta.env.DEV && isCampaignsListPreview()) {
+  import('./dev/CampaignsPreview.jsx').then(({ default: CampaignsPreview }) => {
+    root.render(<CampaignsPreview />)
+  }).catch(error => {
+    console.error('Unable to start campaigns preview', error)
+    root.render(<p role="alert">Unable to load the local campaigns preview.</p>)
   })
 } else if (import.meta.env.DEV && isProjectsListPreview()) {
   import('./dev/ProjectsPreview.jsx').then(({ default: ProjectsPreview }) => {
