@@ -29,3 +29,11 @@ test("only employee-created open own tasks can be rescheduled",()=>{
   assert.equal(mayRescheduleTask("EMPLOYEE","u",{...task,task_status:"COMPLETED"},true),false);
   assert.equal(mayRescheduleTask("EMPLOYEE","u",task,false),false);
 });
+
+test("measurable tasks cannot complete until target and never send manual progress",()=>{
+  const measured={...task,task_status:"TODO",task_target:20,task_quantity:12};
+  assert.ok(!taskMoves("EMPLOYEE","u",measured).includes("COMPLETED"));
+  assert.ok(taskMoves("EMPLOYEE","u",measured,true,20).includes("COMPLETED"));
+  assert.ok(taskMoves("ORG_ADMIN","admin",{...measured,task_quantity:25}).includes("COMPLETED"));
+  assert.deepEqual(taskMovePayload("COMPLETED",measured),{task_status:"COMPLETED"});
+});

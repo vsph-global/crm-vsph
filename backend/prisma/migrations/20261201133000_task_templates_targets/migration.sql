@@ -6,7 +6,7 @@ CREATE TABLE `task_templates` (
   `subject` VARCHAR(191) NOT NULL,
   `description` TEXT NULL,
   `category` VARCHAR(191) NULL,
-  `priority` ENUM('LOW', 'NORMAL', 'HIGH') NOT NULL DEFAULT 'NORMAL',
+  `priority` ENUM('NORMAL', 'HIGH', 'LOW') NOT NULL DEFAULT 'NORMAL',
   `due_days` INT NULL,
   `target` INT NULL,
   `unit` VARCHAR(191) NULL,
