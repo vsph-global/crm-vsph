@@ -1,15 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
+import {once} from "node:events";
 test("workspace HTTP scopes counts and task writes to tenant, role and grants",{skip:process.env.RUN_DB_TESTS!=="1",timeout:120000},async()=>{
   assert.equal(process.env.DATABASE_NAME,"crm_release_test");
   const url=new URL(process.env.DATABASE_URL);assert.equal(url.hostname,"127.0.0.1");assert.equal(url.pathname,"/crm_release_test");
+  const checkpoint=message=>console.log("[task-workspace] "+message);
+  checkpoint("isolated database guard passed; importing dependencies");
   const {prisma}=await import("../src/lib/prisma.js");
   const {app}=await import("../src/server.js");
   const {hashPassword}=await import("../src/lib/passwords.js");
   const {signSessionToken}=await import("../src/lib/session.js");
   const stamp=randomUUID().replaceAll("-","").slice(0,16),tenants=[];let server;
   try{
+    checkpoint("connecting to isolated database");
+    await prisma.$connect();
+    checkpoint("connected; creating tenant fixtures");
     async function tenant(suffix){
       const org=await prisma.tenant.create({data:{tenant_name:"Task test "+suffix,tenant_code:"T"+stamp+suffix,tenant_sync_status:"TEST"}});
       tenants.push(org.tenant_id);
@@ -17,9 +23,11 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
       return org;
     }
     const a=await tenant("A"),b=await tenant("B");
+    checkpoint("tenants and entitlements created; creating users");
     const user=(org,name,role,grants)=>prisma.user.create({data:{tenant_fk:org.tenant_id,user_name:name,user_email:stamp+"."+name+"@example.test",user_password:password,user_role:role,user_module_access:grants}});
     const password=await hashPassword("TestPassword123!");
     const manager=await user(a,"manager","ADMIN",null),employee=await user(a,"employee","SALES","TASKS:VIEW,CREATE,EDIT"),peer=await user(a,"peer","SALES","TASKS:VIEW"),foreign=await user(b,"foreign","SALES","TASKS:VIEW"),denied=await user(a,"denied","SALES","CONTACTS:VIEW");
+    checkpoint("users created; creating task fixtures");
     const now=new Date(),start=new Date(now),end=new Date(now);start.setUTCHours(0,0,0,0);end.setUTCHours(24,0,0,0);
     const make=(org,actor,name,extra={})=>prisma.task.create({data:{tenant_fk:org.tenant_id,task_user_fk:actor.user_id,task_subject:name,task_due_date:null,task_status:"TODO",...extra}});
     const own=await make(a,employee,"Own overdue",{task_priority:"HIGH",task_due_date:new Date(now.getTime()-60000)});
@@ -28,11 +36,20 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
     const other=await make(a,peer,"Peer task");
     const outside=await make(b,foreign,"Outside");
     await make(a,employee,"Deleted",{task_deleted_at:now});
-    server=app.listen(0,"127.0.0.1");await new Promise((resolve,reject)=>{server.once("listening",resolve);server.once("error",reject);});
+    checkpoint("task fixtures created; starting HTTP server");
+    server=app.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    checkpoint("HTTP server listening");
     const base="http://127.0.0.1:"+server.address().port;
+    let requestNumber=0;
     async function request(actor,path,method="GET",body){
-      const r=await fetch(base+path,{method,signal:AbortSignal.timeout(20000),headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
-      return {status:r.status,body:await r.json()};
+      const number=++requestNumber;
+      const route=path.split("?")[0]==="/api/tasks"?"/api/tasks":"/api/tasks/:id";
+      checkpoint(`request ${number}: ${method} ${route}`);
+      const r=await fetch(base+path,{method,signal:AbortSignal.timeout(20000),headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json",Connection:"close"},...(body?{body:JSON.stringify(body)}:{})});
+      const result={status:r.status,body:await r.json()};
+      checkpoint(`request ${number}: HTTP ${result.status}`);
+      return result;
     }
     const query="/api/tasks?"+new URLSearchParams({workspace:"1",day_start:start.toISOString(),day_end:end.toISOString(),limit:"1"});
     const personal=await request(employee,query+"&assigned_to="+peer.user_id+"&tenant_fk="+b.tenant_id);
@@ -51,12 +68,36 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
     const assigned=await request(manager,"/api/tasks","POST",{task_subject:"Assigned",task_user_fk:peer.user_id});assert.equal(assigned.status,201);assert.equal(assigned.body.task_user_fk,peer.user_id);
     assert.equal((await request(employee,"/api/tasks/"+blocked.task_id,"PATCH",{task_status:"COMPLETED",task_progress:100})).status,400);
     assert.equal((await request(employee,"/api/tasks/"+own.task_id,"PATCH",{task_status:"COMPLETED",task_progress:100})).status,200);
+    checkpoint("verifying persisted completion and activity history");
     const updated=await prisma.task.findUnique({where:{task_id:own.task_id},include:{task_updates:true}});assert.equal(updated.task_progress,100);assert.equal(updated.task_status,"COMPLETED");assert.equal(updated.task_updates.length,1);
     assert.equal((await request(employee,"/api/tasks/"+done.task_id,"DELETE")).status,403);
     assert.equal((await request(manager,"/api/tasks?limit=100")).body.pagination.totalRecords,6);
+    checkpoint("all HTTP and persistence assertions passed");
   }finally{
-    if(server)await new Promise(resolve=>server.close(resolve));
-    if(tenants.length){const where={tenant_fk:{in:tenants}};await prisma.task_update.deleteMany({where});await prisma.task.deleteMany({where});await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where});}
-    await prisma.$disconnect();
+    // Close listening socket first, then terminate any outstanding test connection.
+    try{
+      if(server?.listening){
+        checkpoint("closing HTTP server");
+        await new Promise((resolve,reject)=>{
+          server.close(error=>error?reject(error):resolve());
+          server.closeAllConnections();
+        });
+        checkpoint("HTTP server closed");
+      }
+    }finally{
+      try{
+        if(tenants.length){
+          const where={tenant_fk:{in:tenants}};
+          checkpoint("removing task updates");await prisma.task_update.deleteMany({where});
+          checkpoint("removing tasks");await prisma.task.deleteMany({where});
+          checkpoint("removing entitlements");await prisma.organization_app_entitlement.deleteMany({where});
+          checkpoint("removing users");await prisma.user.deleteMany({where});
+          checkpoint("removing tenants");await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});
+        }
+      }finally{
+        checkpoint("disconnecting Prisma");await prisma.$disconnect();
+        checkpoint("Prisma disconnected; cleanup finished");
+      }
+    }
   }
 });

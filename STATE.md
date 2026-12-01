@@ -19,6 +19,8 @@ Only CRM-039 authorized. Implementation `7284e75c7445e9135f9cf1fbe6d9452dc407e5b
 
 Maintainer verified CRM-039 locally and authorized CRM-040 on 2026-12-01. CI 46588831886 ended FAILURE (Tasks 3/4 browser, exact Status locator timeout; backend CANCELLED during HTTP test, logs unavailable). Other browser suites green. Corrective commit adds explicit filter labels (isolated Chromium reproducer 0→1 exact match) and bounded test HTTP timeouts. Fresh integrated CI required before CRM-040; no implementation of next ticket yet. Upstream Campaigns merge at 1c4fa6d requires integration reconciliation before release.
 
+CI 46593497399: frontend PASS, backend CANCELLED at task HTTP regression again. Focused test lifecycle cleanup, diagnostic checkpoints and hard process timeout added; fresh CI required. CRM-040 remains authorized but blocked. No product behavior changed.
+
 ## Projects listing redesign (approved 2026-11-30)
 
 Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6b73ef17f01f50433`. CRM-030–033 reserved; coordinate with Opportunities CRM-026–029 and creation-experience CRM-014. [Specification](docs/projects-list-redesign.md).
