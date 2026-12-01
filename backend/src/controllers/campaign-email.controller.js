@@ -1,3 +1,4 @@
+import { buildEmailHistoryQuery, EmailHistoryQueryError, emailHistorySummarySelect, emailHistorySenderSelect, projectEmailHistorySender } from "../lib/campaignEmailHistoryQuery.js";
 import { prisma } from "../lib/prisma.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { isEmail } from "../lib/onboarding.logic.js";
@@ -467,25 +468,22 @@ export const sendCampaignEmailTest = async (req, res) => {
 /** GET /api/campaigns/emails */
 export const listCampaignEmails = async (req, res) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
-    const take = Math.min(Math.max(1, Number(limit) || 20), 100);
-    const skip = (Math.max(1, Number(page) || 1) - 1) * take;
-    const where = { ...getTenantFilter(req) };
+    const {page,limit:take,skip,where,orderBy,summary}=buildEmailHistoryQuery(req.query,getTenantFilter(req));
 
     const [items, totalRecords] = await Promise.all([
       prisma.campaign_email.findMany({
         where,
         skip,
         take,
-        orderBy: { created_at: "desc" },
-        include: { sender: { select: { user_name: true } } },
+        orderBy,
+        ...(summary?{select:emailHistorySummarySelect}:{include:{sender:{select:emailHistorySenderSelect}}}),
       }),
       prisma.campaign_email.count({ where }),
     ]);
 
     return res.status(200).json({
       success: true,
-      data: items,
+      data: items.map(projectEmailHistorySender),
       pagination: {
         totalRecords,
         currentPage: Number(page),
@@ -493,6 +491,7 @@ export const listCampaignEmails = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof EmailHistoryQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("List campaign emails failed:", error);
     return res.status(500).json({ success: false, message: "Server Error" });
   }
@@ -504,8 +503,8 @@ export const getCampaignEmail = async (req, res) => {
     const email = await prisma.campaign_email.findFirst({
       where: { campaign_email_id: req.params.id, ...getTenantFilter(req) },
       include: {
-        sender: { select: { user_name: true } },
-        recipients: { orderBy: { created_at: "asc" } },
+        sender: { select: emailHistorySenderSelect },
+        recipients: { orderBy: [{ created_at: "asc" },{recipient_id:"asc"}] },
       },
     });
 
@@ -513,7 +512,7 @@ export const getCampaignEmail = async (req, res) => {
       return res.status(404).json({ success: false, message: "Email send not found." });
     }
 
-    return res.status(200).json({ success: true, data: email });
+    return res.status(200).json({ success: true, data: projectEmailHistorySender(email) });
   } catch (error) {
     console.error("Get campaign email failed:", error);
     return res.status(500).json({ success: false, message: "Server Error" });
