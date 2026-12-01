@@ -7,7 +7,7 @@ export function previewTaskList(records, query, actor, employee, instant = new D
   const search=(query.search||"").trim().toLowerCase();
   const filtered=records.filter(t=>!t.task_deleted_at&&
     (!(employee||query.scope==="mine")||t.task_user_fk===actor)&&
-    (employee||query.scope==="mine"||!query.assigned_to||t.task_user_fk===query.assigned_to)&&
+    (employee||query.scope==="mine"||!query.assigned_to||t.task_user_fk===(query.assigned_to==="__unassigned__"?null:query.assigned_to))&&
     (!query.status||t.task_status===query.status)&&(!query.priority||t.task_priority===query.priority)&&
     (!query.deadline||taskGroup(t,asOf,dayEnd)===query.deadline)&&
     (!search||[t.task_subject,t.task_description].some(s=>String(s||"").toLowerCase().includes(search))));
@@ -60,6 +60,17 @@ export function createTasksPreviewStore({employee=false,readonly=false,empty=fal
     if(method==="GET"&&path==="/api/users")return ok(employee?[actor]:users);
     if(method==="GET"&&path==="/api/search")return ok([]);
     if(method==="GET"&&path==="/api/contacts/preview-task-contact")return employee?fail("Contact access denied"):ok({contact_id:"preview-task-contact",contact_code:"PREVIEW-CON-01",contact_firstname:"Asha",contact_lastname:"Mehta"});
+    if(method==="GET"&&path==="/api/tasks/workload"){
+      if(employee)return fail("Organization managers only.");
+      const visible=tasks.filter(t=>!t.task_deleted_at),nowTime=+new Date(now()),start=Date.parse(query.day_start),end=Date.parse(query.day_end);
+      const active=rows=>rows.filter(t=>t.task_status!=="COMPLETED"),late=rows=>active(rows).filter(t=>t.task_due_date&&Date.parse(t.task_due_date)<nowTime),due=rows=>active(rows).filter(t=>t.task_due_date&&Date.parse(t.task_due_date)>=start&&Date.parse(t.task_due_date)<end);
+      const page=Number(query.page||1),limit=Number(query.limit||10),members=users.filter(u=>u.user_name.toLowerCase().includes((query.search||"").toLowerCase())).sort((a,b)=>a.user_name.localeCompare(b.user_name));
+      const data=members.slice((page-1)*limit,page*limit).map(u=>{
+        const own=visible.filter(t=>t.task_user_fk===u.user_id);
+        return {...u,counts:{total:own.length,active:active(own).length,TODO:own.filter(t=>t.task_status==="TODO").length,IN_PROGRESS:own.filter(t=>t.task_status==="IN_PROGRESS").length,BLOCKED:own.filter(t=>t.task_status==="BLOCKED").length,COMPLETED:own.filter(t=>t.task_status==="COMPLETED").length,overdue:late(own).length,dueToday:due(own).length}};
+      });
+      return {success:true,data,summary:{active:active(visible).length,overdue:late(visible).length,blocked:visible.filter(t=>t.task_status==="BLOCKED").length,completedToday:visible.filter(t=>t.task_status==="COMPLETED"&&Date.parse(t.task_completed_at)>=start&&Date.parse(t.task_completed_at)<end).length,unassigned:active(visible).filter(t=>!t.task_user_fk).length},pagination:{totalRecords:members.length,currentPage:page,totalPages:Math.ceil(members.length/limit)}};
+    }
     if(method==="GET"&&path==="/api/tasks/templates"){
       const rows=templates.filter(t=>!employee||t.active),page=Number(query.page||1),limit=Number(query.limit||10);
       return {success:true,data:structuredClone(rows.slice((page-1)*limit,page*limit)),starters:structuredClone(starters),pagination:{totalRecords:rows.length,currentPage:page,totalPages:Math.ceil(rows.length/limit)}};
@@ -99,6 +110,7 @@ export function createTasksPreviewStore({employee=false,readonly=false,empty=fal
     if(match&&!task)return fail("Task not found");
     if(task&&["PUT","PATCH"].includes(method)){
       if(!taskEditable(role,actor.user_id,task))return fail("Task update denied");
+      if(payload.task_revision!==undefined&&payload.task_revision!==(task.task_revision??0))return fail("Task changed. Refresh and retry.");
       const status=payload.task_status??task.task_status;
       let progress=payload.task_progress??task.task_progress,quantity=task.task_quantity;
       if(payload.task_quantity!==undefined){if(task.task_target==null||!Number.isInteger(payload.task_quantity)||payload.task_quantity<0||payload.task_quantity>1000000000||payload.task_revision!==(task.task_revision??0))return fail("Invalid quantity or stale task");quantity=payload.task_quantity;}
@@ -111,7 +123,7 @@ export function createTasksPreviewStore({employee=false,readonly=false,empty=fal
       if(status!==task.task_status||progress!==task.task_progress||quantity!==task.task_quantity||payload.note)updated.task_updates=[{task_update_id:"update-"+(++serial),previous_status:task.task_status,new_status:status,previous_progress:task.task_progress,new_progress:progress,previous_quantity:task.task_quantity,new_quantity:quantity,note:payload.note,created_at:timestamp,user:actor},...task.task_updates];
       tasks=tasks.map(t=>t===task?updated:t);return {...ok(updated),...updated};
     }
-    if(task&&method==="DELETE"){if(employee)return fail("Delete denied");tasks=tasks.filter(t=>t!==task);return {success:true};}
+    if(task&&method==="DELETE"){if(employee||!taskEditable(role,actor.user_id,task))return fail("Delete denied");if(payload.task_revision!==undefined&&payload.task_revision!==(task.task_revision??0))return fail("Task changed. Refresh and retry.");tasks=tasks.filter(t=>t!==task);return {success:true};}
     throw Error("Request outside Tasks preview");
   }
   return {request,actor};

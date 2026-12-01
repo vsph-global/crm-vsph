@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Download, Edit2, Flag, Kanban, ListChecks, Plus, Search, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Download, Edit2, Flag, Kanban, ListChecks, Plus, Search, Trash2, Users } from "lucide-react";
 import toast from "react-hot-toast";
 import { api } from "../utils/api.js";
 import { exportCsv } from "../utils/csv.js";
@@ -9,6 +9,8 @@ import { readSessionValue } from "../utils/session.js";
 import AddTaskModal from "../components/modals/AddTaskModal.jsx";
 import TaskBoard from "../components/task/TaskBoard.jsx";
 import TaskTemplates from "../components/task/TaskTemplates.jsx";
+import TaskWorkload from "../components/task/TaskWorkload.jsx";
+import {bulkAssigneeEligible,bulkOperation,runTaskBulk} from "../components/task/taskBulk.mjs";
 import TaskInspector from "../components/task/TaskInspector.jsx";
 import { TASK_GROUPS, dayBounds, taskGroup, taskLabel, dueLabel, taskEditable, canComplete, safeTaskCell, taskMoves, taskMovePayload } from "../components/task/taskWorkspace.mjs";
 import "./tasksWorkspace.css";
@@ -26,13 +28,13 @@ function Filter({label, value, onChange, options}) {
     {options.map(([key,text])=><option key={key} value={key}>{text}</option>)}
   </select></label>;
 }
-function TaskRow({task, role, actor, editGrant, deleteGrant, checked, busy, onSelect, onComplete, onView, onEdit, onDelete}) {
+function TaskRow({task, role, actor, editGrant, deleteGrant, selectGrant, checked, busy, onSelect, onComplete, onView, onEdit, onDelete}) {
   const editable=editGrant&&taskEditable(role,actor,task);
   const completed=task.task_status==="COMPLETED";
   const complete=editGrant&&canComplete(role,actor,task);
   return <div className="tw-task" data-selected={checked||undefined}>
     <div className="tw-task-main">
-      {deleteGrant&&<label className="tw-select"><input type="checkbox" checked={checked} disabled={busy} aria-label={"Select "+(task.task_subject||"task")} onChange={onSelect}/></label>}
+      {selectGrant&&<label className="tw-select"><input type="checkbox" checked={checked} disabled={busy||!taskEditable(role,actor,task)} aria-label={"Select "+(task.task_subject||"task")} onChange={onSelect}/></label>}
       <button type="button" className="tw-complete" data-complete={completed} disabled={!complete||busy} aria-label={completed?"Completed: "+task.task_subject:"Complete "+task.task_subject} title={completed?"Completed":complete?"Mark complete":"Completion not available for this task"} onClick={onComplete}><span>{completed&&<Check size={14}/>}</span></button>
       <div className="tw-task-name"><button type="button" className="tw-title" onClick={onView}>{task.task_subject||"Untitled task"}</button>
         {task.task_description&&<span className="tw-description">{task.task_description}</span>}</div>
@@ -44,33 +46,37 @@ function TaskRow({task, role, actor, editGrant, deleteGrant, checked, busy, onSe
     <div className="tw-cell tw-assignee"><span className="tw-mobile-label">Assigned to</span><span className="tw-avatar" aria-hidden="true">{task.user?.user_name?.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"—"}</span><span>{task.user?.user_name||"Unassigned"}</span></div>
     <div className="tw-actions">
       {editable&&role!=="EMPLOYEE"&&<button className="tw-icon" type="button" aria-label={"Edit "+task.task_subject} disabled={busy} onClick={onEdit}><Edit2 size={16}/></button>}
-      {deleteGrant&&<button className="tw-icon tw-danger" type="button" aria-label={"Delete "+task.task_subject} disabled={busy} onClick={onDelete}><Trash2 size={16}/></button>}
+      {deleteGrant&&taskEditable(role,actor,task)&&<button className="tw-icon tw-danger" type="button" aria-label={"Delete "+task.task_subject} disabled={busy} onClick={onDelete}><Trash2 size={16}/></button>}
     </div>
   </div>;
 }
 
 export default function Tasks() {
   const role=currentOrgRole(), actor=readSessionValue("vsph_user_id");
-  const employee=role==="EMPLOYEE";
+  const employee=role==="EMPLOYEE",manager=["ORG_ADMIN","ORG_SUPER_ADMIN"].includes(role);
   const canCreate=canDoAction("TASKS","CREATE"), canEdit=canDoAction("TASKS","EDIT"), canDelete=!employee&&canDoAction("TASKS","DELETE");
   const [params,setParams]=useSearchParams();
   const assigned=employee?"":params.get("assigned_to")||"";
   const scope=employee?"mine":params.get("scope")==="mine"?"mine":"all";
   const taskId=params.get("task_id");
-  const view=params.get("view")==="board"?"board":"list";
+  const view=params.get("view")==="workload"&&manager?"workload":params.get("view")==="board"?"board":"list";
   const [filters,setFilters]=useState(emptyFilters);
   const [templatesOpen,setTemplatesOpen]=useState(false);
+  const [bulkAction,setBulkAction]=useState("assign"),[bulkValue,setBulkValue]=useState(""),[bulkReport,setBulkReport]=useState(null);
   const [page,setPage]=useState(1),[revision,setRevision]=useState(0);
   const [result,setResult]=useState(null),[selection,setSelection]=useState({key:"",ids:[]});
   const [collapsed,setCollapsed]=useState({}),[composer,setComposer]=useState(null),[busy,setBusy]=useState(false);
   const lock=useRef(false),listHeading=useRef(null);
   const [assignees,setAssignees]=useState(null),[assigneeError,setAssigneeError]=useState(false),[assigneeAttempt,setAssigneeAttempt]=useState(0);
-  const key=JSON.stringify([scope,assigned,filters,page,revision]);
+  const selectionKey=JSON.stringify([scope,assigned,filters,page]);
+  const key=JSON.stringify([selectionKey,revision]);
   const ready=result?.key===key;
   const data=ready?result.data:null;
   const error=ready?result.error:"";
   const rows=data?.data||[];
-  const selected=selection.key===key?selection.ids:[];
+  const selectGrant=!employee&&(canEdit||canDelete);
+  const eligibleRows=rows.filter(t=>taskEditable(role,actor,t));
+  const selected=selection.key===selectionKey?selection.ids.filter(id=>eligibleRows.some(t=>t.task_id===id)):[];
   useEffect(()=>{
     if(employee)return;
     let active=true;
@@ -81,6 +87,7 @@ export default function Tasks() {
     return ()=>{active=false;};
   },[employee,assigneeAttempt]);
   useEffect(()=>{
+    if(view==="workload")return;
     let active=true;
     const timer=setTimeout(async()=>{
       try{
@@ -95,16 +102,17 @@ export default function Tasks() {
       }catch(err){if(active)setResult({key,data:null,error:err.message||"Could not load tasks."});}
     },250);
     return ()=>{active=false;clearTimeout(timer);};
-  },[key,scope,assigned,filters,page]);
+  },[key,scope,assigned,filters,page,view]);
   const refresh=()=>setRevision(n=>n+1);
   const change=(name,value)=>{setFilters(old=>({...old,[name]:value}));setPage(1);};
   const changeParams=(update)=>{const next=new URLSearchParams(params);update(next);setParams(next);};
   const changeScope=value=>{setPage(1);changeParams(next=>{next.set("scope",value);next.delete("assigned_to");});};
   const changeAssignee=value=>{setPage(1);changeParams(next=>{if(value)next.set("assigned_to",value);else next.delete("assigned_to");next.set("scope","all");});};
-  const changeView=value=>{setSelection({key:"",ids:[]});changeParams(next=>{if(value==="board")next.set("view","board");else next.delete("view");});};
+  const changeView=value=>{setSelection({key:"",ids:[]});changeParams(next=>{if(value==="board"||value==="workload")next.set("view",value);else next.delete("view");});};
+  const drill=(id,status,deadline)=>{setFilters({...emptyFilters,status,deadline});setPage(1);setSelection({key:"",ids:[]});changeParams(next=>{next.delete("view");next.delete("task_id");next.set("scope","all");next.set("assigned_to",id);});};
   const open=id=>changeParams(next=>next.set("task_id",id));
   const close=()=>changeParams(next=>next.delete("task_id"));
-  const select=id=>setSelection({key,ids:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
+  const select=id=>setSelection({key:selectionKey,ids:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
   const reset=()=>{setFilters(emptyFilters);setPage(1);changeParams(next=>next.delete("assigned_to"));};
   async function moveTask(task,status){
     if(lock.current||!taskMoves(role,actor,task,canEdit).includes(status))return;
@@ -118,22 +126,27 @@ export default function Tasks() {
     finally{lock.current=false;setBusy(false);}
   }
   const completeTask=task=>moveTask(task,"COMPLETED");
-  async function remove(ids){
-    if(lock.current||!canDelete||!ids.length||!window.confirm("Delete "+ids.length+" task"+(ids.length===1?"":"s")+"?"))return;
-    lock.current=true;setBusy(true);
-    const failed=[];
-    for(const id of ids){
-      try{const res=await api.delete("/api/tasks/"+encodeURIComponent(id));if(!res.success)throw Error("Delete failed");}
-      catch{failed.push(id);}
-    }
-    const count=ids.length-failed.length;
-    if(count)toast.success(count+" task"+(count===1?"":"s")+" deleted");
-    if(failed.length)toast.error(failed.length+" task"+(failed.length===1?"":"s")+" could not be deleted. Refresh and retry.");
-    setSelection({key:"",ids:[]});refresh();lock.current=false;setBusy(false);
+  async function applyBulk(action,value,ids=selected){
+    if(lock.current||!ids.length||!(action==="delete"?canDelete:manager&&canEdit))return;
+    if(action==="assign"&&!(assignees||[]).some(u=>u.user_id===value&&bulkAssigneeEligible(role,u)))return;
+    if(action!=="delete"&&!value)return;
+    const tasks=rows.filter(t=>ids.includes(t.task_id));
+    if(!tasks.length||!window.confirm((action==="delete"?"Delete":action==="assign"?"Reassign":action==="priority"?"Change priority for":"Move")+" "+tasks.length+" selected task"+(tasks.length===1?"":"s")+"?"))return;
+    lock.current=true;setBusy(true);setBulkReport(null);
+    try{
+      const report=await runTaskBulk(tasks,t=>bulkOperation(t,role,actor,action,value),(id,payload)=>action==="delete"?api.delete("/api/tasks/"+encodeURIComponent(id),payload):api.patch("/api/tasks/"+encodeURIComponent(id),payload));
+      setBulkReport({...report,action});
+      setSelection({key:selectionKey,ids:report.failed.map(f=>f.id)});
+      if(report.succeeded.length)toast.success(report.succeeded.length+" task(s) updated");
+      if(report.failed.length)toast.error(report.failed.length+" task(s) failed");
+      refresh();
+    }catch(error){toast.error(error.message||"Bulk operation failed.");}
+    finally{lock.current=false;setBusy(false);}
   }
+  const remove=ids=>applyBulk("delete","",ids);
   const groups=TASK_GROUPS.map(([id,label])=>({id,label,rows:rows.filter(t=>taskGroup(t,data?.asOf,data?.dayEnd)===id)}));
   const total=data?.pagination.totalRecords??0;
-  const allSelected=rows.length>0&&selected.length===rows.length;
+  const allSelected=eligibleRows.length>0&&selected.length===eligibleRows.length;
   return <section className="tw-page" aria-label="Tasks workspace">
     <header className="tw-header">
       <div><h1>Tasks</h1><p>Plan work, follow up and stay on track.</p></div>
@@ -143,6 +156,7 @@ export default function Tasks() {
         <button type="button" className="tw-button tw-primary" disabled={!canCreate} title={!canCreate?"You do not have task creation access":undefined} onClick={()=>setComposer({})}><Plus size={18}/> New task</button>
       </div>
     </header>
+    {view!=="workload"&&<>
     <nav className="tw-tabs" aria-label="Task scope">
       {!employee&&<button type="button" aria-pressed={scope==="all"} onClick={()=>changeScope("all")}>All tasks</button>}
       <button type="button" aria-pressed={scope==="mine"} onClick={()=>changeScope("mine")}>My tasks</button>
@@ -155,22 +169,25 @@ export default function Tasks() {
       <Filter label="Deadline" value={filters.deadline} onChange={v=>change("deadline",v)} options={[["","All deadlines"],...TASK_GROUPS]}/>
       <Filter label="Status" value={filters.status} onChange={v=>change("status",v)} options={[["","All statuses"],...["TODO","IN_PROGRESS","BLOCKED","COMPLETED"].map(v=>[v,taskLabel(v)])]}/>
       <Filter label="Priority" value={filters.priority} onChange={v=>change("priority",v)} options={[["","All priorities"],...["HIGH","NORMAL","LOW"].map(v=>[v,taskLabel(v)])]}/>
-      {!employee&&scope==="all"&&<Filter label="Assignee" value={assigned} onChange={changeAssignee} options={[["","Everyone"],...(assigned&&!assignees?.some(u=>u.user_id===assigned)?[[assigned,"Selected assignee"]]:[]),...(assignees||[]).map(u=>[u.user_id,u.user_name||"Unnamed user"])]}/>}
+      {!employee&&scope==="all"&&<Filter label="Assignee" value={assigned} onChange={changeAssignee} options={[["","Everyone"],["__unassigned__","Unassigned"],...(assigned&&assigned!=="__unassigned__"&&!assignees?.some(u=>u.user_id===assigned)?[[assigned,"Selected assignee"]]:[]),...(assignees||[]).map(u=>[u.user_id,u.user_name||"Unnamed user"])]}/>}
       {assigneeError&&!employee&&scope==="all"&&<button type="button" className="tw-text-button" onClick={()=>setAssigneeAttempt(n=>n+1)}>Retry assignees</button>}
       <Filter label="Sort" value={filters.sort} onChange={v=>change("sort",v)} options={[["due_asc","Due soonest"],["due_desc","Due latest"],["created_desc","Newest"],["created_asc","Oldest"],["subject_asc","Subject A–Z"]]}/>
       <button type="button" className="tw-text-button" onClick={reset}>Reset filters</button>
     </div>
+    </>}
     <div className="tw-listbar">
-      <span ref={listHeading} tabIndex={-1}><span className="tw-view-switch" role="group" aria-label="Task view"><button type="button" aria-pressed={view==="list"} onClick={()=>changeView("list")}><ListChecks size={15}/> List</button><button type="button" aria-pressed={view==="board"} onClick={()=>changeView("board")}><Kanban size={15}/> Board</button></span><span className="tw-muted">{data?total+" tasks":""}</span></span>
-      {view==="list"&&canDelete&&rows.length>0&&<div className="tw-bulk"><label><input type="checkbox" checked={allSelected} disabled={busy} onChange={()=>setSelection({key,ids:allSelected?[]:rows.map(t=>t.task_id)})}/> Select page</label>{selected.length>0&&<button type="button" className="tw-button tw-danger" disabled={busy} onClick={()=>remove(selected)}><Trash2 size={15}/> Delete {selected.length}</button>}</div>}
+      <span ref={listHeading} tabIndex={-1}><span className="tw-view-switch" role="group" aria-label="Task view"><button type="button" aria-pressed={view==="list"} onClick={()=>changeView("list")}><ListChecks size={15}/> List</button><button type="button" aria-pressed={view==="board"} onClick={()=>changeView("board")}><Kanban size={15}/> Board</button>{manager&&<button type="button" aria-pressed={view==="workload"} onClick={()=>changeView("workload")}><Users size={15}/> Workload</button>}</span><span className="tw-muted">{view!=="workload"&&data?total+" tasks":""}</span></span>
+      {view==="list"&&selectGrant&&eligibleRows.length>0&&<div className="tw-bulk"><label><input type="checkbox" checked={allSelected} disabled={busy} onChange={()=>setSelection({key:selectionKey,ids:allSelected?[]:eligibleRows.map(t=>t.task_id)})}/> Select page</label>{selected.length>0&&canDelete&&<button type="button" className="tw-button tw-danger" disabled={busy} onClick={()=>remove(selected)}><Trash2 size={15}/> Delete {selected.length}</button>}</div>}
     </div>
-    {view==="board"?<TaskBoard key={JSON.stringify([scope,assigned,filters])} filters={filters} scope={scope} assigned={assigned} revision={revision} role={role} actor={actor} editGrant={canEdit} busy={busy} onMove={moveTask} onOpen={open}/>:<>
+    {view==="list"&&manager&&canEdit&&selected.length>0&&<div className="tw-bulk-tools" aria-label="Bulk task actions"><strong>{selected.length} selected</strong><Filter label="Bulk action" value={bulkAction} onChange={v=>{setBulkAction(v);setBulkValue("");}} options={[["assign","Reassign"],["priority","Change priority"],["status","Change status"]]}/><Filter label={bulkAction==="assign"?"New assignee":bulkAction==="priority"?"New priority":"New status"} value={bulkValue} onChange={setBulkValue} options={[["","Choose…"],...(bulkAction==="assign"?(assignees||[]).filter(u=>bulkAssigneeEligible(role,u)).map(u=>[u.user_id,u.user_name||"Unnamed user"]):bulkAction==="priority"?["HIGH","NORMAL","LOW"].map(s=>[s,taskLabel(s)]):["TODO","IN_PROGRESS","BLOCKED","COMPLETED"].map(s=>[s,taskLabel(s)]))]}/><button type="button" className="tw-button tw-primary" disabled={busy||!bulkValue} onClick={()=>applyBulk(bulkAction,bulkValue)}>{busy?"Applying…":"Apply to selected"}</button></div>}
+    {bulkReport&&<div className="tw-bulk-report" role="status"><div><strong>{bulkReport.succeeded.length} succeeded · {bulkReport.failed.length} failed</strong><button className="tw-text-button" onClick={()=>setBulkReport(null)}>Dismiss result</button></div>{bulkReport.failed.length>0&&<><p>Failed tasks remain selected when visible. Review errors before retrying.</p><ul>{bulkReport.failed.map(f=><li key={f.id}><button type="button" className="tw-title" onClick={()=>open(f.id)}>{f.subject}</button><span>{f.message}</span></li>)}</ul></>}</div>}
+    {view==="workload"?<TaskWorkload revision={revision} onDrill={drill}/>:view==="board"?<TaskBoard key={JSON.stringify([scope,assigned,filters])} filters={filters} scope={scope} assigned={assigned} revision={revision} role={role} actor={actor} editGrant={canEdit} busy={busy} onMove={moveTask} onOpen={open}/>:<>
     <div className="tw-list" aria-busy={!ready}>
       {!ready?<div className="tw-skeletons" role="status" aria-label="Loading tasks">{Array.from({length:5},(_,i)=><div key={i}/>)}</div>:error?<div className="tw-state" role="alert"><AlertCircle size={24}/><strong>Couldn't load tasks</strong><span>{error}</span><button className="tw-button" onClick={refresh}>Retry</button></div>:rows.length===0?<div className="tw-state"><ListChecks size={28}/><strong>No tasks found</strong><span>{Object.values(filters).some((v,i)=>i<4&&v)||assigned?"Try changing your filters.":"You're all caught up."}</span>{canCreate&&<button className="tw-button tw-primary" onClick={()=>setComposer({})}><Plus size={16}/> New task</button>}</div>:<>
         <div className="tw-column-head"><span>Task</span><span>Status</span><span>Priority</span><span>Progress</span><span>Due date</span><span>Assigned to</span><span>Actions</span></div>
         {groups.filter(group=>group.rows.length).map(group=><section key={group.id} className="tw-group" data-group={group.id}>
           <button type="button" className="tw-group-head" aria-expanded={!collapsed[group.id]} onClick={()=>setCollapsed(old=>({...old,[group.id]:!old[group.id]}))}><ChevronRight size={15} className={!collapsed[group.id]?"tw-expanded":""}/><strong>{group.label}</strong><span>{group.rows.length}</span></button>
-          {!collapsed[group.id]&&group.rows.map(task=><TaskRow key={task.task_id} task={task} actor={actor} role={role} editGrant={canEdit} deleteGrant={canDelete} checked={selected.includes(task.task_id)} busy={busy} onSelect={()=>select(task.task_id)} onComplete={()=>completeTask(task)} onView={()=>open(task.task_id)} onEdit={()=>setComposer({task})} onDelete={()=>remove([task.task_id])}/>)}
+          {!collapsed[group.id]&&group.rows.map(task=><TaskRow key={task.task_id} task={task} actor={actor} role={role} editGrant={canEdit} deleteGrant={canDelete} selectGrant={selectGrant} checked={selected.includes(task.task_id)} busy={busy} onSelect={()=>select(task.task_id)} onComplete={()=>completeTask(task)} onView={()=>open(task.task_id)} onEdit={()=>setComposer({task})} onDelete={()=>remove([task.task_id])}/>)}
         </section>)}
       </>}
     </div>

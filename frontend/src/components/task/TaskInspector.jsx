@@ -72,7 +72,7 @@ export default function TaskInspector({taskId,role,actor,editGrant,deleteGrant,o
     finally{setSaving(false);}
   }
   async function remove(){
-    if(!deleteGrant||saving||!window.confirm("Delete this task?"))return;
+    if(!deleteGrant||!taskEditable(role,actor,task)||saving||!window.confirm("Delete this task?"))return;
     setSaving(true);
     try{
       const res=await api.delete("/api/tasks/"+encodeURIComponent(taskId));
@@ -89,7 +89,7 @@ export default function TaskInspector({taskId,role,actor,editGrant,deleteGrant,o
           <header className="tw-inspector-hero"><div className="tw-status" data-status={task.task_status}><span className="tw-dot"/>{taskLabel(task.task_status)}</div><h3>{task.task_subject||"Untitled task"}</h3><div className="tw-inspector-actions">
             {editable&&role!=="EMPLOYEE"&&<button className="tw-button" disabled={saving} onClick={()=>{if(!dirty||window.confirm("Discard unsaved work update?")){setDraft(initialDraft(task));setEditOpen(true);}}}><Edit2 size={15}/> Edit task</button>}
             {canDoAction("CONTACTS","CREATE")&&<button className="tw-button" disabled={saving} onClick={()=>setContactOpen(true)}>New contact</button>}
-            {deleteGrant&&<button className="tw-button tw-danger" disabled={saving} onClick={remove}><Trash2 size={15}/> Delete</button>}
+            {deleteGrant&&taskEditable(role,actor,task)&&<button className="tw-button tw-danger" disabled={saving} onClick={remove}><Trash2 size={15}/> Delete</button>}
           </div></header>
           <nav className="tw-inspector-tabs" aria-label="Task inspector sections"><button type="button" aria-pressed={tab==="details"} onClick={()=>setTab("details")}>Details</button><button type="button" aria-pressed={tab==="activity"} onClick={()=>setTab("activity")}>Activity ({updates.length})</button></nav>
           {tab==="details"?<div className="tw-inspector-section">
