@@ -1,7 +1,8 @@
 // Synthetic data only. No unrecognized request can reach a real backend.
 export const CAMPAIGN_PREVIEW_SESSION={vsph_user_id:"preview-campaign-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createCampaignsPreviewStore({empty=false,failFirst=false,readonly=false,relationshipAccess=readonly?"none":"all",holdSearch=null}={}){
+export function createCampaignsPreviewStore({empty=false,failFirst=false,readonly=false,relationshipAccess=readonly?"none":"all",holdSearch=null,failDelete=false}={}){
   let failed=failFirst;
+  let deleteFailurePending=failDelete;
   const owners=[{id:"preview-campaign-user",label:"Demo User"},{id:"preview-owner-alex",label:"Alex Example"},{id:"preview-owner-jamie",label:"Jamie Example"}];
   let rows=empty?[]:Array.from({length:28},(_,i)=>({campaign_id:"preview-campaign-"+(i+1),campaign_name:["Enterprise outreach","AMC","Partner engagement","Service introduction"][i]||"Example campaign "+(i+1),campaign_user_fk:i%4===3?null:owners[i%3].id,user:i%4===3?null:{user_name:owners[i%3].label},campaign_created_at:new Date(Date.UTC(2026,10,28-i)).toISOString(),campaign_updated_at:new Date(Date.UTC(2026,10,30-(i*3)%28)).toISOString()}));
   const contactsAllowed=!["none","opportunities"].includes(relationshipAccess);
@@ -52,9 +53,10 @@ export function createCampaignsPreviewStore({empty=false,failFirst=false,readonl
       if(row)return ok(enrich(row,true));
     }
     if(method==="DELETE"&&!readonly){
+      if(deleteFailurePending&&url.pathname==="/api/campaigns/preview-campaign-2"){deleteFailurePending=false;throw Error("Simulated deletion failure");}
       const before=rows.length;
       rows=rows.filter(row=>url.pathname!=="/api/campaigns/"+row.campaign_id);
-      if(rows.length<before)return {success:true};
+      if(rows.length<before)return {success:true,deletedCount:1};
     }
     throw Error("Request outside campaign preview scope");
   }

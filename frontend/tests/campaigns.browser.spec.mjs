@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {readFile} from "node:fs/promises";
 const path="/dev/campaigns-preview";
 test("workspace search, selection and paging; tabs use keyboard",async({page})=>{
   await page.goto(path);
@@ -121,4 +122,38 @@ test("campaign relationship columns distinguish real zero, unavailable and restr
  await expect(page.getByRole("heading",{name:"Enterprise outreach",exact:true})).toBeVisible();
  await expect(page.getByRole("button",{name:"Contacts (2)",exact:true})).toHaveCount(0);
  await expect(page.getByRole("button",{name:"Activity",exact:true})).toHaveCount(0);
+});
+
+test("read-only campaign exports use exact page and selected scope with no relationship disclosure",async({page})=>{
+ await page.goto(path+"?readonly=1");
+ const select=page.getByRole("checkbox",{name:"Select Enterprise outreach",exact:true});await expect(select).toBeVisible();
+ const fullExport=page.getByRole("button",{name:"Export page",exact:true});
+ await fullExport.click();
+ const [full]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
+ expect(full.suggestedFilename()).toBe("campaigns-page-1.csv");
+ const fullText=await readFile(await full.path(),"utf8");expect(fullText).toContain('"Name","Owner","Created"');expect(fullText).toContain("Enterprise outreach");expect(fullText).toContain("AMC");expect(fullText).not.toContain("Example campaign 21");expect(fullText).not.toContain("Open opportunities");expect(fullText).not.toContain('"Contacts"');
+ await select.check();
+ expect(await page.getByRole("checkbox",{name:"Select all campaigns on this page"}).evaluate(node=>node.indeterminate)).toBe(true);
+ await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+ const selected=page.getByRole("button",{name:"Export selected",exact:true});await selected.click();await page.keyboard.press("Escape");await expect(selected).toBeFocused();await selected.click();
+ const [xlsx]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click()]);
+ expect(xlsx.suggestedFilename()).toBe("campaigns-selected.xlsx");const bytes=await readFile(await xlsx.path());expect(bytes.readUInt32LE(0)).toBe(0x04034b50);expect(bytes.toString()).toContain("VSPH | Campaigns");expect(bytes.toString()).toContain("Enterprise outreach");expect(bytes.toString()).not.toContain("AMC");
+ await selected.click();const [csv]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);
+ expect(csv.suggestedFilename()).toBe("campaigns-selected.csv");const data=await readFile(await csv.path(),"utf8");expect(data).toContain("Enterprise outreach");expect(data).not.toContain("AMC");
+});
+test("partial campaign deletion retains failed selection and retries",async({page})=>{
+ await page.goto(path+"?failDelete=1");await page.getByRole("checkbox",{name:"Select Enterprise outreach",exact:true}).check();await page.getByRole("checkbox",{name:"Select AMC",exact:true}).check();
+ page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 27 campaigns",{exact:true})).toBeVisible();
+ await expect(page.getByRole("checkbox",{name:"Select AMC",exact:true})).toBeChecked();await expect(page.getByText("1 selected",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toHaveCount(0);
+ page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 26 campaigns",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"AMC",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Delete selected",exact:true})).toHaveCount(0);
+});
+test("detail deletion requires confirmation and returns to refreshed page",async({page})=>{
+ await page.goto(path);await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ const trigger=page.getByRole("button",{name:"Campaign actions",exact:true});await trigger.click();
+ await page.keyboard.press("Escape");await expect(trigger).toBeFocused();await trigger.click();
+ page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete Campaign",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 27 campaigns",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toHaveCount(0);
 });

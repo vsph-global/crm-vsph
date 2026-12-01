@@ -15,10 +15,13 @@ test("malformed list responses fail instead of appearing empty",()=>{
   for(const response of [null,{success:false},{success:true,data:[],pagination:{totalRecords:-1}},{success:true,data:[{}],pagination:{totalRecords:1}}])assert.throws(()=>validateCampaignPage(response));
   assert.deepEqual(validateCampaignPage({success:true,data:[],pagination:{totalRecords:0}}),{data:[],total:0});
 });
-test("delete returns only whether all requests confirm; rejection is handled",async()=>{
-  assert.equal(await deleteCampaignIds(["a","a"],async()=>({success:true})),true);
-  assert.equal(await deleteCampaignIds(["a","b"],async id=>{if(id==="b")throw Error("network");return {success:true};}),false);
-  assert.equal(await deleteCampaignIds([],async()=>({success:true})),false);
+test("deletion requires exact receipts, deduplicates and continues after failures",async()=>{
+  const attempted=[];
+  const outcomes=await deleteCampaignIds(["a","a","b","c","d"],async id=>{
+    attempted.push(id);if(id==="b")throw Error("network");if(id==="c")return {success:true};if(id==="d")return {success:true,deletedCount:0};return {success:true,deletedCount:1};
+  });
+  assert.deepEqual(attempted,["a","b","c","d"]);assert.deepEqual(outcomes,{deleted:["a"],failed:["b","c","d"]});
+  assert.deepEqual(await deleteCampaignIds([],async()=>({success:true,deletedCount:1})),{deleted:[],failed:[]});
 });
 test("isolated preview paginates, searches, retries and blocks communication writes",async()=>{
   const {request}=createCampaignsPreviewStore({failFirst:true});
@@ -54,4 +57,22 @@ test("relationship fixture and labels distinguish zero, restricted and unavailab
  const detail=await request("GET","/api/campaigns/preview-campaign-1");
  assert.equal(detail.data.contacts.length,2);assert.equal("opportunities" in detail.data,false);
  assert.deepEqual(detail.data.relationshipContext.openOpportunities,{status:"restricted"});
+});
+
+test("export scope is visible-only and independently permission-gated",async()=>{
+ const {campaignExportColumns,campaignsForExport}=await import("../src/components/campaign/campaignListUtils.mjs");
+ const rows=[{campaign_id:"a",campaign_name:"=SUM(1,2)",relationshipContext:{contacts:{status:"available",count:0},openOpportunities:{status:"available",count:9}}},{campaign_id:"b"}];
+ assert.deepEqual(campaignsForExport(rows,["a","a","foreign"]),[rows[0]]);
+ assert.deepEqual(campaignsForExport(rows,[]),rows);
+ const plain=campaignExportColumns();assert.deepEqual(plain.map(c=>c.label),["Name","Owner","Created"]);
+ const partial=campaignExportColumns({contacts:true});assert.deepEqual(partial.map(c=>c.label),["Name","Owner","Created","Contacts"]);assert.equal(partial[3].value(rows[0]),"0");assert.equal(partial[3].value(rows[1]),"Unavailable");
+ assert.deepEqual(campaignExportColumns({opportunities:true}).map(c=>c.label),["Name","Owner","Created","Open opportunities"]);
+});
+test("synthetic delete failure is retryable without losing confirmed receipts",async()=>{
+ const {request}=createCampaignsPreviewStore({failDelete:true});
+ const remove=id=>request("DELETE","/api/campaigns/"+id);
+ const first=await deleteCampaignIds(["preview-campaign-1","preview-campaign-2"],remove);
+ assert.deepEqual(first,{deleted:["preview-campaign-1"],failed:["preview-campaign-2"]});
+ assert.deepEqual(await deleteCampaignIds(first.failed,remove),{deleted:["preview-campaign-2"],failed:[]});
+ assert.equal((await request("GET","/api/campaigns")).pagination.totalRecords,26);
 });

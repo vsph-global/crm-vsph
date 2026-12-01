@@ -43,3 +43,6 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 ## Handoff
 - Next authorized action: Verify combined CI, local preview and independent review; CRM-037 requires authorization.
 - Updated: 2026-12-01
+
+## Verified progression
+CRM-036 [CI 46579602648](https://github.com/ThunderKhan/crm-vsph/actions/runs/46579602648) SUCCESS on exact branch head 7087c31; user authorized CRM-037.

@@ -1,9 +1,9 @@
 # CRM-037 — Selection and safe exports
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)
-- Blocked by: CRM-036
-- Owner/session: Unassigned
+- Blocked by: None — CRM-036 [CI 46579602648](https://github.com/ThunderKhan/crm-vsph/actions/runs/46579602648) SUCCESS on exact branch head 7087c31; user authorized CRM-037.
+- Owner/session: Campaign selection and export implementation
 - Branch/base revision: feat/campaigns-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: high
 
@@ -36,10 +36,10 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN
-- Acceptance evidence: Pending.
+- Checks: Source implementation and regression tests authored; fresh branch CI pending; no local runtime verification.
+- Acceptance evidence: Pending runtime verification. VIEW selection; DELETE independently gated; page or selected CSV/XLSX; authorized relationship columns only; per-ID exact receipt and visible failed-selection retry.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Wait for dependency verification and progression authorization.
+- Next authorized action: Verify CI and local preview, then request authorization for CRM-038.
 - Updated: 2026-12-01
