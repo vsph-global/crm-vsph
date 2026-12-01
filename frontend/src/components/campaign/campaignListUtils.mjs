@@ -18,3 +18,13 @@ export async function deleteCampaignIds(ids, remove) {
   const results = await Promise.allSettled([...new Set(ids)].map(id=>Promise.resolve().then(()=>remove(id))));
   return results.length>0 && results.every(result=>result.status==="fulfilled"&&result.value?.success===true);
 }
+
+// Missing and denied values are never inferred to be zero.
+export function campaignMetricLabel(metric){
+  if(metric?.status==="restricted")return "Restricted";
+  return metric?.status==="available"&&Number.isSafeInteger(metric.count)&&metric.count>=0?metric.count.toLocaleString():"Unavailable";
+}
+export function campaignDetailCountLabel(value,allowed){
+  if(!allowed)return "Restricted";
+  return Number.isSafeInteger(value)&&value>=0?value.toLocaleString():"Unavailable";
+}

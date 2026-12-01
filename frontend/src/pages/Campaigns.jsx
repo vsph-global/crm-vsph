@@ -11,7 +11,7 @@ import CampaignListFilters from "../components/campaign/CampaignListFilters.jsx"
 import { readSessionValue } from "../utils/session.js";
 import { canDoAction } from "../utils/modules";
 import { pageRange, safeSpreadsheetValue } from "../components/contact/contactListUtils.js";
-import { campaignDateLabel, visibleCampaignSelection, validateCampaignPage, deleteCampaignIds } from "../components/campaign/campaignListUtils.mjs";
+import { campaignMetricLabel, campaignDateLabel, visibleCampaignSelection, validateCampaignPage, deleteCampaignIds } from "../components/campaign/campaignListUtils.mjs";
 import toast from "react-hot-toast";
 import "./contactsList.css";
 import "./campaignsList.css";
@@ -109,6 +109,8 @@ export default function Campaigns() {
   const canEdit = canDoAction("CAMPAIGNS", "EDIT");
   const canDelete = canDoAction("CAMPAIGNS", "DELETE");
   const canView = canDoAction("CAMPAIGNS", "VIEW");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW");
   const query = searchTerm.trim();
   const scoped=readSessionValue("vsph_user_role")!=="SUPER_ADMIN";
   const filtered=Object.values(filters).some(Boolean);
@@ -172,7 +174,7 @@ export default function Campaigns() {
     try { exportCsv("campaigns-page-" + page + ".csv", rows, exportColumns); }
     catch { toast.error("Could not export campaigns."); }
   };
-  const columns = 4 + Number(canDelete);
+  const columns = 4 + Number(canDelete) + Number(canViewContacts) + Number(canViewOpportunities);
   if (!canView) return <section className="cl-page"><div className="cl-state" role="alert">Campaigns are not available for your role.</div></section>;
   if (viewCampaignId) return <section className="cl-page cm-page cm-detail-host" aria-label="Campaign details">
     <button type="button" className="cl-button" onClick={()=>{setViewCampaignId(null);refresh();}}><ChevronLeft size={17} aria-hidden="true"/> Back to campaigns</button>
@@ -201,10 +203,10 @@ export default function Campaigns() {
       {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button><button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteCampaigns(selected)}><Trash2 size={16} aria-hidden="true"/> Delete selected</button></div></div>}
       <div className="cl-table-wrap" aria-busy={loading}>
         <table className="cl-table cm-table" data-selectable={canDelete} aria-label="Campaigns" role="table">
-          <colgroup>{canDelete&&<col className="cm-check-col"/>}<col className="cm-name-col"/><col/><col/><col className="cm-actions-col"/></colgroup>
+          <colgroup>{canDelete&&<col className="cm-check-col"/>}<col className="cm-name-col"/><col/><col/>{canViewContacts&&<col className="cm-metric-col"/>}{canViewOpportunities&&<col className="cm-metric-col"/>}<col className="cm-actions-col"/></colgroup>
           <thead role="rowgroup"><tr role="row">
             {canDelete&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all campaigns on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.campaign_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
-            {["Campaign","Owner","Created"].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+            {["Campaign","Owner","Created",...(canViewContacts?["Contacts"]:[]),...(canViewOpportunities?["Open opportunities"]:[])].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
           </tr></thead>
           <tbody role="rowgroup">
             {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading campaigns" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
@@ -217,6 +219,8 @@ export default function Campaigns() {
                 <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar cm-avatar" aria-hidden="true"><Megaphone size={18}/></span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate cm-name" title={name} disabled={busy} onClick={()=>setViewCampaignId(id)}>{name}</button></div></div></td>
                 <Cell label="Owner">{campaign.user?.user_name||"Unassigned"}</Cell>
                 <Cell label="Created">{campaignDateLabel(campaign.campaign_created_at)}</Cell>
+                {canViewContacts&&<Cell label="Contacts"><span className="cm-metric" aria-label={"Contacts: "+campaignMetricLabel(campaign.relationshipContext?.contacts)}>{campaignMetricLabel(campaign.relationshipContext?.contacts)}</span></Cell>}
+                {canViewOpportunities&&<Cell label="Open opportunities"><span className="cm-metric" aria-label={"Open opportunities: "+campaignMetricLabel(campaign.relationshipContext?.openOpportunities)}>{campaignMetricLabel(campaign.relationshipContext?.openOpportunities)}</span></Cell>}
                 <td role="cell" className="cl-actions-cell"><RowActions campaign={campaign} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>setViewCampaignId(id)} onEdit={()=>editCampaign(campaign)} onDelete={()=>deleteCampaigns([id])}/></td>
               </tr>;
             })}
