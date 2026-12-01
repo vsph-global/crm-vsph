@@ -9,3 +9,5 @@ Composer last-used sender/template preferences are not read or written by the DE
 CRM-036 preview: ?relationships=contacts, ?relationships=opportunities, ?relationships=none, ?relationships=unavailable. First synthetic campaign has 2 contacts and 1 open opportunity out of 3 total. Read-only preview grants CAMPAIGNS:VIEW only.
 
 CRM-037: ?readonly=1 permits selection/export, not deletion. ?failDelete=1 simulates one failure deleting AMC, then succeeds on retry; all changes are synthetic and local to the preview session.
+
+CRM-038: select Email history in native preview. ?historyError=1 simulates first list failure, ?detailError=1 simulates first detail failure. ?mockSend=1 allows a synthetic in-memory send to demo-contact@example.invalid, including attachment payload; no actual delivery occurs. Default preview blocks delivery.

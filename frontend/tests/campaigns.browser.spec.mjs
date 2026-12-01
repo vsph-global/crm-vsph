@@ -157,3 +157,31 @@ test("detail deletion requires confirmation and returns to refreshed page",async
  page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete Campaign",exact:true}).click();
  await expect(page.getByText("Showing 1–20 of 27 campaigns",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toHaveCount(0);
 });
+
+test("history discovery, page export, and accessible detail retry",async({page})=>{
+ await page.goto(path+"?historyError=1&detailError=1");
+ await page.getByRole("tab",{name:"Email history",exact:true}).click();
+ await expect(page.getByText("Unable to load email history",{exact:true})).toBeVisible();await page.getByRole("button",{name:"Retry history",exact:true}).click();
+ await expect(page.getByText("Showing 1–20 of 24 emails",{exact:true})).toBeVisible();await page.getByRole("button",{name:"Next email page",exact:true}).click();await expect(page.getByText("Showing 21–24 of 24 emails",{exact:true})).toBeVisible();
+ await page.getByRole("searchbox",{name:"Search email subjects"}).fill("introduction");
+ await expect(page.getByText("Showing 1–1 of 1 emails",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Filters",exact:true}).click();await page.getByRole("searchbox",{name:"Filter email sender"}).fill("Demo");await page.getByRole("combobox",{name:"Filter email status"}).selectOption("FAILED");await page.getByLabel("Email created from",{exact:true}).fill("2026-11-28");await page.getByLabel("Email created to",{exact:true}).fill("2026-11-28");
+ const subject=page.getByRole("button",{name:"Synthetic introduction",exact:true});await expect(subject).toBeVisible();
+ await subject.click();const dialog=page.getByRole("dialog",{name:"Email details"});await expect(dialog).toBeVisible();await expect(dialog.getByText("Unable to load email details",{exact:true})).toBeVisible();await dialog.getByRole("button",{name:"Retry details",exact:true}).click();await expect(dialog.getByText("second@example.invalid",{exact:true})).toBeVisible();
+ await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);await expect(subject).toBeFocused();
+ await page.getByRole("button",{name:"Export history page",exact:true}).click();const [csv]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"CSV (.csv)",exact:true}).click()]);expect(csv.suggestedFilename()).toBe("email-history-page-1.csv");const data=await readFile(await csv.path(),"utf8");expect(data).toContain("Synthetic introduction");expect(data).not.toContain("Synthetic follow-up");expect(data).not.toContain("second@example.invalid");
+ await page.getByRole("button",{name:"Export history page",exact:true}).click();const [xlsx]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Excel (.xlsx)",exact:true}).click()]);expect(xlsx.suggestedFilename()).toBe("email-history-page-1.xlsx");expect((await readFile(await xlsx.path())).toString()).toContain("VSPH | Email history");
+});
+for(const width of [360,768,1440])test("email history fits "+width,async({page})=>{
+ await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:"reduce"});await page.goto(path+"?clean=1");
+ await page.getByRole("tab",{name:"Email history",exact:true}).click();await expect(page.getByRole("button",{name:"Synthetic introduction",exact:true})).toBeVisible();
+ expect(await page.locator(".cm-page").evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+ await page.getByRole("button",{name:"Synthetic introduction",exact:true}).click();await expect(page.getByRole("dialog",{name:"Email details"})).toBeVisible();await page.keyboard.press("Escape");
+});
+test("synthetic composer send with attachment refreshes history without real delivery",async({page})=>{
+ await page.goto(path+"?mockSend=1");await page.getByRole("tab",{name:"Email history",exact:true}).click();await expect(page.getByRole("button",{name:"Synthetic introduction",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"New email",exact:true}).click();await page.getByPlaceholder("Subject",{exact:true}).fill("Synthetic attachment regression");await page.getByPlaceholder("Write your email. HTML is supported.").fill("<p>Test only</p>");
+ await page.locator('input[type="file"]').setInputFiles({name:"sample.txt",mimeType:"text/plain",buffer:Buffer.from("hello")});await expect(page.getByText("sample.txt",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Send email",exact:true}).click();await page.getByRole("checkbox",{name:/Select all shown/}).check();await page.getByRole("button",{name:"Send to 1 contact",exact:true}).click();await expect(page.getByText("Confirm send",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Send to 1 contact",exact:true}).last().click();await expect(page.getByRole("button",{name:"Synthetic attachment regression",exact:true})).toBeVisible();await expect(page.getByText("Showing 1–20 of 25 emails",{exact:true})).toBeVisible();
+});

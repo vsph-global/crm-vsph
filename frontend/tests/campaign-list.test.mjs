@@ -30,7 +30,7 @@ test("isolated preview paginates, searches, retries and blocks communication wri
   assert.equal(first.data.length,20);assert.equal(first.pagination.totalRecords,28);
   assert.equal((await request("GET","/api/campaigns?page=2")).data.length,8);
   assert.equal((await request("GET","/api/campaigns?search=AMC")).data.length,1);
-  assert.equal((await request("GET","/api/campaigns/emails")).data.length,1);
+  assert.equal((await request("GET","/api/campaigns/emails")).data.length,20);
   for(const endpoint of ["/api/campaigns/emails/send","/api/campaigns/emails/test","/api/campaigns","https://example.invalid/api/campaigns"])await assert.rejects(request("POST",endpoint));
   const restricted=createCampaignsPreviewStore({readonly:true});
   await assert.rejects(restricted.request("DELETE","/api/campaigns/preview-campaign-1"));

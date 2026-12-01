@@ -13,8 +13,8 @@ Branch `feat/campaigns-redesign` from synchronized main `dfa9e1fd10198f8c6694495
 | [CRM-034](docs/tickets/CRM-034-campaigns-workspace-foundation.md) | IN_REVIEW | Remediation CI SUCCESS; user preview accepted |
 | [CRM-035](docs/tickets/CRM-035-campaigns-discovery.md) | IN_REVIEW | Combined CI SUCCESS; user authorized progression |
 | [CRM-036](docs/tickets/CRM-036-campaigns-relationship-context.md) | IN_REVIEW | Combined CI SUCCESS; user authorized progression |
-| [CRM-037](docs/tickets/CRM-037-campaigns-selection-export.md) | IN_REVIEW | Implementation authored; fresh CI pending |
-| [CRM-038](docs/tickets/CRM-038-campaigns-email-history.md) | BLOCKED | Dependency/progression authorization pending |
+| [CRM-037](docs/tickets/CRM-037-campaigns-selection-export.md) | IN_REVIEW | Combined CI SUCCESS; user authorized progression |
+| [CRM-038](docs/tickets/CRM-038-campaigns-email-history.md) | IN_REVIEW | Implementation authored; combined CI and release review pending |
 
 Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, sending logic or production changes. Composer preference persistence is disabled in DEV preview only. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. CRM-034 and CRM-035 authorized for execution; no PR/merge/deploy.
 
@@ -209,3 +209,5 @@ CRM-035 verification: Node 22.16.0 focused tests on Git-hash-verified copies fro
 CRM-036 checkpoint: CRM-035 [CI 46577504478](https://github.com/ThunderKhan/crm-vsph/actions/runs/46577504478) SUCCESS on 1356295; subsequent 1f17605 documentation-only; user authorized CRM-036. Relationship authorization, live parent checks, safe counts and detail rendering implemented; combined CI pending. CRM-037 remains blocked. No schema, dependency or delivery changes.
 
 CRM-037 checkpoint: CRM-036 [CI 46579602648](https://github.com/ThunderKhan/crm-vsph/actions/runs/46579602648) SUCCESS on exact branch head 7087c31; user authorized CRM-037. VIEW selection, safe CSV/XLSX, exact delete receipts, partial failure retry and detail confirmation implemented; regression tests authored, fresh CI pending. CRM-038 remains blocked. No schema, dependency or delivery changes.
+
+CRM-038 checkpoint: CRM-037 [CI 46581576961](https://github.com/ThunderKhan/crm-vsph/actions/runs/46581576961) SUCCESS on exact branch head f0df6c2; user authorized CRM-038. Email history discovery, metadata summary, responsive workspace, native details, exports and synthetic send tests implemented. Combined CI pending; no PR/merge/deploy. No schema, dependency, composer or delivery engine changes. Independent review and local visual/smoke acceptance required before release.

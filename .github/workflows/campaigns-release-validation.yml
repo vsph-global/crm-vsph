@@ -34,14 +34,14 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: node --test tests/campaign-list.test.mjs tests/campaign-export.test.mjs tests/campaign-creation.test.mjs tests/project-list.test.mjs tests/project-export.test.mjs tests/opportunity-list.test.mjs tests/opportunity-export.test.mjs tests/account-list.test.mjs tests/accounts-preview.test.mjs tests/account-export.test.mjs
+      - run: node --test tests/campaign-list.test.mjs tests/campaign-email-history.test.mjs tests/campaign-email-history-export.test.mjs tests/campaign-export.test.mjs tests/campaign-creation.test.mjs tests/project-list.test.mjs tests/project-export.test.mjs tests/opportunity-list.test.mjs tests/opportunity-export.test.mjs tests/account-list.test.mjs tests/accounts-preview.test.mjs tests/account-export.test.mjs
       - run: npm run test:contact-workspace && npm run test:contact-preview && npm run test:contact-motion
       - run: npm run build
       - run: npm run lint:contact
         if: always()
       - name: Scoped Campaigns lint
         if: always()
-        run: npx eslint --max-warnings 0 src/pages/Campaigns.jsx src/components/campaign src/dev/CampaignsPreview.jsx src/dev/campaignsPreviewFixtures.js src/utils/session.js src/main.jsx
+        run: npx eslint --max-warnings 0 src/pages/Campaigns.jsx src/components/CampaignEmailHistory.jsx src/components/campaign src/dev/CampaignsPreview.jsx src/dev/campaignsPreviewFixtures.js src/utils/session.js src/main.jsx
       - name: Full repository lint regression gate
         if: always()
         run: |
@@ -143,10 +143,10 @@ jobs:
           npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - name: Campaign query unit regression
         if: always()
-        run: node --test tests/campaign-list-query.test.js tests/campaign-context.test.js
+        run: node --test tests/campaign-list-query.test.js tests/campaign-context.test.js tests/campaign-email-history-query.test.js
       - name: Campaign HTTP discovery regression
         if: always() && steps.contact_migrations.outcome == 'success'
-        run: node --test tests/campaign-discovery.db.test.js
+        run: node --test tests/campaign-discovery.db.test.js tests/campaign-email-history.db.test.js
       - name: Project HTTP discovery regression
         if: always() && steps.contact_migrations.outcome == 'success'
         run: node --test tests/project-discovery.db.test.js

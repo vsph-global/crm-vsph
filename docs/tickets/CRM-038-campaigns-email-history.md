@@ -1,9 +1,9 @@
 # CRM-038 — Email history workspace
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)
-- Blocked by: CRM-034 — scheduled after CRM-037 on the shared branch
-- Owner/session: Unassigned
+- Blocked by: None — CRM-037 [CI 46581576961](https://github.com/ThunderKhan/crm-vsph/actions/runs/46581576961) SUCCESS on exact branch head f0df6c2; user authorized CRM-038.
+- Owner/session: Email history implementation
 - Branch/base revision: feat/campaigns-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: high
 
@@ -36,10 +36,10 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN
-- Acceptance evidence: Pending.
+- Checks: Source implementation and regression tests authored; integrated CI and independent review pending; no local runtime verification.
+- Acceptance evidence: Pending runtime verification. Bounded history filters, metadata-only list, actual stored counts, native keyboard dialog, current-page CSV/XLSX, composer refresh and opt-in synthetic attachment send tests.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Wait for dependency verification and progression authorization.
+- Next authorized action: Verify combined CI and perform independent review and isolated local visual/smoke acceptance before proposing a PR.
 - Updated: 2026-12-01
