@@ -5,6 +5,9 @@ test("manager list has full totals, pagination and deadline filters",async({page
   await expect(page.locator(".tw-task")).toHaveCount(20);
   await page.getByRole("button",{name:"Next",exact:true}).click();
   await expect(page.locator(".tw-task")).toHaveCount(8);
+  for(const label of ["Deadline","Status","Priority","Assignee","Sort"]){
+    await expect(page.getByRole("combobox",{name:label,exact:true})).toBeVisible();
+  }
   await page.getByLabel("Status",{exact:true}).selectOption("BLOCKED");
   await expect(page.locator(".tw-task")).toHaveCount(7);
   await expect(page.locator(".tw-task .tw-status").first()).toContainText("Blocked");

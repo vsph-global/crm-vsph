@@ -10,12 +10,14 @@ Branch `feat/tasks-redesign` from synchronized main `dfa9e1fd10198f8c66944957721
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-039](docs/tickets/CRM-039-tasks-daily-workspace.md) | IN_REVIEW | Source implemented; CI/visual and independent review pending |
-| [CRM-040](docs/tickets/CRM-040-tasks-visual-workflow.md) | BLOCKED | Await prerequisites and authorization |
+| [CRM-039](docs/tickets/CRM-039-tasks-daily-workspace.md) | IN_REVIEW | Maintainer accepted; corrective CI and independent review pending |
+| [CRM-040](docs/tickets/CRM-040-tasks-visual-workflow.md) | BLOCKED | Authorized; CRM-039 corrective CI prerequisite |
 | [CRM-041](docs/tickets/CRM-041-tasks-templates-targets.md) | BLOCKED | Await prerequisites and authorization |
 | [CRM-042](docs/tickets/CRM-042-tasks-manager-workspace.md) | BLOCKED | Await prerequisites and authorization |
 
 Only CRM-039 authorized. Implementation `7284e75c7445e9135f9cf1fbe6d9452dc407e5b7`; isolated exact-blob Node checks 7/7 PASS. CI [46588831886](https://github.com/ThunderKhan/crm-vsph/actions/runs/46588831886) initial model/build/scoped lint/regression lint and isolated DB bootstrap PASS; final CI, browser and independent/maintainer visual review pending. Local Git checkout BLOCKED by DNS. Preview: /dev/tasks-preview (synthetic DEV only). No schema change, PR, merge, upstream write or deployment. CRM-040–042 remain blocked; CRM-043 deferred.
+
+Maintainer verified CRM-039 locally and authorized CRM-040 on 2026-12-01. CI 46588831886 ended FAILURE (Tasks 3/4 browser, exact Status locator timeout; backend CANCELLED during HTTP test, logs unavailable). Other browser suites green. Corrective commit adds explicit filter labels (isolated Chromium reproducer 0→1 exact match) and bounded test HTTP timeouts. Fresh integrated CI required before CRM-040; no implementation of next ticket yet. Upstream Campaigns merge at 1c4fa6d requires integration reconciliation before release.
 
 ## Projects listing redesign (approved 2026-11-30)
 

@@ -20,7 +20,7 @@ const exportColumns = [
 ].map(([label, value])=>({ label, value: row=>safeTaskCell(value(row)) }));
 
 function Filter({label, value, onChange, options}) {
-  return <label className="tw-filter"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>
+  return <label className="tw-filter"><span>{label}</span><select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>
     {options.map(([key,text])=><option key={key} value={key}>{text}</option>)}
   </select></label>;
 }

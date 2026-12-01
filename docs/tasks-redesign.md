@@ -19,7 +19,7 @@ Approved 2026-12-01 by maintainer. Target /v2/tasks; fork ThunderKhan/crm-vsph, 
 - [CRM-040](tickets/CRM-040-tasks-visual-workflow.md): hybrid board and shared contextual inspector; depends on CRM-039.
 - [CRM-041](tickets/CRM-041-tasks-templates-targets.md): manager-only template administration and measurable progress; depends on CRM-039.
 - [CRM-042](tickets/CRM-042-tasks-manager-workspace.md): workload and bulk management, depends on CRM-039/040/041.
-- Work sequentially on one branch; only CRM-039 implementation authorized now. Each slice includes necessary layers, tests, motion and evidence. Existing creation CRM-016 is preserved; coordinate concurrent Campaigns/creation changes at integration.
+- Work sequentially on one branch; CRM-039 initially authorized; maintainer accepted local preview and authorized CRM-040 on 2026-12-01, subject to verified prerequisite CI. Each slice includes necessary layers, tests, motion and evidence. Existing creation CRM-016 is preserved; coordinate concurrent Campaigns/creation changes at integration.
 
 ## Verification
 

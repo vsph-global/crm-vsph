@@ -50,10 +50,13 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
   - Run npx playwright test --config=playwright.tasks.config.mjs: IN_PROGRESS (GitHub Actions run 46588831886)
   - Run npm run test:contact-browser: PENDING (GitHub Actions run 46588831886)
 - Acceptance evidence: Source implements opt-in workspace query, bounded page/limit and scoped filtered summaries; role-aware list, deadline grouping and filters, task composer, quick complete, explicit current-page CSV, page-local deletion, synthetic preview and regression tests. Legacy list contract unchanged; inactive assignee rejection added. Scope review: no schema change; no CRM-040–042 implementation. Browser and isolated HTTP checks must be confirmed; visual acceptance and independent review pending. Assignee picker currently uses existing first-100 user lookup; workload/bulk expansion deferred to CRM-042. Existing full-page task detail preserved, inspector deferred to CRM-040. Group header counts are page-local, summary totals filtered full-dataset.
+- Maintainer reported local verification/acceptance and authorized CRM-040 on 2026-12-01. This does not resolve the CI gate.
+- Final observed CI 46588831886 at 7284e75: FAILURE. Tasks browser 3/4 PASS; manager filter timed out locating exact Status label. Projects 11/11, Opportunities 9/9, Accounts 8/8, Contacts 76/76 PASS. Backend job CANCELLED during task HTTP workspace regression; logs unavailable (404), no confirmed HTTP outcome. Full backend regression not run to completion.
+- Corrective checkpoint: isolated Chromium reproduced implicit wrapping label including option text (exact Status matches 0 before, 1 after explicit aria-label; BLOCKED selected successfully). Explicit accessible name added to shared Filter; original failing assertion retained, added exact accessible names for all five filters. DB test only: bounded request/test timeouts for actionable diagnostics; cancellation cause unknown. Full app browser rerun and database tests pending; no runtime success claim. Local git ls-remote still fails DNS.
 - Independent review: Pending
 - PR/integration: Pending
 
 ## Handoff
 - Remaining work: Verify final CI result, actual local runtime/browser smoke and responsive visual acceptance, independent review; address findings on this branch.
-- Next authorized action: Review and verify CRM-039 only; do not begin CRM-040 without approval.
+- Next authorized action: Resolve CRM-039 CI; CRM-040 explicitly authorized by maintainer but blocked until prerequisite verification. Upstream advanced to 1c4fa6d (Campaigns merge); reconcile shared preview entrypoints and STATE.md before release.
 - Updated: 2026-12-01

@@ -2,7 +2,7 @@
 
 - Status: BLOCKED
 - Feature/spec: [Tasks workspace](../tasks-redesign.md)
-- Blocked by: CRM-039 verified and accepted
+- Blocked by: CRM-039 CI verification (maintainer acceptance and progression authorization received 2026-12-01; browser failure and cancelled backend job unresolved)
 - Owner/session: Unassigned
 - Branch/base revision: feat/tasks-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: Standard
@@ -37,6 +37,6 @@ Node 22; backend npm test; isolated MySQL RUN_DB_TESTS=1 for affected contracts;
 - PR/integration: Pending
 
 ## Handoff
-- Remaining work: Wait for dependencies and explicit authorization.
-- Next authorized action: None until approved.
+- Remaining work: Wait for verified CRM-039 corrective CI. Authorization for CRM-040 received; no implementation started.
+- Next authorized action: Start CRM-040 after dependency verification; retain single feature branch.
 - Updated: 2026-12-01

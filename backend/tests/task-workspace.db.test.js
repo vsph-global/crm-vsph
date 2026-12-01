@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
-test("workspace HTTP scopes counts and task writes to tenant, role and grants",{skip:process.env.RUN_DB_TESTS!=="1"},async()=>{
+test("workspace HTTP scopes counts and task writes to tenant, role and grants",{skip:process.env.RUN_DB_TESTS!=="1",timeout:120000},async()=>{
   assert.equal(process.env.DATABASE_NAME,"crm_release_test");
   const url=new URL(process.env.DATABASE_URL);assert.equal(url.hostname,"127.0.0.1");assert.equal(url.pathname,"/crm_release_test");
   const {prisma}=await import("../src/lib/prisma.js");
@@ -31,7 +31,7 @@ test("workspace HTTP scopes counts and task writes to tenant, role and grants",{
     server=app.listen(0,"127.0.0.1");await new Promise((resolve,reject)=>{server.once("listening",resolve);server.once("error",reject);});
     const base="http://127.0.0.1:"+server.address().port;
     async function request(actor,path,method="GET",body){
-      const r=await fetch(base+path,{method,headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+      const r=await fetch(base+path,{method,signal:AbortSignal.timeout(20000),headers:{Authorization:"Bearer "+signSessionToken(actor),"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
       return {status:r.status,body:await r.json()};
     }
     const query="/api/tasks?"+new URLSearchParams({workspace:"1",day_start:start.toISOString(),day_end:end.toISOString(),limit:"1"});
