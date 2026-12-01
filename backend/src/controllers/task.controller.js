@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js";
+import { taskWorkspaceQuery } from "../lib/taskWorkspace.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { isEmployee } from "../lib/roles.js";
 import {
@@ -133,6 +134,28 @@ export const createTask = async (req, res) => {
 
 export const getTasks = async (req, res) => {
   try {
+    // Opt-in contract: legacy contacts, dashboard and picker consumers retain their existing response.
+    if (req.query.workspace === "1") {
+      let plan;
+      try {
+        plan = taskWorkspaceQuery(req.query, getTenantFilter(req), req.user.id, isEmployee(req.user));
+      } catch (error) {
+        return res.status(400).json({ success: false, message: error.message });
+      }
+      const { where, skip, take, page, orderBy, summary, asOf, dayEnd } = plan;
+      const [data, totalRecords, active, dueToday, overdue, completedToday] = await prisma.$transaction([
+        prisma.task.findMany({ where, skip, take, orderBy, include: {
+          user: { select: { user_id: true, user_name: true, user_role: true } },
+          task_assigned_by: { select: { user_id: true, user_name: true } },
+        } }),
+        prisma.task.count({ where }),
+        prisma.task.count({ where: summary.active }),
+        prisma.task.count({ where: summary.dueToday }),
+        prisma.task.count({ where: summary.overdue }),
+        prisma.task.count({ where: summary.completedToday }),
+      ]);
+      return res.json({ success: true, data, pagination: { totalRecords, currentPage: page, totalPages: Math.ceil(totalRecords / take) }, summary: { active, dueToday, overdue, completedToday }, asOf, dayEnd });
+    }
     const { user_id, assigned_to, call_id, contact_id, status, page = 1, limit = 20, search = "" } = req.query;
     const take = Math.max(1, Number(limit) || 20);
     const skip = (Math.max(1, Number(page) || 1) - 1) * take;

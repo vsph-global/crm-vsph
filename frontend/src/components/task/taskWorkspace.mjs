@@ -1,0 +1,32 @@
+export const TASK_GROUPS = [
+  ["overdue", "Overdue"], ["today", "Today"], ["upcoming", "Upcoming"],
+  ["unscheduled", "No due date"], ["completed", "Completed"],
+];
+export function dayBounds(now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return { day_start: start.toISOString(), day_end: end.toISOString() };
+}
+export function taskGroup(task, asOf, dayEnd) {
+  if (task.task_status === "COMPLETED") return "completed";
+  if (!task.task_due_date) return "unscheduled";
+  const due = Date.parse(task.task_due_date);
+  if (!Number.isFinite(due)) return "unscheduled";
+  if (due < Date.parse(asOf)) return "overdue";
+  return due < Date.parse(dayEnd) ? "today" : "upcoming";
+}
+export const taskLabel = value => value ? value.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase()) : "Not set";
+export function taskEditable(role, actor, task) {
+  if (role === "EMPLOYEE") return task.task_user_fk === actor;
+  if (role === "ORG_ADMIN") return !task.task_user_fk || Boolean(task.user?.user_role && !["ADMIN", "SUPER_ADMIN"].includes(task.user.user_role));
+  return ["ORG_SUPER_ADMIN", "PLATFORM_SUPERADMIN"].includes(role);
+}
+export function canComplete(role, actor, task) {
+  return taskEditable(role, actor, task) && task.task_status !== "COMPLETED" &&
+    (role !== "EMPLOYEE" || ["TODO", "IN_PROGRESS"].includes(task.task_status));
+}
+export const safeTaskCell = value => /^[\s\uFEFF]*[=+\-@\t\r\n]/.test(String(value ?? "")) ? "'" + value : value;
+export function dueLabel(value) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "No due date";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
