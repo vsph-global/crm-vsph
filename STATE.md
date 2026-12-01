@@ -4,6 +4,19 @@ Last updated: 2026-11-30
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
+## Tasks workspace redesign (approved 2026-12-01)
+
+Branch `feat/tasks-redesign` from synchronized main `dfa9e1fd10198f8c66944957721c22fb028d61aa`. [Specification](docs/tasks-redesign.md). Campaigns CRM-034–038 reserved on concurrent branch; CRM-043 calendar deferred.
+
+| Ticket | Status | Next action |
+| --- | --- | --- |
+| [CRM-039](docs/tickets/CRM-039-tasks-daily-workspace.md) | IN_PROGRESS | Implement and verify daily workspace |
+| [CRM-040](docs/tickets/CRM-040-tasks-visual-workflow.md) | BLOCKED | Await prerequisites and authorization |
+| [CRM-041](docs/tickets/CRM-041-tasks-templates-targets.md) | BLOCKED | Await prerequisites and authorization |
+| [CRM-042](docs/tickets/CRM-042-tasks-manager-workspace.md) | BLOCKED | Await prerequisites and authorization |
+
+Only CRM-039 authorized for implementation. Local container GitHub DNS failed; remote connector access verified. No runtime evidence yet. No upstream changes, PR, merge or deployment.
+
 ## Projects listing redesign (approved 2026-11-30)
 
 Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6b73ef17f01f50433`. CRM-030–033 reserved; coordinate with Opportunities CRM-026–029 and creation-experience CRM-014. [Specification](docs/projects-list-redesign.md).
