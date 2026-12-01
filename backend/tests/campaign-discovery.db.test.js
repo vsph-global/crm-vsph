@@ -75,6 +75,18 @@ test("campaigns HTTP discovery validates input and applies full tenant-scoped fi
     assert.equal((await update(full,deletedPath)).status,404);
     assert.equal((await update(reader,detailPath)).status,403);
     assert.equal((await prisma.campaign.findUnique({where:{campaign_id:deleted.campaign_id}})).campaign_name,"Deleted");
+    const writer=await user(a,"writer","CAMPAIGNS:VIEW,DELETE");
+    const foreignCampaign=await prisma.campaign.findFirst({where:{tenant_fk:b.tenant_id}});
+    const remove=async(actor,id)=>{const res=await fetch(base+"/api/campaigns/"+id,{method:"DELETE",headers:{Authorization:"Bearer "+signSessionToken(actor)}});return {status:res.status,body:await res.json()};};
+    assert.equal((await remove(reader,beta.campaign_id)).status,403);
+    assert.equal((await remove(writer,foreignCampaign.campaign_id)).status,404);
+    assert.equal((await remove(writer,deleted.campaign_id)).status,404);
+    const receipt=await remove(writer,beta.campaign_id);
+    assert.equal(receipt.status,200);assert.equal(receipt.body.success,true);assert.equal(receipt.body.deletedCount,1);
+    assert.equal((await remove(writer,beta.campaign_id)).status,404);
+    assert.equal((await request(writer,"/api/campaigns/"+beta.campaign_id)).status,404);
+    assert.ok((await prisma.campaign.findUnique({where:{campaign_id:beta.campaign_id}})).campaign_deleted_at);
+    assert.equal((await prisma.campaign.findUnique({where:{campaign_id:foreignCampaign.campaign_id}})).campaign_deleted_at,null);
   }finally{
     if(server)await new Promise(resolve=>server.close(resolve));
     if(tenants.length){const where={tenant_fk:{in:tenants}};await prisma.opportunity.deleteMany({where});await prisma.contact.deleteMany({where});await prisma.campaign.deleteMany({where});await prisma.organization_app_entitlement.deleteMany({where});await prisma.user.deleteMany({where});await prisma.tenant.deleteMany({where:{tenant_id:{in:tenants}}});}

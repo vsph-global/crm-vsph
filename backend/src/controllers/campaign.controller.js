@@ -153,7 +153,7 @@ export const deleteCampaign = async (req, res) => {
       return res.status(404).json({ success: false, message: "Campaign not found" });
     }
 
-    res.status(200).json({ success: true, message: "Campaign deleted" });
+    res.status(200).json({ success: true, message: "Campaign deleted", deletedCount: deleted.count });
   } catch (error) {
     console.error("Error deleting campaign:", error);
     res.status(500).json({ success: false, message: "Server Error", error: error.message });
