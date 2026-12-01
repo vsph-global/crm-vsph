@@ -1,3 +1,5 @@
+import { CampaignQueryError, buildCampaignListQuery, buildCampaignOwnerOptions, projectCampaignOwner } from "../lib/campaignListQuery.js";
+import { loadCampaignContext, loadCampaignDetailContext } from "../lib/campaignContext.js";
 import { resolveCampaignOwner } from "../lib/campaignOwnership.js";
 import { prisma } from "../lib/prisma.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
@@ -10,22 +12,17 @@ const cleanName = (value) => {
 
 export const getCampaigns = async (req, res) => {
   try {
-    const { page = 1, limit = 20, search = "" } = req.query;
-    const take = Math.max(1, Number(limit) || 20);
-    const skip = (Math.max(1, Number(page) || 1) - 1) * take;
-
-    const where = { campaign_deleted_at: null, ...getTenantFilter(req) };
-    if (search) where.campaign_name = { contains: search };
+    const tenantScope=getTenantFilter(req);
+    const {page,limit:take,skip,where,orderBy,discovery}=buildCampaignListQuery(req.query,tenantScope,req.user.id);
 
     const [campaigns, totalRecords] = await Promise.all([
       prisma.campaign.findMany({
         where,
         skip,
         take,
-        orderBy: { campaign_created_at: "desc" },
+        orderBy,
         include: {
-          user: { select: { user_name: true } },
-          _count: { select: { contacts: true, opportunities: true } },
+          user: { select: { user_name: true, tenant_fk: true, user_role: true } },
         },
       }),
       prisma.campaign.count({ where }),
@@ -33,7 +30,7 @@ export const getCampaigns = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: campaigns,
+      data: await loadCampaignContext(prisma,campaigns.map(projectCampaignOwner),req.user,tenantScope,{context:discovery}),
       pagination: {
         totalRecords,
         currentPage: Number(page),
@@ -41,8 +38,20 @@ export const getCampaigns = async (req, res) => {
       },
     });
   } catch (error) {
+    if(error instanceof CampaignQueryError)return res.status(400).json({success:false,message:error.message});
     console.error("Error fetching campaigns:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({success:false,message:"Could not load campaigns."});
+  }
+};
+
+export const getCampaignOwnerOptions = async (req,res) => {
+  try{
+    const rows=await prisma.user.findMany(buildCampaignOwnerOptions(req.query,getTenantFilter(req)));
+    return res.json({success:true,data:rows.slice(0,50).map(row=>({id:row.user_id,label:row.user_name})),hasMore:rows.length>50});
+  }catch(error){
+    if(error instanceof CampaignQueryError)return res.status(400).json({success:false,message:error.message});
+    console.error("Error fetching campaign owner options:",error);
+    return res.status(500).json({success:false,message:"Could not load campaign owners."});
   }
 };
 
@@ -84,40 +93,18 @@ export const getCampaignById = async (req, res) => {
     const { id } = req.params;
 
     const campaign = await prisma.campaign.findUnique({
-      where: { campaign_id: id, ...getTenantFilter(req) },
-      include: {
-        user: { select: { user_name: true } },
-        _count: { select: { contacts: true, opportunities: true } },
-        contacts: {
-          select: {
-            contact_id: true,
-            contact_firstname: true,
-            contact_lastname: true,
-            contact_professional_email: true,
-            contact_call_status: true,
-          },
-          orderBy: { contact_created_at: "desc" },
-        },
-        opportunities: {
-          select: {
-            opportunity_id: true,
-            opportunity_name: true,
-            opportunity_stage: true,
-            opportunity_close_date: true,
-          },
-          orderBy: { opportunity_created_at: "desc" },
-        },
-      },
+      where:{campaign_id:id,...getTenantFilter(req),campaign_deleted_at:null},
+      include:{user:{select:{user_name:true,tenant_fk:true,user_role:true}}}
     });
 
     if (!campaign) {
       return res.status(404).json({ success: false, message: "Campaign not found" });
     }
 
-    res.status(200).json({ success: true, data: campaign });
+    res.status(200).json({ success: true, data: await loadCampaignDetailContext(prisma,projectCampaignOwner(campaign),req.user) });
   } catch (error) {
     console.error("Error fetching campaign:", error);
-    res.status(500).json({ success: false, message: "Server Error", error: error.message });
+    res.status(500).json({ success: false, message: "Could not load campaign." });
   }
 };
 
@@ -129,12 +116,12 @@ export const updateCampaign = async (req, res) => {
       return res.status(400).json({ success: false, message: "Campaign name is required" });
     }
 
-    const existing = await prisma.campaign.findFirst({where:{campaign_id:id,...getTenantFilter(req)},select:{tenant_fk:true}});
+    const existing = await prisma.campaign.findFirst({where:{campaign_id:id,...getTenantFilter(req),campaign_deleted_at:null},select:{tenant_fk:true}});
     if (!existing) return res.status(404).json({success:false,message:"Campaign not found"});
     const owner = req.body.campaign_user_fk === undefined ? null : await resolveCampaignOwner(prisma, existing.tenant_fk, req.body.campaign_user_fk);
     if (owner && !owner.ok) return res.status(400).json({success:false,message:"Select a campaign owner from this organization."});
     const campaign = await prisma.campaign.update({
-      where: { campaign_id: id, tenant_fk:existing.tenant_fk, ...getTenantFilter(req) },
+      where: { campaign_id: id, tenant_fk:existing.tenant_fk, ...getTenantFilter(req), campaign_deleted_at:null },
       data: {
         campaign_name: name,
         ...(req.body.campaign_user_fk !== undefined
@@ -166,7 +153,7 @@ export const deleteCampaign = async (req, res) => {
       return res.status(404).json({ success: false, message: "Campaign not found" });
     }
 
-    res.status(200).json({ success: true, message: "Campaign deleted" });
+    res.status(200).json({ success: true, message: "Campaign deleted", deletedCount: deleted.count });
   } catch (error) {
     console.error("Error deleting campaign:", error);
     res.status(500).json({ success: false, message: "Server Error", error: error.message });

@@ -1,3 +1,4 @@
+import { isDevelopmentPreview } from "../utils/session.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Loader2, Mail, Plus, Paperclip, Send, X } from "lucide-react";
 import Modal from "./ui/Modal";
@@ -67,8 +68,8 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
     if (!isOpen) return;
     // Restore last-used template and sender.
     try {
-      const savedTemplate = localStorage.getItem(STORAGE_KEY_TEMPLATE);
-      const savedSender = localStorage.getItem(STORAGE_KEY_SENDER);
+      const savedTemplate = isDevelopmentPreview() ? null : localStorage.getItem(STORAGE_KEY_TEMPLATE);
+      const savedSender = isDevelopmentPreview() ? null : localStorage.getItem(STORAGE_KEY_SENDER);
       if (savedTemplate) setTemplateId(savedTemplate);
       if (savedSender) setSenderEmail(savedSender);
     } catch {
@@ -109,12 +110,12 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
 
   const persistTemplate = useCallback((id) => {
     setTemplateId(id);
-    try { localStorage.setItem(STORAGE_KEY_TEMPLATE, id || ""); } catch { /* ignore */ }
+    try { if (!isDevelopmentPreview()) localStorage.setItem(STORAGE_KEY_TEMPLATE, id || ""); } catch { /* ignore */ }
   }, []);
 
   const persistSender = useCallback((email) => {
     setSenderEmail(email);
-    try { localStorage.setItem(STORAGE_KEY_SENDER, email || ""); } catch { /* ignore */ }
+    try { if (!isDevelopmentPreview()) localStorage.setItem(STORAGE_KEY_SENDER, email || ""); } catch { /* ignore */ }
   }, []);
 
   const applyTemplate = (id) => {

@@ -1,0 +1,45 @@
+/* Use the existing Contacts listing primitives; scope module-specific sizing. */
+.cm-page{position:relative;min-height:320px}
+.cm-tabs{display:flex;gap:24px;border-bottom:1px solid var(--cl-border);margin-top:8px}
+.cm-tabs button{min-height:44px;padding:0 2px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--cl-muted);font:inherit;font-weight:600;cursor:pointer}
+.cm-tabs button[aria-selected=true]{color:var(--cl-blue);border-bottom-color:var(--cl-blue)}
+.cm-tabs button:disabled{cursor:wait}
+.cm-table .cm-check-col{width:44px}
+.cm-table .cm-name-col{width:43%}
+.cm-table .cm-actions-col{width:74px}
+.cm-avatar{border-radius:8px}
+.cm-name{border:0;background:transparent;padding:0;text-align:left;max-width:100%;cursor:pointer;min-height:44px}
+.cm-page #cm-panel-emails:not([hidden]){padding-top:12px;min-width:0}
+.cm-page #cm-panel-emails .table-modern{min-width:900px}
+@media(max-width:480px){.cm-tabs{gap:16px}.cm-page .cl-header-actions{gap:6px}}
+
+.cm-detail-host>.cl-button{margin-bottom:8px}
+.cm-detail-host>div{position:relative;inset:auto;min-height:320px;z-index:auto}
+
+.cm-views{max-width:100%}
+.cm-filter-panel{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cm-date-error{grid-column:1/-1;color:#b91c1c;font-size:12px;margin:0}
+@media(max-width:768px){.cm-filter-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.cm-filter-panel{grid-template-columns:minmax(0,1fr)}}
+
+.cm-metric-col{width:100px}
+.cm-table:has(.cm-metric-col) .cm-name-col{width:34%}
+.cm-metric{font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:900px){.cm-metric-col{width:auto}}
+
+/* Email history shares the native list primitives, not the old wide table. */
+.cm-email-history{min-width:0}
+.cm-email-subject-col{width:23%}.cm-email-number-col{width:8%}.cm-email-date-col{width:15%}.cm-email-status-col{width:10%}
+.cm-email-name{max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.cm-email-sender{display:grid;gap:3px;overflow-wrap:anywhere}.cm-email-sender small{font-size:11px;color:var(--cl-muted)}
+.cm-email-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#475569}.cm-email-status i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.cm-email-status[data-status=SENT]{color:#166534}.cm-email-status[data-status=FAILED]{color:#b91c1c}.cm-email-status[data-status=SENDING]{color:#0069c8}
+.cm-email-dialog{box-sizing:border-box;width:min(740px,calc(100% - 24px));max-height:calc(100dvh - 32px);margin:auto;padding:0;border:1px solid #e2e8f0;border-radius:10px;background:#fff;color:#0f172a;overflow:auto}
+.cm-email-dialog::backdrop{background:rgba(0,37,90,.42)}
+.cm-email-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 20px;z-index:1}
+.cm-email-dialog-header h2{font-size:17px;font-weight:650;color:#00255a}.cm-email-dialog-body{padding:20px;display:grid;gap:16px;overflow-wrap:anywhere}
+.cm-email-subject{font-size:17px;font-weight:650;color:#00255a}.cm-email-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cm-email-meta dt,.cm-email-counts span{font-size:12px;color:#64748b}.cm-email-meta dd{font-size:13px;margin-top:4px}
+.cm-email-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-block:1px solid #e2e8f0;padding-block:12px}.cm-email-counts div{display:grid;gap:4px}.cm-email-counts strong{font-size:18px;font-variant-numeric:tabular-nums;color:#00255a}
+.cm-email-section-title{font-size:13px;font-weight:650}.cm-email-recipients{list-style:none;margin:0;padding:0;border:1px solid #e2e8f0;border-radius:6px}.cm-email-recipients li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px;border-bottom:1px solid #e2e8f0}.cm-email-recipients li:last-child{border:0}.cm-email-recipients li>div{display:grid;gap:3px;min-width:0}.cm-email-recipients strong{font-size:13px}.cm-email-recipients span{font-size:12px}.cm-email-error{color:#b91c1c;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:900px){.cm-email-table .cl-identity-cell{padding-right:0}.cm-email-table .cl-data-cell{min-height:38px}.cm-email-table .cl-identity-cell{grid-column:1/-1}}
+@media(max-width:480px){.cm-email-dialog-body{padding:14px}.cm-email-dialog-header{padding:12px 14px}.cm-email-meta{grid-template-columns:1fr}.cm-email-counts{gap:8px}.cm-email-history .cl-discovery-actions{flex-wrap:wrap;justify-content:flex-start}}

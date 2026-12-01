@@ -10,6 +10,8 @@ const contactWidths=[18,22,24,36,45,24];
 const accountWidths=[18,38,20,28,22,22,24,18,16];
 const opportunityWidths=[38,20,30,22,24,32,30,42];
 const projectWidths=[40,20,36,22,18];
+const emailHistoryWidths=[42,28,38,24,18,14,14,18,30];
+const campaignColumnWidths={Name:40,Owner:28,Created:20,Contacts:20,"Open opportunities":24};
 const encoder=new TextEncoder();
 const crcTable=Uint32Array.from({length:256},(_,index)=>{
   let c=index;
@@ -89,8 +91,10 @@ const styles=XML+'<styleSheet xmlns="'+NS+'">'+
   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
 function buildListExcel(rows,columns,{selected=false,page=1,now=new Date()}={},resource){
-  const accounts=resource==="Accounts",opportunities=resource==="Opportunities",projects=resource==="Projects",widths=projects?projectWidths:opportunities?opportunityWidths:accounts?accountWidths:contactWidths;
-  const noun=projects?"project":opportunities?"opportunity":accounts?"account":"contact",plural=opportunities?"opportunities":noun+"s",lastCol=String.fromCharCode(64+widths.length);
+  const accounts=resource==="Accounts",opportunities=resource==="Opportunities",projects=resource==="Projects",campaigns=resource==="Campaigns",emailHistory=resource==="Email history";
+  const widths=emailHistory?emailHistoryWidths:campaigns?(Array.isArray(columns)?columns.map(column=>Object.hasOwn(campaignColumnWidths,column.label)?campaignColumnWidths[column.label]:0):[]):projects?projectWidths:opportunities?opportunityWidths:accounts?accountWidths:contactWidths;
+  if(campaigns){const labels=columns?.map(column=>column.label)||[];const extras=labels.slice(3);if(labels.slice(0,3).join("|")!=="Name|Owner|Created"||!["","Contacts","Open opportunities","Contacts|Open opportunities"].includes(extras.join("|")))throw new Error("Invalid list export scope.");}
+  const noun=emailHistory?"email":campaigns?"campaign":projects?"project":opportunities?"opportunity":accounts?"account":"contact",plural=opportunities?"opportunities":noun+"s",lastCol=String.fromCharCode(64+widths.length);
   if(!Array.isArray(rows)||rows.length<1||rows.length>20||!Array.isArray(columns)||columns.length!==widths.length)throw new Error("Invalid list export scope.");
   const scope=selected?"Selected "+plural:"Current page "+page;
   const metadata=scope+" | "+rows.length+" "+(rows.length===1?noun:plural)+" | Exported "+now.toISOString().slice(0,10)+" UTC";
@@ -134,3 +138,9 @@ function downloadExcel(filename,bytes){
 
 export function buildProjectExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Projects");}
 export function exportProjectExcel(filename,rows,columns,options){downloadExcel(filename,buildProjectExcel(rows,columns,options));}
+
+export function buildCampaignExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Campaigns");}
+export function exportCampaignExcel(filename,rows,columns,options){downloadExcel(filename,buildCampaignExcel(rows,columns,options));}
+
+export function buildEmailHistoryExcel(rows,columns,options){return buildListExcel(rows,columns,options,"Email history");}
+export function exportEmailHistoryExcel(filename,rows,columns,options){downloadExcel(filename,buildEmailHistoryExcel(rows,columns,options));}

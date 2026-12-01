@@ -13,11 +13,30 @@ Branch `feat/tasks-redesign`. [Specification](docs/tasks-redesign.md). CRM-043 c
 | [CRM-039](docs/tickets/CRM-039-tasks-daily-workspace.md) | IN_REVIEW | Maintainer accepted; green CI prerequisite satisfied; independent release review pending |
 | [CRM-040](docs/tickets/CRM-040-tasks-visual-workflow.md) | IN_REVIEW | Maintainer accepted; CI and visual/local checks green; independent release review pending |
 | [CRM-041](docs/tickets/CRM-041-tasks-templates-targets.md) | IN_REVIEW | CI and populated migration passed; progression authorized; local/visual review pending |
-| [CRM-042](docs/tickets/CRM-042-tasks-manager-workspace.md) | IN_REVIEW | Workload and bulk controls implemented; fresh CI and release review pending |
+| [CRM-042](docs/tickets/CRM-042-tasks-manager-workspace.md) | IN_REVIEW | Feature CI passed; integrated CI and release review pending |
 
-CRM-039 accepted; final CI [46597539273](https://github.com/ThunderKhan/crm-vsph/actions/runs/46597539273) passed both jobs at 2b93ecc. Maintainer authorized CRM-040. CRM-040 accepted: CI 46600297392 SUCCESS, local checks and visual audit green (maintainer). CRM-041 CI 46603852507 SUCCESS (129 backend, 10 Tasks browser; populated migration preserved); maintainer authorized CRM-042. CRM-042 source checkpoints 19e3560 and de17ab5, regression tests pending fresh CI. No merge, deployment, or CRM-043 work. Local checkout previously blocked by DNS; independent review and actual rendered visual review outstanding. Upstream Campaigns merge needs shared preview entrypoint and STATE reconciliation before integration.
+CRM-039 accepted; final CI [46597539273](https://github.com/ThunderKhan/crm-vsph/actions/runs/46597539273) passed both jobs at 2b93ecc. Maintainer authorized CRM-040. CRM-040 accepted: CI 46600297392 SUCCESS, local checks and visual audit green (maintainer). CRM-041 CI 46603852507 SUCCESS (129 backend, 10 Tasks browser; populated migration preserved); maintainer authorized CRM-042. CRM-042 source checkpoints 19e3560 and de17ab5, regression tests passed after pagination correction. No merge, deployment, or CRM-043 work. Local checkout previously blocked by DNS; independent review and actual rendered visual review outstanding. Upstream Campaigns merge reconciled in the feature branch; integrated CI pending.
 
-CRM-042 CI 46607018363 frontend PASS; backend failed at workload HTTP test line 125 because test URL supplied duplicate limit keys. Corrected request construction and added explicit duplicate-key regression; strict API unchanged. Fresh CI pending.
+CRM-042 CI 46607018363 frontend PASS; backend failed at workload HTTP test line 125 because test URL supplied duplicate limit keys. Corrected request construction and added explicit duplicate-key regression; strict API unchanged. Corrective CI [46610327024](https://github.com/ThunderKhan/crm-vsph/actions/runs/46610327024) SUCCESS on 0216c1b: 131/131 backend, 160/160 frontend, 14/14 Tasks browser, 104 related browser tests. Integrated CI pending.
+
+## Campaigns listing redesign (approved 2026-12-01)
+
+Branch `feat/campaigns-redesign` from synchronized main `dfa9e1fd10198f8c66944957721c22fb028d61aa`. [Specification](docs/campaigns-list-redesign.md); [preview](docs/campaigns-list-preview.md).
+
+| Ticket | Status | Next action |
+| --- | --- | --- |
+| [CRM-034](docs/tickets/CRM-034-campaigns-workspace-foundation.md) | IN_REVIEW | Remediation CI SUCCESS; user preview accepted |
+| [CRM-035](docs/tickets/CRM-035-campaigns-discovery.md) | IN_REVIEW | Combined CI SUCCESS; user authorized progression |
+| [CRM-036](docs/tickets/CRM-036-campaigns-relationship-context.md) | IN_REVIEW | Combined CI SUCCESS; user authorized progression |
+| [CRM-037](docs/tickets/CRM-037-campaigns-selection-export.md) | IN_REVIEW | Combined CI SUCCESS; user authorized progression |
+| [CRM-038](docs/tickets/CRM-038-campaigns-email-history.md) | IN_REVIEW | Implementation authored; combined CI and release review pending |
+
+Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, sending logic or production changes. Composer preference persistence is disabled in DEV preview only. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. CRM-034 and CRM-035 authorized for execution; no PR/merge/deploy.
+
+CRM-034 verification checkpoint: Isolated Node 22.16.0 `node --test tests/campaign-list.test.mjs`: 5/5 PASS, zero failures/skips. The three local source/test blobs exactly match Git at 0d0fb93 (verified with git hash-object). Integrated application build/lint/browser/backend NOT RUN locally because GitHub DNS is unavailable. [CI run 46573440787](https://github.com/ThunderKhan/crm-vsph/actions/runs/46573440787) for 0d0fb93 was pending at handoff. Independent review and maintainer visual/real smoke pending.
+
+
+CRM-034 regression checkpoint: CI [46573440787](https://github.com/ThunderKhan/crm-vsph/actions/runs/46573440787) on 0d0fb93 completed FAILURE: backend job SUCCESS; frontend build, lint, campaign browser and Projects/Opportunities/Accounts browser gates SUCCESS; shared Contacts/creation browser suite 75/76 PASS, one timeout at contact-motion.browser.spec.mjs:1530 waiting for obsolete inline Edit Preview campaign button. Source review confirms new row overflow menu replaces this locator. Corrected both create/edit test locators to open named campaign action menu, then select Edit campaign; preserved form validation, retry, persistence and owner/name assertions. Strengthened read-only check to open the menu and assert Edit and Delete absent. Fresh CI required; no production behavior changed in this remediation. User accepted preview and authorized CRM-035; the next ticket remains blocked until fresh verification. No CRM-035 application implementation in this commit.
 
 ## Projects listing redesign (approved 2026-11-30)
 
@@ -197,3 +216,13 @@ At 43c827b developer reports scoped lint, 16/16 workspace, 14/14 preview, produc
 ### Creation experience release corrective pass (CRM-021, 2026-11-30)
 
 Maintainer authorized the five review findings after local e6b0c3e verification (359 pass, 9 DB skips). Corrective source and regression tests address serialized invitations/membership writes, direct owner invariants, partial account/opportunity/project edits and dedicated CI. Focused Node 22.16.0 tests 14/14 passed on exact eight helper/test blobs at 5bef4f4; full corrective revision verification, isolated DB tests and independent human review pending. See docs/tickets/CRM-021-creation-release-review.md and docs/creation-release-audit.md. Dependency/TLS risks remain separate. No PR, merge or deployment authorized in this corrective pass.
+
+CRM-035 checkpoint: CRM-034 remediation [CI 46575340878](https://github.com/ThunderKhan/crm-vsph/actions/runs/46575340878) completed SUCCESS on exact branch head 2dc40e5. User accepted preview and authorized CRM-035. Independent final review remains pending. Discovery, owner options, UTC filters, stable sorting and tests authored; combined CI pending. CRM-036 blocked pending verification and authorization. No schema/dependency or delivery engine changes.
+
+CRM-035 verification: Node 22.16.0 focused tests on Git-hash-verified copies from 1356295: backend campaign-list-query.test.js 5/5 PASS; frontend campaign-list.test.mjs 6/6 PASS, zero failures/skips. Full checkout unavailable locally (GitHub DNS resolution failed). [Combined CI run 46577504478](https://github.com/ThunderKhan/crm-vsph/actions/runs/46577504478) status pending at handoff. Integrated browser, build, lint and database acceptance depend on this CI; no independent review or maintainer preview yet.
+
+CRM-036 checkpoint: CRM-035 [CI 46577504478](https://github.com/ThunderKhan/crm-vsph/actions/runs/46577504478) SUCCESS on 1356295; subsequent 1f17605 documentation-only; user authorized CRM-036. Relationship authorization, live parent checks, safe counts and detail rendering implemented; combined CI pending. CRM-037 remains blocked. No schema, dependency or delivery changes.
+
+CRM-037 checkpoint: CRM-036 [CI 46579602648](https://github.com/ThunderKhan/crm-vsph/actions/runs/46579602648) SUCCESS on exact branch head 7087c31; user authorized CRM-037. VIEW selection, safe CSV/XLSX, exact delete receipts, partial failure retry and detail confirmation implemented; regression tests authored, fresh CI pending. CRM-038 remains blocked. No schema, dependency or delivery changes.
+
+CRM-038 checkpoint: CRM-037 [CI 46581576961](https://github.com/ThunderKhan/crm-vsph/actions/runs/46581576961) SUCCESS on exact branch head f0df6c2; user authorized CRM-038. Email history discovery, metadata summary, responsive workspace, native details, exports and synthetic send tests implemented. Combined CI pending; no PR/merge/deploy. No schema, dependency, composer or delivery engine changes. Independent review and local visual/smoke acceptance required before release.

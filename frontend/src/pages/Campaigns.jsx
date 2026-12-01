@@ -1,360 +1,228 @@
-import { useState, useEffect } from "react";
-import {
-  Plus, Search, Edit2, Loader2, Trash2, Megaphone, Mail,
-} from "lucide-react";
-import Button from "../components/ui/Button";
-import PageHeader from "../components/ui/PageHeader";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
+import { createPortal } from "react-dom";
+import { Search, Edit2, Trash2, Megaphone, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle, Mail } from "lucide-react";
 import { api } from "../utils/api";
-import { exportCsv } from "../utils/csv";
+import ContactExport from "../components/contact/ContactExport.jsx";
 import AddCampaignModal from "../components/modals/AddCampaignModal";
 import CampaignDetailView from "../components/CampaignDetailView";
 import CampaignEmailComposer from "../components/CampaignEmailComposer";
 import CampaignEmailHistory from "../components/CampaignEmailHistory";
+import CampaignListFilters from "../components/campaign/CampaignListFilters.jsx";
+import { readSessionValue } from "../utils/session.js";
 import { canDoAction } from "../utils/modules";
+import { pageRange } from "../components/contact/contactListUtils.js";
+import { campaignExportColumns, campaignsForExport, campaignMetricLabel, campaignDateLabel, visibleCampaignSelection, validateCampaignPage, deleteCampaignIds } from "../components/campaign/campaignListUtils.mjs";
 import toast from "react-hot-toast";
+import "./contactsList.css";
+import "./campaignsList.css";
 
-const label = (value) =>
-  (value || "-").replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+const LIMIT = 20;
+const EMPTY_FILTERS={owner:"",dateFrom:"",dateTo:""};
+function SelectionCheckbox({ checked, mixed = false, label, onChange, disabled }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = mixed; }, [mixed]);
+  return <label className="cl-checkbox-target" title={label}><input ref={ref} type="checkbox" className="cl-checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={onChange}/></label>;
+}
 
-const Campaigns = () => {
-  const [totalRecords, setTotalRecords] = useState(0);
+function RowActions({ campaign, canEdit, canDelete, disabled, onView, onEdit, onDelete }) {
+  const trigger = useRef(null), menu = useRef(null);
+  const id = useId();
+  const [position, setPosition] = useState(null);
+  const open = Boolean(position);
+  const close = useCallback((restore = false) => {
+    setPosition(null);
+    if (restore) trigger.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector("button")?.focus();
+    const outside = event => {
+      if (!menu.current?.contains(event.target) && !trigger.current?.contains(event.target)) close();
+    };
+    const key = event => {
+      if (event.key === "Escape") { event.preventDefault(); close(true); }
+    };
+    const resize = () => close(true);
+    const scroll = event => { if (!menu.current?.contains(event.target)) close(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", scroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", scroll, true);
+    };
+  }, [open, close]);
+  const run = action => { close(true); action(); };
+  const toggle = () => {
+    if (open) { close(true); return; }
+    const rect = trigger.current.getBoundingClientRect();
+    const width = Math.min(220, window.innerWidth - 16);
+    const height = 48 * (1 + Number(canEdit) + Number(canDelete)) + 12;
+    const below = window.innerHeight - rect.bottom;
+    const above = rect.top;
+    const top = below >= height || below >= above ? Math.min(rect.bottom + 4, window.innerHeight - 8) : Math.max(8, rect.top - height - 4);
+    setPosition({ left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)), top, width, maxHeight: Math.max(44, window.innerHeight - top - 8) });
+  };
+  return <>
+    <button ref={trigger} type="button" className="cl-icon cl-row-menu-trigger" disabled={disabled} aria-label={"Actions for " + (campaign.campaign_name || "Unnamed campaign")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}><MoreHorizontal size={19} aria-hidden="true"/></button>
+    {open && createPortal(<div id={id} ref={menu} className="cl-menu" style={position} role="group" aria-label={"Actions for " + (campaign.campaign_name || "Unnamed campaign")}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger.current) close(); }}>
+      <button type="button" onClick={() => run(onView)}><Eye size={16} aria-hidden="true"/> View campaign</button>
+      {canEdit && <button type="button" onClick={() => run(onEdit)}><Edit2 size={16} aria-hidden="true"/> Edit campaign</button>}
+      {canDelete && <button type="button" className="cl-menu-danger" onClick={() => run(onDelete)}><Trash2 size={16} aria-hidden="true"/> Delete campaign</button>}
+    </div>, document.body)}
+  </>;
+}
+
+function Cell({ label, children }) {
+  return <td role="cell" className="cl-data-cell"><span className="cl-mobile-label" aria-hidden="true">{label}</span>{children}</td>;
+}
+
+
+export default function Campaigns() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectAll, setSelectAll] = useState(false);
-  const [selectedRows, setSelectedRows] = useState([]);
-  const [campaignsData, setCampaignsData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [limit] = useState(20);
+  const [filters,setFilters]=useState(EMPTY_FILTERS);
+  const [ownerLabel,setOwnerLabel]=useState("");
+  const [sort,setSort]=useState("created_desc");
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState(null);
+  const [selection, setSelection] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const deleteLock = useRef(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [campaignToEdit, setCampaignToEdit] = useState(null);
   const [viewCampaignId, setViewCampaignId] = useState(null);
   const [activeTab, setActiveTab] = useState("campaigns");
   const [composerOpen, setComposerOpen] = useState(false);
   const [historyRefresh, setHistoryRefresh] = useState(0);
+  const tabRefs = useRef({});
   const canCreate = canDoAction("CAMPAIGNS", "CREATE");
   const canEdit = canDoAction("CAMPAIGNS", "EDIT");
   const canDelete = canDoAction("CAMPAIGNS", "DELETE");
+  const canView = canDoAction("CAMPAIGNS", "VIEW");
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW");
+  const query = searchTerm.trim();
+  const scoped=readSessionValue("vsph_user_role")!=="SUPER_ADMIN";
+  const filtered=Object.values(filters).some(Boolean);
+  const dateError=filters.dateFrom&&filters.dateTo&&filters.dateFrom>filters.dateTo?"Start date must be on or before end date.":"";
+  const requestQuery = new URLSearchParams({page:String(page),limit:String(LIMIT),discovery:"1",sort,...(query?{search:query}:{}),...Object.fromEntries(Object.entries(filters).filter(([,value])=>value))}).toString();
+  const key = JSON.stringify([requestQuery, revision]);
+  const current = result?.key === key ? result : null;
+  const loading = activeTab === "campaigns" && canView && !current && !dateError;
+  const error = dateError||current?.error;
+  const rows = error ? [] : current?.data || [];
+  const total = error ? 0 : current?.total || 0;
+  const selected = canView ? visibleCampaignSelection(selection, rows) : [];
+  const allSelected = rows.length > 0 && selected.length === rows.length;
+  const range = pageRange(page, LIMIT, total);
+  const refresh = () => { setSelection([]); setRevision(value => value + 1); };
 
   useEffect(() => {
-    const t = setTimeout(() => fetchCampaigns(), 300);
-    return () => clearTimeout(t);
-  }, [searchTerm, currentPage]);
-
-  const fetchCampaigns = async () => {
-    try {
-      setLoading(true);
-      const query = `?page=${currentPage}&limit=${limit}${
-        searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : ""
-      }`;
-      const response = await api.get(`/api/campaigns${query}`);
-      if (response.success) {
-        setCampaignsData(response.data);
-        setTotalRecords(response.pagination.totalRecords);
+    if (!canView || activeTab !== "campaigns" || dateError) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const response = validateCampaignPage(await api.get("/api/campaigns?" + requestQuery));
+        if (!active) return;
+        const last = Math.max(1, Math.ceil(response.total / LIMIT));
+        if (page > last) { setSelection([]); setPage(last); return; }
+        setResult({ key, ...response });
+      } catch {
+        if (active) setResult({ key, error: "Could not load campaigns. Please try again." });
       }
-    } catch (error) {
-      console.error("Failed to fetch campaigns", error);
-      toast.error("Failed to load campaigns");
-    } finally {
-      setLoading(false);
-    }
-  };
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [key, requestQuery, page, activeTab, canView, dateError]);
 
-  const toggleSelectAll = () => {
-    if (selectAll) {
-      setSelectedRows([]);
-      setSelectAll(false);
-    } else {
-      setSelectedRows(campaignsData.map((c) => c.campaign_id));
-      setSelectAll(true);
-    }
+  const changeSearch = value => { setSelection([]); setPage(1); setSearchTerm(value); };
+  const changeFilter=(field,value,label="")=>{setSelection([]);setPage(1);setFilters(previous=>({...previous,[field]:value}));if(field==="owner")setOwnerLabel(label);};
+  const resetFilters=()=>{setSelection([]);setPage(1);setFilters(EMPTY_FILTERS);setOwnerLabel("");};
+  const changeSort=value=>{setSelection([]);setPage(1);setSort(value);};
+  const changePage = value => { setSelection([]); setPage(value); };
+  const changeTab = value => {
+    if (busy || value === activeTab) return;
+    setSelection([]); setActiveTab(value);
+    if (value === "campaigns") setRevision(previous => previous + 1);
   };
-
-  const toggleRow = (id) => {
-    if (selectedRows.includes(id)) {
-      setSelectedRows(selectedRows.filter((r) => r !== id));
-      setSelectAll(false);
-    } else {
-      const next = [...selectedRows, id];
-      setSelectedRows(next);
-      if (next.length === campaignsData.length) setSelectAll(true);
-    }
+  const newCampaign = () => { if (canCreate && !busy) { setCampaignToEdit(null); setIsAddModalOpen(true); } };
+  const editCampaign = campaign => { if (canEdit && !busy) { setCampaignToEdit(campaign); setIsAddModalOpen(true); } };
+  const deleteCampaigns = async ids => {
+    const targets = visibleCampaignSelection(ids, rows);
+    if (!canDelete || busy || deleteLock.current || !targets.length) return;
+    const name = rows.find(row => row.campaign_id === targets[0])?.campaign_name || "campaign";
+    if (!window.confirm(targets.length === 1 ? 'Delete campaign "' + name + '"?' : "Delete " + targets.length + " selected campaigns?")) return;
+    deleteLock.current = true; setBusy(true);
+    try {
+      const {deleted,failed}=await deleteCampaignIds(targets,id=>api.delete("/api/campaigns/"+encodeURIComponent(id)));
+      setSelection(previous=>visibleCampaignSelection([...previous,...failed],rows).filter(id=>!deleted.includes(id)));
+      setRevision(value=>value+1);
+      if(failed.length)toast.error(deleted.length+" deleted; "+failed.length+" could not be confirmed");
+      else toast.success(deleted.length===1?"Campaign deleted":deleted.length+" campaigns deleted");
+    } finally { deleteLock.current = false; setBusy(false); }
   };
-
-  const handleDelete = async (campaign) => {
-    if (!window.confirm(`Delete campaign "${campaign.campaign_name || "Untitled"}"?`)) return;
-    const res = await api.delete(`/api/campaigns/${campaign.campaign_id}`);
-    if (res.success) {
-      toast.success("Campaign deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchCampaigns();
-    } else {
-      toast.error(res.message || "Could not delete campaign");
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    if (!window.confirm(`Delete ${selectedRows.length} selected campaign(s)?`)) return;
-    const results = await Promise.all(selectedRows.map((id) => api.delete(`/api/campaigns/${id}`)));
-    if (results.every((res) => res.success)) {
-      toast.success("Campaigns deleted");
-      setSelectedRows([]);
-      setSelectAll(false);
-      fetchCampaigns();
-    } else {
-      toast.error("Some campaigns could not be deleted");
-      fetchCampaigns();
-    }
-  };
-
-  return (
-    <div className="flex flex-col h-full bg-page-bg animate-fade-in relative overflow-hidden">
-      <PageHeader
-        title="Campaigns"
-        description="Run marketing campaigns and track engagement"
-        exportData={{
-          filename: "campaigns.csv",
-          onExport: () =>
-            exportCsv("campaigns.csv", campaignsData, [
-              { label: "Name", value: (row) => row.campaign_name },
-              { label: "Owner", value: (row) => row.user?.user_name },
-              { label: "Contacts", value: (row) => row._count?.contacts || 0 },
-              { label: "Opportunities", value: (row) => row._count?.opportunities || 0 },
-            ]),
-        }}
-        primaryAction={canCreate ? {
-          label: "New campaign",
-          icon: <Plus size={16} />,
-          onClick: () => setIsAddModalOpen(true),
-        } : undefined}
-        secondary={
-          canCreate ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setComposerOpen(true)}
-              className="gap-2 font-semibold"
-            >
-              <Mail size={16} /> New email
-            </Button>
-          ) : null
-        }
-      />
-      <div className="px-8 pt-3 surface border-b border-border flex items-center gap-6 shrink-0">
-        {[
-          { id: "campaigns", label: "Campaigns" },
-          { id: "emails", label: "Email history" },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`pb-2 text-sm font-semibold border-b-2 transition-colors ${
-              activeTab === tab.id
-                ? "border-vsph-core-blue text-vsph-core-blue"
-                : "border-transparent text-slate-500 hover:text-vsph-navy"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+  const columns = 4 + Number(canView) + Number(canViewContacts) + Number(canViewOpportunities);
+  if (!canView) return <section className="cl-page"><div className="cl-state" role="alert">Campaigns are not available for your role.</div></section>;
+  if (viewCampaignId) return <section className="cl-page cm-page cm-detail-host" aria-label="Campaign details">
+    <button type="button" className="cl-button" onClick={()=>{setViewCampaignId(null);refresh();}}><ChevronLeft size={17} aria-hidden="true"/> Back to campaigns</button>
+    <CampaignDetailView key={viewCampaignId} isOpen campaignId={viewCampaignId} onClose={()=>{setViewCampaignId(null);refresh();}} onEdit={campaign=>{setViewCampaignId(null);editCampaign(campaign);}}/>
+  </section>;
+  return <section className="cl-page cm-page" aria-labelledby="cm-heading">
+    <header className="cl-header">
+      <div className="cl-heading-line"><h1 id="cm-heading">Campaigns</h1>{activeTab === "campaigns" && !loading && !error && <span className="cl-count">{total.toLocaleString()}</span>}</div>
+      <div className="cl-header-actions">
+        {activeTab==="campaigns"&&canView&&<ContactExport resource="campaigns" rows={campaignsForExport(rows,selected)} selectedCount={selected.length} page={page} columns={campaignExportColumns({contacts:canViewContacts,opportunities:canViewOpportunities})} disabled={loading||Boolean(error)||!rows.length||busy}/>}
+        {canCreate && <button type="button" className={activeTab === "emails" ? "cl-button cl-primary" : "cl-button"} disabled={busy} onClick={() => setComposerOpen(true)}><Mail size={17} aria-hidden="true"/> New email</button>}
+        {canCreate && activeTab === "campaigns" && <button type="button" className="cl-button cl-primary" disabled={busy} onClick={newCampaign}><Plus size={18} aria-hidden="true"/> New campaign</button>}
       </div>
-      {activeTab === "campaigns" ? (
-        <>
-      <div className="px-8 py-4 border-b border-border surface flex items-center justify-between shrink-0">
-        <div className="relative w-80">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-            <Search size={18} className="text-slate-400" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search campaigns&hellip;"
-            className="w-full pl-10 pr-4 py-2.5 border border-border rounded-lg text-sm focus:ring-2 focus:ring-vsph-core-blue focus:border-vsph-core-blue"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          {canDelete && selectedRows.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleBulkDelete}
-              className="gap-2 font-semibold text-danger border border-rose-100 hover:bg-rose-50"
-            >
-              <Trash2 size={16} /> Delete selected ({selectedRows.length})
-            </Button>
-          )}
-        </div>
-      </div>
-      <div className="flex-1 p-8 overflow-hidden flex flex-col">
-        <div className="card flex-1 flex flex-col overflow-hidden">
-          <div className="overflow-auto flex-1">
-            <div className="table-container">
-              <table className="table-modern" style={{ tableLayout: "fixed" }}>
-                <thead className="sticky top-0 z-10">
-                  <tr>
-                    <th className="w-10 min-w-[44px] max-w-[44px] text-center z-10">
-                      {canDelete && (
-                        <input
-                          type="checkbox"
-                          className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                          checked={selectAll}
-                          onChange={toggleSelectAll}
-                        />
-                      )}
-                    </th>
-                    <th className="w-80 min-w-[240px]">Campaign Name</th>
-                    <th className="w-48 min-w-[144px]">Owner</th>
-                    <th className="w-48 min-w-[144px]">Contacts</th>
-                    <th className="w-48 min-w-[144px]">Opportunities</th>
-                    <th className="w-24 min-w-[96px] text-center sticky right-0 shadow-[-1px_0_0_rgba(0,0,0,0.05)] z-10">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-surface">
-                  {loading ? (
-                    <tr>
-                      <td colSpan="6" className="py-24 text-center text-secondary">
-                        <div className="flex flex-col items-center justify-center gap-3">
-                          <Loader2 className="animate-spin text-vsph-core-blue" size={28} />
-                          <p className="text-sm font-medium">Loading campaigns&hellip;</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : campaignsData.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="py-24 text-center text-secondary font-medium">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <Megaphone size={48} className="text-slate-200 mx-auto" />
-                          <p>No campaigns found.</p>
-                          {canCreate && (
-                            <button
-                              onClick={() => setIsAddModalOpen(true)}
-                              className="mt-3 text-xs font-semibold text-vsph-core-blue hover:underline"
-                            >
-                              Add your first campaign
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    campaignsData.map((campaign) => (
-                      <tr
-                        key={campaign.campaign_id}
-                        className={`hover:bg-vsph-light-blue/20 group cursor-pointer transition-colors ${selectedRows.includes(campaign.campaign_id) ? "bg-vsph-light-blue/30" : ""}`}
-                      >
-                        <td className="border-b border-border px-6 py-4 text-center">
-                          {canDelete && (
-                            <input
-                              type="checkbox"
-                              className="rounded border-slate-300 text-vsph-core-blue focus:ring-vsph-core-blue cursor-pointer"
-                              checked={selectedRows.includes(campaign.campaign_id)}
-                              onChange={(e) => { e.stopPropagation(); toggleRow(campaign.campaign_id); }}
-                            />
-                          )}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 font-medium text-sidebar hover:underline cursor-pointer truncate group-hover:text-vsph-core-blue"
-                          onClick={(e) => { e.stopPropagation(); setViewCampaignId(campaign.campaign_id); }}
-                        >
-                          {campaign.campaign_name || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {campaign.user?.user_name || "-"}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {campaign._count?.contacts || 0}
-                        </td>
-                        <td className="border-b border-border px-6 py-4 text-slate-600 truncate">
-                          {campaign._count?.opportunities || 0}
-                        </td>
-                        <td className={`px-6 py-4 text-center sticky right-0 group-hover:bg-vsph-light-blue/20 shadow-[-1px_0_0_rgba(0,0,0,0.05)] ${selectedRows.includes(campaign.campaign_id) ? "bg-vsph-light-blue/30" : "bg-surface"}`}>
-                          <div className="flex items-center justify-center gap-2 opacity-70 group-hover:opacity-100 transition-opacity">
-                            {canEdit && (
-                              <button
-                                className="btn-icon"
-                                title="Edit"
-                                aria-label={"Edit "+(campaign.campaign_name||"campaign")}
-                                onClick={(e) => { e.stopPropagation(); setCampaignToEdit(campaign); setIsAddModalOpen(true); }}
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                            )}
-                            {canDelete && (
-                              <button
-                                className="p-2 rounded text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
-                                title="Delete"
-                                onClick={(e) => { e.stopPropagation(); handleDelete(campaign); }}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="px-8 py-4 border-t border-border surface flex items-center justify-between shrink-0">
-            <span className="text-xs text-secondary font-medium">
-              Showing {totalRecords === 0 ? 0 : (currentPage - 1) * limit + 1} to{" "}
-              {Math.min(currentPage * limit, totalRecords)} of {totalRecords} records
-            </span>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={currentPage * limit >= totalRecords}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-        </>
-      ) : (
-        <div className="flex-1 p-8 overflow-hidden flex flex-col">
-          <CampaignEmailHistory refreshKey={historyRefresh} />
-        </div>
-      )}
-
-      <AddCampaignModal
-        isOpen={isAddModalOpen}
-        onClose={() => { setIsAddModalOpen(false); setCampaignToEdit(null); }}
-        onSuccess={fetchCampaigns}
-        campaignToEdit={campaignToEdit}
-      />
-      {viewCampaignId && (
-        <CampaignDetailView
-          isOpen={!!viewCampaignId}
-          onClose={() => setViewCampaignId(null)}
-          campaignId={viewCampaignId}
-          onEdit={(camp) => { setViewCampaignId(null); setCampaignToEdit(camp); setIsAddModalOpen(true); }}
-        />
-      )}
-      <CampaignEmailComposer
-        isOpen={composerOpen}
-        onClose={() => setComposerOpen(false)}
-        onSent={() => {
-          setHistoryRefresh((value) => value + 1);
-          setActiveTab("emails");
-        }}
-      />
+    </header>
+    <div className="cm-tabs" role="tablist" aria-label="Campaign workspace">
+      {[["campaigns","Campaigns"],["emails","Email history"]].map(([id,label]) => <button key={id} ref={node => { tabRefs.current[id]=node; }} type="button" id={"cm-tab-"+id} role="tab" aria-selected={activeTab===id} aria-controls={"cm-panel-"+id} tabIndex={activeTab===id?0:-1} disabled={busy} onClick={()=>changeTab(id)} onKeyDown={event=>{
+        if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? "campaigns" : event.key === "End" ? "emails" : id === "campaigns" ? "emails" : "campaigns";
+        changeTab(next); tabRefs.current[next]?.focus();
+      }}>{label}</button>)}
     </div>
-  );
-};
-
-export default Campaigns;
+    <div id="cm-panel-campaigns" role="tabpanel" aria-labelledby="cm-tab-campaigns" hidden={activeTab!=="campaigns"}>
+      {activeTab==="campaigns" && <>
+      <CampaignListFilters filters={filters} ownerLabel={ownerLabel} sort={sort} onFilter={changeFilter} onSort={changeSort} onReset={resetFilters} disabled={busy} dateError={dateError} scoped={scoped} searchControl={<div className="cl-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search campaigns" placeholder="Search campaigns…" maxLength={200} value={searchTerm} disabled={busy} onChange={event=>changeSearch(event.target.value)}/>{searchTerm&&<button type="button" className="cl-icon" aria-label="Clear search" disabled={busy} onClick={()=>changeSearch("")}><X size={16} aria-hidden="true"/></button>}</div>}/>
+      {selected.length>0&&<div className="cl-selection-bar"><div className="cl-toolbar-right"><span role="status">{selected.length} selected</span><button type="button" className="cl-button" disabled={busy} onClick={()=>setSelection([])}>Clear</button>{canDelete&&<button type="button" className="cl-button cl-danger" disabled={busy} onClick={()=>deleteCampaigns(selected)}><Trash2 size={16} aria-hidden="true"/> Delete selected</button>}</div></div>}
+      <div className="cl-table-wrap" aria-busy={loading}>
+        <table className="cl-table cm-table" data-selectable={canView} aria-label="Campaigns" role="table">
+          <colgroup>{canView&&<col className="cm-check-col"/>}<col className="cm-name-col"/><col/><col/>{canViewContacts&&<col className="cm-metric-col"/>}{canViewOpportunities&&<col className="cm-metric-col"/>}<col className="cm-actions-col"/></colgroup>
+          <thead role="rowgroup"><tr role="row">
+            {canView&&<th scope="col" role="columnheader" className="cl-check-heading"><SelectionCheckbox label="Select all campaigns on this page" checked={allSelected} mixed={selected.length>0&&!allSelected} disabled={loading||busy||!rows.length} onChange={()=>setSelection(allSelected?[]:rows.map(row=>row.campaign_id))}/><span className="cl-mobile-select-label" aria-hidden="true">Select page</span></th>}
+            {["Campaign","Owner","Created",...(canViewContacts?["Contacts"]:[]),...(canViewOpportunities?["Open opportunities"]:[])].map(label=><th key={label} scope="col" role="columnheader">{label}</th>)}<th scope="col" role="columnheader" className="cl-actions-heading">Actions</th>
+          </tr></thead>
+          <tbody role="rowgroup">
+            {loading?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="status" aria-label="Loading campaigns" className="cl-skeleton">{Array.from({length:6},(_,index)=><div key={index} aria-hidden="true" className="cl-skeleton-line"><i/><span/><span/><span/></div>)}</div></td></tr>:
+            error?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div role="alert" className="cl-state"><AlertCircle size={25}/><strong>{dateError?"Invalid date range":"Unable to load campaigns"}</strong><p>{error}</p>{dateError?<button type="button" className="cl-button" onClick={resetFilters}>Reset filters</button>:<button type="button" className="cl-button" onClick={()=>setRevision(value=>value+1)}>Retry</button>}</div></td></tr>:
+            !rows.length?<tr className="cl-state-row" role="row"><td role="cell" colSpan={columns}><div className="cl-state"><Megaphone size={28}/><strong>{query||filtered?"No matching campaigns":"No campaigns yet"}</strong><p>{query||filtered?"Try another search or clear your filters.":"Create a campaign to organize outreach."}</p>{query||filtered?<button type="button" className="cl-button" onClick={()=>{changeSearch("");resetFilters();}}>Clear search and filters</button>:canCreate&&<button type="button" className="cl-button cl-primary" onClick={newCampaign}>New campaign</button>}</div></td></tr>:
+            rows.map(campaign=>{
+              const id=campaign.campaign_id,name=campaign.campaign_name||"Unnamed campaign",checked=selected.includes(id);
+              return <tr key={id} role="row" data-selected={checked}>
+                {canView&&<td role="cell" className="cl-select-cell"><SelectionCheckbox label={"Select "+name} checked={checked} disabled={busy} onChange={()=>setSelection(previous=>checked?previous.filter(value=>value!==id):[...previous,id])}/></td>}
+                <td role="cell" className="cl-identity-cell"><div className="cl-identity"><span className="cl-avatar cm-avatar" aria-hidden="true"><Megaphone size={18}/></span><div className="cl-identity-text"><button type="button" className="cl-name cl-truncate cm-name" title={name} disabled={busy} onClick={()=>setViewCampaignId(id)}>{name}</button></div></div></td>
+                <Cell label="Owner">{campaign.user?.user_name||"Unassigned"}</Cell>
+                <Cell label="Created">{campaignDateLabel(campaign.campaign_created_at)}</Cell>
+                {canViewContacts&&<Cell label="Contacts"><span className="cm-metric" aria-label={"Contacts: "+campaignMetricLabel(campaign.relationshipContext?.contacts)}>{campaignMetricLabel(campaign.relationshipContext?.contacts)}</span></Cell>}
+                {canViewOpportunities&&<Cell label="Open opportunities"><span className="cm-metric" aria-label={"Open opportunities: "+campaignMetricLabel(campaign.relationshipContext?.openOpportunities)}>{campaignMetricLabel(campaign.relationshipContext?.openOpportunities)}</span></Cell>}
+                <td role="cell" className="cl-actions-cell"><RowActions campaign={campaign} canEdit={canEdit} canDelete={canDelete} disabled={busy} onView={()=>setViewCampaignId(id)} onEdit={()=>editCampaign(campaign)} onDelete={()=>deleteCampaigns([id])}/></td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+      <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading campaigns…":error?"Campaigns unavailable":"Showing "+range.first+"–"+range.last+" of "+total+" campaigns"}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||Boolean(error)||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18}/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||Boolean(error)||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18}/></button></div></footer>
+      </>}
+    </div>
+    <div id="cm-panel-emails" role="tabpanel" aria-labelledby="cm-tab-emails" hidden={activeTab!=="emails"}>{activeTab==="emails"&&<CampaignEmailHistory key={historyRefresh}/>}</div>
+    <AddCampaignModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setCampaignToEdit(null);}} onSuccess={refresh} campaignToEdit={campaignToEdit}/>
+    <CampaignEmailComposer isOpen={composerOpen} onClose={()=>setComposerOpen(false)} onSent={()=>{setHistoryRefresh(value=>value+1);setSelection([]);setActiveTab("emails");}}/>
+  </section>;
+}

@@ -3,9 +3,9 @@ import {Download,ChevronDown,FileSpreadsheet,FileText} from "lucide-react";
 import toast from "react-hot-toast";
 import {exportCsv} from "../../utils/csv.js";
 import {safeSpreadsheetValue} from "./contactListUtils.js";
-import {exportContactExcel,exportAccountExcel,exportOpportunityExcel,exportProjectExcel} from "./contactExcel.js";
+import {exportContactExcel,exportAccountExcel,exportOpportunityExcel,exportProjectExcel,exportCampaignExcel,exportEmailHistoryExcel} from "./contactExcel.js";
 
-export default function ContactExport({rows,selectedCount,page,columns,disabled,resource="contacts"}){
+export default function ContactExport({rows,selectedCount,page,columns,disabled,resource="contacts",buttonLabel}){
   const [open,setOpen]=useState(false);
   const menuId=useId();
   const root=useRef(null),trigger=useRef(null),first=useRef(null);
@@ -23,11 +23,11 @@ export default function ContactExport({rows,selectedCount,page,columns,disabled,
     if(disabled||!rows.length)return;
     const basename=selectedCount?resource+"-selected":resource+"-page-"+page;
     try{
-      if(format==="xlsx")(resource==="projects"?exportProjectExcel:resource==="opportunities"?exportOpportunityExcel:resource==="accounts"?exportAccountExcel:exportContactExcel)(basename+".xlsx",rows,columns,{selected:selectedCount>0,page});
+      if(format==="xlsx")(resource==="email-history"?exportEmailHistoryExcel:resource==="campaigns"?exportCampaignExcel:resource==="projects"?exportProjectExcel:resource==="opportunities"?exportOpportunityExcel:resource==="accounts"?exportAccountExcel:exportContactExcel)(basename+".xlsx",rows,columns,{selected:selectedCount>0,page});
       else exportCsv(basename+".csv",rows,columns.map(column=>({...column,value:record=>safeSpreadsheetValue(column.value(record))})));
     }catch{toast.error("Could not export "+resource+". Please try again.");}
   };
-  const label=selectedCount?"Export selected":"Export page";
+  const label=buttonLabel||(selectedCount?"Export selected":"Export page");
   return <div ref={root} className="cl-export" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}} onKeyDown={event=>{if(expanded&&event.key==="Escape"){event.preventDefault();close();}}}>
     <button ref={trigger} type="button" className="cl-button" disabled={disabled} aria-expanded={expanded} aria-controls={expanded?menuId:undefined} title={selectedCount?"Export selected "+resource+" from this page":"Export the current page only"} onClick={()=>setOpen(v=>!v)}><Download size={17} aria-hidden="true"/>{label}<ChevronDown size={14} aria-hidden="true" className="cl-export-chevron" data-open={expanded}/></button>
     {expanded&&<div className="cl-export-menu" id={menuId} role="group" aria-label="Export format">

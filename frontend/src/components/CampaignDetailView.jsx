@@ -1,37 +1,49 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import toast from "react-hot-toast";
 import { api } from "../utils/api";
 import { Megaphone, Users, Calendar, Edit2, MoreHorizontal } from "lucide-react";
 import Button from "./ui/Button";
 import AddContactModal from "./modals/AddContactModal";
 import ActivityFeed from "./ActivityFeed";
 import Breadcrumbs from "./ui/Breadcrumbs";
+import { campaignDetailCountLabel, deleteCampaignIds } from "./campaign/campaignListUtils.mjs";
 import { canDoAction } from "../utils/modules";
 
 const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
+  const canViewContacts=canDoAction("CONTACTS","VIEW");
+  const canViewOpportunities=canDoAction("OPPORTUNITIES","VIEW");
+  const canViewActivity=canViewContacts||canDoAction("TASKS","VIEW");
   const canCreateContact = canDoAction("CONTACTS", "CREATE");
   const canEdit = canDoAction("CAMPAIGNS", "EDIT");
   const canDelete = canDoAction("CAMPAIGNS", "DELETE");
   const [campData, setCampData] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("Details");
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [deleting,setDeleting]=useState(false);
+  const deleteLock=useRef(false);
+  const actionsRef=useRef(null),triggerRef=useRef(null);
+  useEffect(()=>{
+    if(!moreMenuOpen)return;
+    actionsRef.current?.querySelector("button[data-campaign-action]")?.focus();
+    const outside=event=>{if(!actionsRef.current?.contains(event.target))setMoreMenuOpen(false);};
+    const key=event=>{if(event.key==="Escape"){event.preventDefault();setMoreMenuOpen(false);triggerRef.current?.focus();}};
+    document.addEventListener("pointerdown",outside);document.addEventListener("keydown",key);
+    return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",key);};
+  },[moreMenuOpen]);
 
   useEffect(() => {
-    if (isOpen && campaignId) {
-      setLoading(true);
-      api
-        .get(`/api/campaigns/${campaignId}`)
-        .then((res) => {
-          if (res.success) setCampData(res.data);
-        })
-        .catch((error) => console.error("Error fetching campaign details:", error))
-        .finally(() => setLoading(false));
-    } else {
-      setCampData(null);
-      setActiveTab("Details");
-    }
+    if (!isOpen || !campaignId) return;
+    let active=true;
+    api.get("/api/campaigns/"+encodeURIComponent(campaignId))
+      .then(res=>{if(active){setCampData(res.success?res.data:null);setLoading(false);}})
+      .catch(()=>{if(active){setCampData(null);setLoading(false);}});
+    return ()=>{active=false;};
   }, [isOpen, campaignId]);
+
+  const contactCount=campaignDetailCountLabel(campData?._count?.contacts,canViewContacts);
+  const opportunityCount=campaignDetailCountLabel(campData?._count?.opportunities,canViewOpportunities);
 
   if (!isOpen) return null;
 
@@ -72,44 +84,23 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                       <Users size={16} /> New Contact
                     </Button>
                   )}
-                  {(canEdit || canDelete) && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => { setMoreMenuOpen(true); }}
-                    className="border-slate-300 px-2 relative"
-                  >
-                    <MoreHorizontal size={16} className="text-slate-600" />
-                    {moreMenuOpen && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
-                        {canEdit && (
-                          <button
-                            onClick={() => { setMoreMenuOpen(false); onEdit?.(campData); }}
-                            className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600"
-                          >
-                            Edit Campaign
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            onClick={() => {
-                              if (window.confirm(`Delete campaign "${campData.campaign_name}"?`)) {
-                                api.delete(`/api/campaigns/${campaignId}`).then((res) => {
-                                  if (res.success) {
-                                    onClose();
-                                  }
-                                });
-                              }
-                            }}
-                            className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                          >
-                            Delete Campaign
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </Button>
-                  )}
+                  {(canEdit||canDelete)&&<div className="relative" ref={actionsRef} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
+                    <button ref={triggerRef} type="button" aria-label="Campaign actions" aria-expanded={moreMenuOpen} disabled={deleting} className="cl-button" onClick={()=>setMoreMenuOpen(open=>!open)}><MoreHorizontal size={16} aria-hidden="true"/></button>
+                    {moreMenuOpen&&<div role="group" aria-label="Campaign actions menu" className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
+                      {canEdit&&<button data-campaign-action type="button" className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={()=>{setMoreMenuOpen(false);onEdit?.(campData);}}>Edit Campaign</button>}
+                      {canDelete&&<button data-campaign-action type="button" className="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-rose-50" onClick={async()=>{
+                        setMoreMenuOpen(false);triggerRef.current?.focus();
+                        if(deleteLock.current||!window.confirm('Delete campaign "'+campData.campaign_name+'"?'))return;
+                        deleteLock.current=true;setDeleting(true);
+                        try{
+                          const {deleted}=await deleteCampaignIds([campaignId],id=>api.delete("/api/campaigns/"+encodeURIComponent(id)));
+                          if(deleted.length===1){toast.success("Campaign deleted");onClose();}
+                          else toast.error("Deletion could not be confirmed. Reopen the list to verify or retry.");
+                        }finally{deleteLock.current=false;setDeleting(false);}
+                      }}>Delete Campaign</button>}
+                    </div>}
+                  </div>}
+
                 </div>
               </div>
 
@@ -121,11 +112,11 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                 </div>
                 <div className="flex flex-col min-w-[120px]">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Contacts</span>
-                  <span className="text-[13px] text-slate-800 font-semibold">{campData._count?.contacts || 0}</span>
+                  <span className="text-[13px] text-slate-800 font-semibold">{contactCount}</span>
                 </div>
                 <div className="flex flex-col min-w-[120px]">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Opportunities</span>
-                  <span className="text-[13px] text-slate-800 font-semibold">{campData._count?.opportunities || 0}</span>
+                  <span className="text-[13px] text-slate-800 font-semibold">{opportunityCount}</span>
                 </div>
                 <div className="flex flex-col min-w-[120px]">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Created</span>
@@ -144,9 +135,9 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                   <div className="flex border-b border-slate-200 px-4 overflow-x-auto custom-scrollbar">
                     {[
                       { id: "Details", label: "Details" },
-                      { id: "Contacts", label: `Contacts (${campData._count?.contacts || 0})` },
-                      { id: "Opportunities", label: `Opportunities (${campData._count?.opportunities || 0})` },
-                      { id: "Activity", label: "Activity" },
+                      ...(canViewContacts?[{ id: "Contacts", label: `Contacts (${contactCount})` }]:[]),
+                      ...(canViewOpportunities?[{ id: "Opportunities", label: `Opportunities (${opportunityCount})` }]:[]),
+                      ...(canViewActivity?[{ id: "Activity", label: "Activity" }]:[]),
                     ].map((tab) => (
                       <button
                         key={tab.id}
@@ -181,11 +172,11 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                             </div>
                             <div className="flex flex-col">
                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Contacts</span>
-                              <span className="text-[13px] text-slate-700">{campData._count?.contacts || 0}</span>
+                              <span className="text-[13px] text-slate-700">{contactCount}</span>
                             </div>
                             <div className="flex flex-col">
                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Opportunities</span>
-                              <span className="text-[13px] text-slate-700">{campData._count?.opportunities || 0}</span>
+                              <span className="text-[13px] text-slate-700">{opportunityCount}</span>
                             </div>
                             <div className="flex flex-col">
                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Created</span>
@@ -198,7 +189,7 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                       </div>
                     </div>
                   )}
-                  {activeTab === "Contacts" && (
+                  {activeTab === "Contacts" && canViewContacts && (
                     <div className="p-0">
                       {campData.contacts?.length > 0 ? (
                         <div className="divide-y divide-slate-200">
@@ -218,12 +209,12 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                         </div>
                       ) : (
                         <div className="p-8 text-center text-sm font-semibold text-slate-500">
-                          No contacts linked to this campaign.
+                          {Array.isArray(campData.contacts)?"No contacts linked to this campaign.":"Contacts unavailable."}
                         </div>
                       )}
                     </div>
                   )}
-                  {activeTab === "Opportunities" && (
+                  {activeTab === "Opportunities" && canViewOpportunities && (
                     <div className="p-0">
                       {campData.opportunities?.length > 0 ? (
                         <div className="divide-y divide-slate-200">
@@ -245,12 +236,12 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                         </div>
                       ) : (
                         <div className="p-8 text-center text-sm font-semibold text-slate-500">
-                          No opportunities linked to this campaign.
+                          {Array.isArray(campData.opportunities)?"No opportunities linked to this campaign.":"Opportunities unavailable."}
                         </div>
                       )}
                     </div>
                   )}
-                  {activeTab === "Activity" && <ActivityFeed entity="campaign" id={campaignId} />}
+                  {activeTab === "Activity" && canViewActivity && <ActivityFeed entity="campaign" id={campaignId} />}
                 </div>
               </div>
 
@@ -267,11 +258,11 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600">Contacts</span>
-                      <span className="text-slate-800">{campData._count?.contacts || 0}</span>
+                      <span className="text-slate-800">{contactCount}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600">Opportunities</span>
-                      <span className="text-slate-800">{campData._count?.opportunities || 0}</span>
+                      <span className="text-slate-800">{opportunityCount}</span>
                     </div>
                   </div>
                 </div>
@@ -280,7 +271,7 @@ const CampaignDetailView = ({ isOpen, onClose, campaignId, onEdit }) => {
           </div>
         ) : (
           <div className="flex justify-center items-center h-full text-slate-500 font-semibold">
-            Campaign not found.
+            Campaign unavailable or not found.
           </div>
         )}
       </div>

@@ -42,6 +42,9 @@ jobs:
       - name: Scoped Tasks lint
         if: always()
         run: npx eslint --max-warnings 0 src/pages/Tasks.jsx src/components/task src/components/modals/AddTaskModal.jsx src/dev/TasksPreview.jsx src/dev/tasksPreviewFixtures.js src/dev/contactPreviewFixtures.js src/utils/session.js src/main.jsx
+      - name: Scoped Campaigns lint
+        if: always()
+        run: npx eslint --max-warnings 0 src/pages/Campaigns.jsx src/components/CampaignEmailHistory.jsx src/components/campaign src/dev/CampaignsPreview.jsx src/dev/campaignsPreviewFixtures.js
       - name: Full repository lint regression gate
         if: always()
         run: |
@@ -58,6 +61,8 @@ jobs:
         if: always()
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
       - run: npx playwright test --config=playwright.tasks.config.mjs
+        if: always()
+      - run: npx playwright test --config=playwright.campaigns.config.mjs
         if: always()
       - run: npx playwright test --config=playwright.projects.config.mjs
         if: always()
@@ -132,7 +137,9 @@ jobs:
         id: contact_migrations
         run: |
           legacy_dir="$(mktemp -d)"
-          git worktree add --detach "$legacy_dir" 6754d047866ee974a6e2bae9843085fdad35311c
+          # Shared upstream baseline has identical pre-template schema, migrations,
+          # bootstrap scripts and lockfile; remains reachable after squash merge.
+          git worktree add --detach "$legacy_dir" dfa9e1fd10198f8c66944957721c22fb028d61aa
           trap 'git worktree remove --force "$legacy_dir"' EXIT
           ln -s "$PWD/node_modules" "$legacy_dir/backend/node_modules"
           (cd "$legacy_dir/backend"; npm run db:bootstrap:local -- --database crm_release_test --confirm-empty)
