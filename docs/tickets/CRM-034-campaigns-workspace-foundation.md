@@ -37,8 +37,8 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: Source implementation and tests authored; integrated build/lint/browser/backend NOT RUN locally (GitHub DNS unavailable). Branch CI required. Independent review and maintainer visual/real smoke pending.
-- Acceptance evidence: Pending.
+- Checks: Isolated Node 22.16.0 `node --test tests/campaign-list.test.mjs`: 5/5 PASS, zero failures/skips. The three local source/test blobs exactly match Git at 0d0fb93 (verified with git hash-object). Integrated application build/lint/browser/backend NOT RUN locally because GitHub DNS is unavailable. [CI run 46573440787](https://github.com/ThunderKhan/crm-vsph/actions/runs/46573440787) for 0d0fb93 was pending at handoff. Independent review and maintainer visual/real smoke pending.
+- Acceptance evidence: helper and fixture tests passed (UTC date formatting, page-local selection, invalid response rejection, deletion failure handling, isolated preview pagination/search/retry and blocked delivery writes). Seven browser cases authored, not yet verified. Detail return path and DEV-only preference guard source-reviewed; no full runtime acceptance.
 - PR/integration: Pending.
 
 ## Handoff

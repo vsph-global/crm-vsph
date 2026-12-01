@@ -18,6 +18,8 @@ Branch `feat/campaigns-redesign` from synchronized main `dfa9e1fd10198f8c6694495
 
 Connector-only source implementation; local GitHub DNS unavailable. No local integrated tests claimed. No backend, schema, dependency, sending logic or production changes. Composer preference persistence is disabled in DEV preview only. Existing detail authorization and unscoped counts are release blockers addressed under CRM-036; listing does not expose these counts. CRM-034 preserves current-page CSV and existing delete contract; full export/deletion receipt work deferred to CRM-037. Only CRM-034 authorized for execution; no PR/merge/deploy.
 
+CRM-034 verification checkpoint: Isolated Node 22.16.0 `node --test tests/campaign-list.test.mjs`: 5/5 PASS, zero failures/skips. The three local source/test blobs exactly match Git at 0d0fb93 (verified with git hash-object). Integrated application build/lint/browser/backend NOT RUN locally because GitHub DNS is unavailable. [CI run 46573440787](https://github.com/ThunderKhan/crm-vsph/actions/runs/46573440787) for 0d0fb93 was pending at handoff. Independent review and maintainer visual/real smoke pending.
+
 ## Projects listing redesign (approved 2026-11-30)
 
 Branch `feat/projects-redesign` from synchronized main `3cc49c0521ad023ab7527ff6b73ef17f01f50433`. CRM-030–033 reserved; coordinate with Opportunities CRM-026–029 and creation-experience CRM-014. [Specification](docs/projects-list-redesign.md).
