@@ -42,7 +42,7 @@ export function taskWorkspaceQuery(query, tenantWhere, actor, employee, now = ne
   const contact = read("contact_id"), call = read("call_id"), search = read("search");
   const filters = [{ ...tenantWhere, task_deleted_at: null }];
   if (employee || scope === "mine") filters.push({ task_user_fk: actor });
-  else if (assigned) filters.push({ task_user_fk: assigned });
+  else if (assigned) filters.push({ task_user_fk: assigned === "__unassigned__" ? null : assigned });
   if (contact) filters.push({ task_contact_fk: contact });
   if (call) filters.push({ task_call_fk: call });
   if (status) filters.push({ task_status: status });

@@ -252,6 +252,10 @@ export const updateTask = async (req, res) => {
       return res.status(404).json({ success: false, message: "Task not found" });
     }
 
+    // A stale bulk selection must not overwrite a newer edit.
+    if(req.body.task_revision!==undefined&&(!Number.isInteger(req.body.task_revision)||req.body.task_revision!==existing.task_revision)){
+      return res.status(409).json({success:false,message:"Task changed. Refresh and retry."});
+    }
     const employee = isEmployee(req.user);
     const data = {};
     let note = null;
@@ -264,6 +268,10 @@ export const updateTask = async (req, res) => {
       if (!guard.ok) return res.status(403).json({ success: false, message: guard.message });
       note = req.body.note !== undefined ? String(req.body.note || "").trim() || null : null;
     } else {
+      if(req.user.orgRole==="ORG_ADMIN"&&existing.task_user_fk){
+        const currentAssignee=await findTenantUser(existing.task_user_fk,existing.tenant_fk);
+        if(currentAssignee&&!canAssignTaskTo(req.user,currentAssignee))return res.status(403).json({success:false,message:"Admins can only manage tasks assigned to employees."});
+      }
       for (const field of ["task_subject", "task_description", "task_priority", "task_contact_fk", "task_call_fk"]) {
         if (req.body[field] !== undefined) {
           data[field] = req.body[field] === "" ? null : req.body[field];
@@ -287,16 +295,6 @@ export const updateTask = async (req, res) => {
           return res.status(403).json({ success: false, message: "You are not allowed to assign a task to this person." });
         }
         data.task_user_fk = target.user_id;
-      } else if (req.user.orgRole === "ORG_ADMIN") {
-        const currentAssignee = existing.task_user_fk
-          ? await findTenantUser(existing.task_user_fk, existing.tenant_fk)
-          : null;
-        if (currentAssignee && !canAssignTaskTo(req.user, currentAssignee)) {
-          return res.status(403).json({
-            success: false,
-            message: "Admins can only manage tasks assigned to employees.",
-          });
-        }
       }
       if (data.task_contact_fk) {
         const check = await assertRelatedRecord("contact", data.task_contact_fk, existing.tenant_fk, "contact");
@@ -395,17 +393,20 @@ export const deleteTask = async (req, res) => {
 
     const existing = await prisma.task.findFirst({
       where: { task_id: id, task_deleted_at: null, ...getTenantFilter(req) },
-      select: { task_id: true },
+      select: { task_id: true, tenant_fk:true, task_user_fk:true, task_revision:true },
     });
     if (!existing) {
       return res.status(404).json({ success: false, message: "Task not found" });
     }
 
-    // Soft delete, tenant scoped.
-    await prisma.task.update({
-      where: { task_id: existing.task_id },
-      data: { task_deleted_at: new Date() },
-    });
+    if(req.user.orgRole==="ORG_ADMIN"&&existing.task_user_fk){
+      const assignee=await findTenantUser(existing.task_user_fk,existing.tenant_fk);
+      if(assignee&&!canAssignTaskTo(req.user,assignee))return res.status(403).json({success:false,message:"Admins can only manage tasks assigned to employees."});
+    }
+    if(req.body?.task_revision!==undefined&&(!Number.isInteger(req.body.task_revision)||req.body.task_revision!==existing.task_revision))return res.status(409).json({success:false,message:"Task changed. Refresh and retry."});
+    // Soft delete, tenant scoped and revision-guarded.
+    const deleted=await prisma.task.updateMany({where:{task_id:existing.task_id,tenant_fk:existing.tenant_fk,task_deleted_at:null,task_revision:existing.task_revision},data:{task_deleted_at:new Date(),task_revision:{increment:1}}});
+    if(deleted.count!==1)return res.status(409).json({success:false,message:"Task changed. Refresh and retry."});
 
     res.status(200).json({ success: true, message: "Task deleted successfully" });
   } catch (error) {
