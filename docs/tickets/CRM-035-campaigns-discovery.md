@@ -2,7 +2,7 @@
 
 - Status: BLOCKED
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)
-- Blocked by: CRM-034
+- Blocked by: CRM-034 shared browser regression remediation; fresh CI required
 - Owner/session: Unassigned
 - Branch/base revision: feat/campaigns-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: high
@@ -41,5 +41,5 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Wait for dependency verification and progression authorization.
+- Next authorized action: User approved CRM-035; start only after CRM-034 remediation verification. No additional scope approval required.
 - Updated: 2026-12-01

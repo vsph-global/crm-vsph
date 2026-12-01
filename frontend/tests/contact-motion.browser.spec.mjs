@@ -1527,13 +1527,15 @@ test("campaign instant dialog validates, retries and edits owner and name",async
   await expect(dialog.getByLabel("Owner",{exact:true})).toHaveValue("preview-user-2");
   await dialog.getByRole("button",{name:"Create campaign",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Preview campaign",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Preview campaign",exact:true}).click();
+  await page.getByRole("button",{name:"Edit campaign",exact:true}).click();
   const edit=page.getByRole("dialog",{name:"Edit campaign",exact:true});
   await expect(edit.getByLabel("Owner",{exact:true})).toHaveValue("preview-user-2");
   await edit.getByLabel("Campaign name *",{exact:true}).fill("Renamed campaign");
   await edit.getByRole("button",{name:"Save campaign",exact:true}).click();
   await expect(edit).toHaveCount(0);
-  await page.getByRole("button",{name:"Edit Renamed campaign",exact:true}).click();
+  await page.getByRole("button",{name:"Actions for Renamed campaign",exact:true}).click();
+  await page.getByRole("button",{name:"Edit campaign",exact:true}).click();
   await expect(edit.getByLabel("Owner",{exact:true})).toHaveValue("preview-user-2");
   await edit.getByRole("button",{name:"Cancel",exact:true}).click();
 });
@@ -1541,7 +1543,11 @@ test("view-only campaign preview hides mutation actions",async({page})=>{
   await page.goto("/dev/contacts-preview?clean=1&creationContext=campaigns&campaignAccess=view");
   await expect(page.getByText("Hospitality Outreach 2026",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"New campaign",exact:true})).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"Edit Hospitality Outreach 2026",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Actions for Hospitality Outreach 2026",exact:true}).click();
+  await expect(page.getByRole("button",{name:"View campaign",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Edit campaign",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Delete campaign",exact:true})).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button",{name:"New email",exact:true})).toHaveCount(0);
 });
 test("campaign mobile instant dialog protects draft and restores focus",async({page})=>{
