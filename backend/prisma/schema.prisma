@@ -26,6 +26,7 @@ model tenant {
   tenant_contacts      contact[]                      @relation("tenant_contacts")
   tenant_opportunities opportunity[]                  @relation("tenant_opportunities")
   tenant_projects      project[]                      @relation("tenant_projects")
+  task_templates       task_template[]
   tenant_tasks         task[]                         @relation("tenant_tasks")
   tenant_task_updates  task_update[]                  @relation("tenant_task_updates")
   tenant_calls         call[]                         @relation("tenant_calls")
@@ -388,6 +389,13 @@ model task {
   task_priority    priority? @default(NORMAL)
   task_status      task_status @default(TODO)
   task_progress    Int         @default(0)
+  task_template_key String?
+  task_template_name String?
+  task_category String?
+  task_target Int?
+  task_unit String?
+  task_quantity Int?
+  task_revision Int @default(0)
   task_due_date    DateTime?   @default(now())
   task_start_date  DateTime?
   task_completed_at DateTime?
@@ -422,6 +430,8 @@ model task_update {
   new_status        task_status?
   previous_progress Int?
   new_progress      Int?
+  previous_quantity Int?
+  new_quantity Int?
   note              String?      @db.Text
 
   created_at DateTime @default(now())
@@ -813,4 +823,24 @@ model dashboard_preference {
   @@id([tenant_fk, user_fk])
   @@index([user_fk])
   @@map("dashboard_preferences")
+}
+
+model task_template {
+  template_id String @id @default(uuid())
+  tenant_fk String
+  tenant tenant @relation(fields: [tenant_fk], references: [tenant_id])
+  name String
+  subject String
+  description String? @db.Text
+  category String?
+  priority priority @default(NORMAL)
+  due_days Int?
+  target Int?
+  unit String?
+  active Boolean @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([tenant_fk, active])
+  @@map("task_templates")
 }

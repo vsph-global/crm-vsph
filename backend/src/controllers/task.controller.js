@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js";
+import { resolveTaskTemplate, templateSnapshot, targetUpdate, taskInputError } from "../lib/taskTemplates.js";
 import { taskWorkspaceQuery } from "../lib/taskWorkspace.js";
 import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { isEmployee } from "../lib/roles.js";
@@ -68,7 +69,8 @@ export const createTask = async (req, res) => {
       task_status,
     } = req.body;
 
-    if (!String(task_subject || "").trim()) {
+    const templateKey=req.body.template_id;
+    if (templateKey===undefined&&!String(task_subject || "").trim()) {
       return res.status(400).json({ success: false, message: "Task subject is required." });
     }
     if (task_priority !== undefined && !isTaskPriority(task_priority)) {
@@ -107,7 +109,9 @@ export const createTask = async (req, res) => {
     const callCheck = await assertRelatedRecord("call", task_call_fk, tenantId, "call");
     if (!callCheck.ok) return res.status(400).json({ success: false, message: callCheck.message });
 
-    const newTask = await prisma.task.create({
+    const newTask = await prisma.$transaction(async tx=>{
+      const snapshot=templateKey===undefined?{}:templateSnapshot(await resolveTaskTemplate(tx,tenantId,templateKey));
+      return tx.task.create({
       data: {
         tenant_fk: tenantId,
         task_user_fk: target.user_id,
@@ -122,12 +126,16 @@ export const createTask = async (req, res) => {
         task_start_date: task_start_date ? new Date(task_start_date) : null,
         task_due_date: task_due_date ? new Date(task_due_date) : null,
         task_completed_at: task_status === "COMPLETED" ? new Date() : null,
+        ...snapshot,
+        ...(templateKey!==undefined&&task_due_date!==undefined?{task_due_date:task_due_date?new Date(task_due_date):null}:{})
       },
       include:{user:{select:{user_id:true,user_name:true,user_role:true}},task_assigned_by:{select:{user_id:true,user_name:true}}},
     });
 
+    });
     res.status(201).json({ success: true, message: "Task created", ...newTask });
   } catch (error) {
+    if(error.status)return res.status(error.status).json({success:false,message:error.message});
     console.error("Error creating task:", error);
     res.status(500).json({ success: false, message: "Failed to create task" });
   }
@@ -334,14 +342,18 @@ export const updateTask = async (req, res) => {
       }
     }
 
+    targetUpdate(existing,req.body,data);
     const nextStatus = data.task_status ?? existing.task_status;
     const nextProgress = data.task_progress ?? existing.task_progress;
     const statusChanged = nextStatus !== existing.task_status;
     const progressChanged = nextProgress !== existing.task_progress;
+    const nextQuantity=data.task_quantity??existing.task_quantity;
+    const quantityChanged=nextQuantity!==existing.task_quantity;
 
     const updatedTask = await prisma.$transaction(async (tx) => {
-      const updated = await tx.task.update({ where: { task_id: id }, data });
-      if (statusChanged || progressChanged || note) {
+      const claimed=await tx.task.updateMany({where:{task_id:id,tenant_fk:existing.tenant_fk,task_deleted_at:null,task_revision:existing.task_revision},data:{...data,task_revision:{increment:1}}});
+      if(claimed.count!==1)throw taskInputError("Task changed. Refresh and retry.",409);
+      if (statusChanged || progressChanged || quantityChanged || note) {
         await tx.task_update.create({
           data: {
             tenant_fk: existing.tenant_fk,
@@ -351,16 +363,20 @@ export const updateTask = async (req, res) => {
             new_status: nextStatus,
             previous_progress: existing.task_progress,
             new_progress: nextProgress,
+            previous_quantity: existing.task_quantity,
+            new_quantity: nextQuantity,
             note,
           },
         });
       }
-      return updated;
+      return tx.task.findUnique({where:{task_id:id},include:TASK_INCLUDE});
     });
 
-    const withRelations = await prisma.task.findUnique({ where: { task_id: updatedTask.task_id }, include: TASK_INCLUDE });
+    const withRelations = updatedTask;
     res.status(200).json({ success: true, message: "Task updated", ...withRelations, data: withRelations });
   } catch (error) {
+    if(error.status)return res.status(error.status).json({success:false,message:error.message});
+    if(error.code==="P2034")return res.status(409).json({success:false,message:"Task changed. Refresh and retry."});
     console.error("Error updating task:", error);
     res.status(500).json({ success: false, message: "Failed to update task" });
   }

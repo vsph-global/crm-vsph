@@ -31,7 +31,7 @@ export const canTransition = (from, to) => {
 };
 
 /** Employee may only change their own work state, never the assignment. */
-export const EMPLOYEE_TASK_FIELDS = ["task_status", "task_progress", "note"];
+export const EMPLOYEE_TASK_FIELDS = ["task_status", "task_progress", "note", "task_quantity", "task_revision"];
 
 const userIdOf = (user) => user?.id ?? user?.user_id ?? null;
 
