@@ -30,3 +30,29 @@ export function dueLabel(value) {
   if (!value || !Number.isFinite(Date.parse(value))) return "No due date";
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
+
+export const TASK_STATUSES = ["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"];
+const employeeMoves = {
+  TODO: ["IN_PROGRESS", "BLOCKED", "COMPLETED"],
+  IN_PROGRESS: ["TODO", "BLOCKED", "COMPLETED"],
+  BLOCKED: ["TODO", "IN_PROGRESS"],
+  COMPLETED: ["IN_PROGRESS"],
+};
+export function taskMoves(role, actor, task, editGrant = true) {
+  if (!editGrant || !taskEditable(role, actor, task)) return [];
+  return (role === "EMPLOYEE" ? employeeMoves[task.task_status] || [] : TASK_STATUSES)
+    .filter(status => status !== task.task_status);
+}
+export function taskMovePayload(status) {
+  return status === "COMPLETED" ? { task_status: status, task_progress: 100 } : { task_status: status };
+}
+export function laneQuery(filters, scope, assigned, status, page, limit, bounds = dayBounds()) {
+  if (filters.status && filters.status !== status) return null;
+  const query = new URLSearchParams({ workspace: "1", scope, ...bounds, ...filters, status, page: String(page), limit: String(limit) });
+  if (assigned && scope === "all") query.set("assigned_to", assigned);
+  return query.toString();
+}
+export function mayRescheduleTask(role, actor, task, editGrant) {
+  return Boolean(editGrant && role === "EMPLOYEE" && actor && task.task_user_fk === actor &&
+    task.task_assigned_by_fk === actor && task.task_status !== "COMPLETED");
+}

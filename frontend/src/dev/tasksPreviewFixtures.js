@@ -41,7 +41,7 @@ export function createTasksPreviewStore({employee=false,readonly=false,empty=fal
   const names=["Follow up with Atlas","Prepare sponsorship proposal","Research qualified prospects","Confirm meeting with Cedar","Send revised proposal","Review campaign replies","Update lead notes","Call shortlisted prospects"];
   let tasks=empty?[]:Array.from({length:28},(_,i)=>{
     const user=users[i%2],status=i===0?"TODO":["TODO","IN_PROGRESS","BLOCKED","COMPLETED"][i%4];
-    return {task_id:"preview-task-"+(i+1),tenant_fk:"preview-tenant",task_subject:names[i]||"Prospect follow-up "+(i+1),task_description:i%3===0?"Review the last conversation and record the next action.":"",task_priority:["HIGH","NORMAL","LOW"][i%3],task_status:status,task_progress:status==="COMPLETED"?100:i%3*25,task_user_fk:user.user_id,user,task_assigned_by_fk:users[2].user_id,task_assigned_by:users[2],task_due_date:i%7===6?null:new Date(base+(i===0?-7200000:(i%5-2)*86400000+3600000)).toISOString(),task_completed_at:status==="COMPLETED"?instant.toISOString():null,task_created_at:new Date(base-i*86400000).toISOString(),task_updates:[]};
+    return {task_id:"preview-task-"+(i+1),task_contact_fk:i===0?"preview-task-contact":null,tenant_fk:"preview-tenant",task_subject:names[i]||"Prospect follow-up "+(i+1),task_description:i%3===0?"Review the last conversation and record the next action.":"",task_priority:["HIGH","NORMAL","LOW"][i%3],task_status:status,task_progress:status==="COMPLETED"?100:i%3*25,task_user_fk:user.user_id,user,task_assigned_by_fk:users[2].user_id,task_assigned_by:users[2],task_due_date:i%7===6?null:new Date(base+(i===0?-7200000:(i%5-2)*86400000+3600000)).toISOString(),task_completed_at:status==="COMPLETED"?instant.toISOString():null,task_created_at:new Date(base-i*86400000).toISOString(),task_updates:[]};
   });
   const ok=data=>({success:true,data:structuredClone(data)});
   const fail=message=>({success:false,message});
@@ -51,6 +51,7 @@ export function createTasksPreviewStore({employee=false,readonly=false,empty=fal
     const path=url.pathname,query=Object.fromEntries(url.searchParams),timestamp=new Date(now()).toISOString();
     if(method==="GET"&&path==="/api/users")return ok(employee?[actor]:users);
     if(method==="GET"&&path==="/api/search")return ok([]);
+    if(method==="GET"&&path==="/api/contacts/preview-task-contact")return employee?fail("Contact access denied"):ok({contact_id:"preview-task-contact",contact_code:"PREVIEW-CON-01",contact_firstname:"Asha",contact_lastname:"Mehta"});
     if(method==="GET"&&path==="/api/tasks"){
       if(failed){failed=false;throw Error("Simulated list failure");}
       return structuredClone(previewTaskList(tasks,query,actor.user_id,employee,now()));

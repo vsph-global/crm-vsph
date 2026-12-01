@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Download, Edit2, Flag, ListChecks, Plus, Search, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Download, Edit2, Flag, Kanban, ListChecks, Plus, Search, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { api } from "../utils/api.js";
 import { exportCsv } from "../utils/csv.js";
 import { canDoAction, currentOrgRole } from "../utils/modules.js";
 import { readSessionValue } from "../utils/session.js";
 import AddTaskModal from "../components/modals/AddTaskModal.jsx";
-import TaskDetailView from "../components/TaskDetailView.jsx";
-import { TASK_GROUPS, dayBounds, taskGroup, taskLabel, dueLabel, taskEditable, canComplete, safeTaskCell } from "../components/task/taskWorkspace.mjs";
+import TaskBoard from "../components/task/TaskBoard.jsx";
+import TaskInspector from "../components/task/TaskInspector.jsx";
+import { TASK_GROUPS, dayBounds, taskGroup, taskLabel, dueLabel, taskEditable, canComplete, safeTaskCell, taskMoves, taskMovePayload } from "../components/task/taskWorkspace.mjs";
 import "./tasksWorkspace.css";
 
 const LIMIT = 20;
@@ -55,6 +56,7 @@ export default function Tasks() {
   const assigned=employee?"":params.get("assigned_to")||"";
   const scope=employee?"mine":params.get("scope")==="mine"?"mine":"all";
   const taskId=params.get("task_id");
+  const view=params.get("view")==="board"?"board":"list";
   const [filters,setFilters]=useState(emptyFilters);
   const [page,setPage]=useState(1),[revision,setRevision]=useState(0);
   const [result,setResult]=useState(null),[selection,setSelection]=useState({key:"",ids:[]});
@@ -97,20 +99,23 @@ export default function Tasks() {
   const changeParams=(update)=>{const next=new URLSearchParams(params);update(next);setParams(next);};
   const changeScope=value=>{setPage(1);changeParams(next=>{next.set("scope",value);next.delete("assigned_to");});};
   const changeAssignee=value=>{setPage(1);changeParams(next=>{if(value)next.set("assigned_to",value);else next.delete("assigned_to");next.set("scope","all");});};
+  const changeView=value=>{setSelection({key:"",ids:[]});changeParams(next=>{if(value==="board")next.set("view","board");else next.delete("view");});};
   const open=id=>changeParams(next=>next.set("task_id",id));
   const close=()=>changeParams(next=>next.delete("task_id"));
   const select=id=>setSelection({key,ids:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
   const reset=()=>{setFilters(emptyFilters);setPage(1);changeParams(next=>next.delete("assigned_to"));};
-  async function completeTask(task){
-    if(lock.current||!canEdit||!canComplete(role,actor,task))return;
+  async function moveTask(task,status){
+    if(lock.current||!taskMoves(role,actor,task,canEdit).includes(status))return;
     lock.current=true;setBusy(true);
     try{
-      const res=await api.patch("/api/tasks/"+encodeURIComponent(task.task_id),{task_status:"COMPLETED",task_progress:100});
-      if(!res.success)throw Error(res.message||"Could not complete task");
-      toast.success("Task completed");listHeading.current?.focus();refresh();
-    }catch(err){toast.error(err.message||"Could not complete task");}
+      const res=await api.patch("/api/tasks/"+encodeURIComponent(task.task_id),taskMovePayload(status));
+      if(!res.success)throw Error(res.message||"Could not move task");
+      toast.success(status==="COMPLETED"?"Task completed":"Moved to "+taskLabel(status));
+      listHeading.current?.focus();refresh();
+    }catch(err){toast.error(err.message||"Could not move task");}
     finally{lock.current=false;setBusy(false);}
   }
+  const completeTask=task=>moveTask(task,"COMPLETED");
   async function remove(ids){
     if(lock.current||!canDelete||!ids.length||!window.confirm("Delete "+ids.length+" task"+(ids.length===1?"":"s")+"?"))return;
     lock.current=true;setBusy(true);
@@ -131,7 +136,7 @@ export default function Tasks() {
     <header className="tw-header">
       <div><h1>Tasks</h1><p>Plan work, follow up and stay on track.</p></div>
       <div className="tw-header-actions">
-        <button type="button" className="tw-button" disabled={!rows.length||busy} onClick={()=>exportCsv("tasks-current-page.csv",rows,exportColumns)}><Download size={16}/> Export page</button>
+        {view==="list"&&<button type="button" className="tw-button" disabled={!rows.length||busy} onClick={()=>exportCsv("tasks-current-page.csv",rows,exportColumns)}><Download size={16}/> Export page</button>}
         <button type="button" className="tw-button tw-primary" disabled={!canCreate} title={!canCreate?"You do not have task creation access":undefined} onClick={()=>setComposer({})}><Plus size={18}/> New task</button>
       </div>
     </header>
@@ -153,9 +158,10 @@ export default function Tasks() {
       <button type="button" className="tw-text-button" onClick={reset}>Reset filters</button>
     </div>
     <div className="tw-listbar">
-      <span ref={listHeading} tabIndex={-1}><ListChecks size={16}/> List <span className="tw-muted">{data?total+" tasks":""}</span></span>
-      {canDelete&&rows.length>0&&<div className="tw-bulk"><label><input type="checkbox" checked={allSelected} disabled={busy} onChange={()=>setSelection({key,ids:allSelected?[]:rows.map(t=>t.task_id)})}/> Select page</label>{selected.length>0&&<button type="button" className="tw-button tw-danger" disabled={busy} onClick={()=>remove(selected)}><Trash2 size={15}/> Delete {selected.length}</button>}</div>}
+      <span ref={listHeading} tabIndex={-1}><span className="tw-view-switch" role="group" aria-label="Task view"><button type="button" aria-pressed={view==="list"} onClick={()=>changeView("list")}><ListChecks size={15}/> List</button><button type="button" aria-pressed={view==="board"} onClick={()=>changeView("board")}><Kanban size={15}/> Board</button></span><span className="tw-muted">{data?total+" tasks":""}</span></span>
+      {view==="list"&&canDelete&&rows.length>0&&<div className="tw-bulk"><label><input type="checkbox" checked={allSelected} disabled={busy} onChange={()=>setSelection({key,ids:allSelected?[]:rows.map(t=>t.task_id)})}/> Select page</label>{selected.length>0&&<button type="button" className="tw-button tw-danger" disabled={busy} onClick={()=>remove(selected)}><Trash2 size={15}/> Delete {selected.length}</button>}</div>}
     </div>
+    {view==="board"?<TaskBoard key={JSON.stringify([scope,assigned,filters])} filters={filters} scope={scope} assigned={assigned} revision={revision} role={role} actor={actor} editGrant={canEdit} busy={busy} onMove={moveTask} onOpen={open}/>:<>
     <div className="tw-list" aria-busy={!ready}>
       {!ready?<div className="tw-skeletons" role="status" aria-label="Loading tasks">{Array.from({length:5},(_,i)=><div key={i}/>)}</div>:error?<div className="tw-state" role="alert"><AlertCircle size={24}/><strong>Couldn't load tasks</strong><span>{error}</span><button className="tw-button" onClick={refresh}>Retry</button></div>:rows.length===0?<div className="tw-state"><ListChecks size={28}/><strong>No tasks found</strong><span>{Object.values(filters).some((v,i)=>i<4&&v)||assigned?"Try changing your filters.":"You're all caught up."}</span>{canCreate&&<button className="tw-button tw-primary" onClick={()=>setComposer({})}><Plus size={16}/> New task</button>}</div>:<>
         <div className="tw-column-head"><span>Task</span><span>Status</span><span>Priority</span><span>Progress</span><span>Due date</span><span>Assigned to</span><span>Actions</span></div>
@@ -166,7 +172,8 @@ export default function Tasks() {
       </>}
     </div>
     {data&&<footer className="tw-footer"><span>Showing {total?((page-1)*LIMIT+1):0}–{Math.min(page*LIMIT,total)} of {total} · Groups on this page</span><div><button className="tw-button" type="button" disabled={page===1||busy} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={16}/> Previous</button><button className="tw-button" type="button" disabled={page>=data.pagination.totalPages||busy} onClick={()=>setPage(p=>p+1)}>Next <ChevronRight size={16}/></button></div></footer>}
+    </>}
     <AddTaskModal isOpen={Boolean(composer)} taskToEdit={composer?.task||null} onClose={()=>setComposer(null)} onSuccess={refresh}/>
-    {taskId&&<TaskDetailView key={taskId} isOpen taskId={taskId} onClose={close} onChanged={refresh} onDeleted={refresh}/>}
+    {taskId&&<TaskInspector key={taskId} taskId={taskId} role={role} actor={actor} editGrant={canEdit} deleteGrant={canDelete} onClose={close} onChanged={refresh}/>}
   </section>;
 }
