@@ -37,7 +37,7 @@ function TaskRow({task, role, actor, editGrant, deleteGrant, checked, busy, onSe
     </div>
     <div className="tw-cell"><span className="tw-mobile-label">Status</span><span className="tw-status" data-status={task.task_status}><span className="tw-dot"/>{taskLabel(task.task_status)}</span></div>
     <div className="tw-cell"><span className="tw-mobile-label">Priority</span><span className="tw-priority" data-priority={task.task_priority}><Flag size={13}/>{taskLabel(task.task_priority)}</span></div>
-    <div className="tw-cell tw-progress"><span className="tw-mobile-label">Progress</span>{completed?<span>Done</span>:<><progress max="100" value={Number(task.task_progress)||0}/><span>{Number(task.task_progress)||0}%</span></>}</div>
+    <div className="tw-cell tw-progress"><span className="tw-mobile-label">Progress</span>{completed?<span>Done</span>:<><progress aria-label={"Progress for "+(task.task_subject||"task")} max="100" value={Number(task.task_progress)||0}/><span>{Number(task.task_progress)||0}%</span></>}</div>
     <div className="tw-cell tw-due"><span className="tw-mobile-label">Due</span>{dueLabel(task.task_due_date)}</div>
     <div className="tw-cell tw-assignee"><span className="tw-mobile-label">Assigned to</span><span className="tw-avatar" aria-hidden="true">{task.user?.user_name?.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"—"}</span><span>{task.user?.user_name||"Unassigned"}</span></div>
     <div className="tw-actions">
@@ -60,7 +60,7 @@ export default function Tasks() {
   const [result,setResult]=useState(null),[selection,setSelection]=useState({key:"",ids:[]});
   const [collapsed,setCollapsed]=useState({}),[composer,setComposer]=useState(null),[busy,setBusy]=useState(false);
   const lock=useRef(false);
-  const [assignees,setAssignees]=useState(null);
+  const [assignees,setAssignees]=useState(null),[assigneeError,setAssigneeError]=useState(false),[assigneeAttempt,setAssigneeAttempt]=useState(0);
   const key=JSON.stringify([scope,assigned,filters,page,revision]);
   const ready=result?.key===key;
   const data=ready?result.data:null;
@@ -72,10 +72,10 @@ export default function Tasks() {
     let active=true;
     api.get("/api/users?limit=100").then(res=>{
       if(!res.success||!Array.isArray(res.data))throw new Error("Assignees unavailable");
-      if(active)setAssignees(res.data);
-    }).catch(()=>{if(active)setAssignees([]);});
+      if(active){setAssignees(res.data);setAssigneeError(false);}
+    }).catch(()=>{if(active){setAssignees([]);setAssigneeError(true);}});
     return ()=>{active=false;};
-  },[employee]);
+  },[employee,assigneeAttempt]);
   useEffect(()=>{
     let active=true;
     const timer=setTimeout(async()=>{
@@ -132,7 +132,7 @@ export default function Tasks() {
       <div><h1>Tasks</h1><p>Plan work, follow up and stay on track.</p></div>
       <div className="tw-header-actions">
         <button type="button" className="tw-button" disabled={!rows.length||busy} onClick={()=>exportCsv("tasks-current-page.csv",rows,exportColumns)}><Download size={16}/> Export page</button>
-        {canCreate&&<button type="button" className="tw-button tw-primary" onClick={()=>setComposer({})}><Plus size={18}/> New task</button>}
+        <button type="button" className="tw-button tw-primary" disabled={!canCreate} title={!canCreate?"You do not have task creation access":undefined} onClick={()=>setComposer({})}><Plus size={18}/> New task</button>
       </div>
     </header>
     <nav className="tw-tabs" aria-label="Task scope">
@@ -148,6 +148,7 @@ export default function Tasks() {
       <Filter label="Status" value={filters.status} onChange={v=>change("status",v)} options={[["","All statuses"],...["TODO","IN_PROGRESS","BLOCKED","COMPLETED"].map(v=>[v,taskLabel(v)])]}/>
       <Filter label="Priority" value={filters.priority} onChange={v=>change("priority",v)} options={[["","All priorities"],...["HIGH","NORMAL","LOW"].map(v=>[v,taskLabel(v)])]}/>
       {!employee&&scope==="all"&&<Filter label="Assignee" value={assigned} onChange={changeAssignee} options={[["","Everyone"],...(assigned&&!assignees?.some(u=>u.user_id===assigned)?[[assigned,"Selected assignee"]]:[]),...(assignees||[]).map(u=>[u.user_id,u.user_name||"Unnamed user"])]}/>}
+      {assigneeError&&!employee&&scope==="all"&&<button type="button" className="tw-text-button" onClick={()=>setAssigneeAttempt(n=>n+1)}>Retry assignees</button>}
       <Filter label="Sort" value={filters.sort} onChange={v=>change("sort",v)} options={[["due_asc","Due soonest"],["due_desc","Due latest"],["created_desc","Newest"],["created_asc","Oldest"],["subject_asc","Subject A–Z"]]}/>
       <button type="button" className="tw-text-button" onClick={reset}>Reset filters</button>
     </div>

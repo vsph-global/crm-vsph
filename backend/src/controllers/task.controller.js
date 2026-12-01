@@ -15,7 +15,7 @@ import {
 } from "../lib/tasks.js";
 
 const TASK_INCLUDE = {
-  user: { select: { user_id: true, user_name: true, user_role: true } },
+  user: { select: { user_id: true, user_name: true, user_role: true, user_is_tenant_owner: true } },
   task_assigned_by: { select: { user_id: true, user_name: true } },
   task_updates: {
     orderBy: { created_at: "desc" },
@@ -145,7 +145,7 @@ export const getTasks = async (req, res) => {
       const { where, skip, take, page, orderBy, summary, asOf, dayEnd } = plan;
       const [data, totalRecords, active, dueToday, overdue, completedToday] = await prisma.$transaction([
         prisma.task.findMany({ where, skip, take, orderBy, include: {
-          user: { select: { user_id: true, user_name: true, user_role: true } },
+          user: { select: { user_id: true, user_name: true, user_role: true, user_is_tenant_owner: true } },
           task_assigned_by: { select: { user_id: true, user_name: true } },
         } }),
         prisma.task.count({ where }),

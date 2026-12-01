@@ -1,3 +1,4 @@
+import { previewTaskList } from "./tasksPreviewFixtures.js";
 // Synthetic data and an in-memory API; imported only by the Vite development preview.
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT, validAttachmentName } from "../components/contact/emailAttachmentUtils.js";
 
@@ -365,6 +366,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       if (contactRoute) return contact ? ok(contact) : fail("Contact not found");
       if (path==="/api/calls") return calls.filter(c=>!params.contact_id||c.call_contact_fk===params.contact_id).sort((a,b)=>b.call_created_at.localeCompare(a.call_created_at));
       if (taskRoute) return task&&(!taskPreviewEmployee||task.task_user_fk===PREVIEW_USER.user_id) ? ok(task) : fail("Task not found");
+      if (path==="/api/tasks" && params.workspace==="1") return previewTaskList(tasks.map(t=>({...t,user:previewUsers.find(u=>u.user_id===t.task_user_fk)||t.user})),params,PREVIEW_USER.user_id,taskPreviewEmployee,now());
       if (path==="/api/tasks") return paginate(tasks.filter(t=>(!params.contact_id||t.task_contact_fk===params.contact_id)&&(!taskPreview||((!taskPreviewEmployee||t.task_user_fk===PREVIEW_USER.user_id)&&(!params.assigned_to||t.task_user_fk===params.assigned_to)&&(!params.status||t.task_status===params.status)&&t.task_subject.toLowerCase().includes(query)))).sort((a,b)=>b.task_created_at.localeCompare(a.task_created_at)).map(t=>Object.fromEntries(Object.entries(t).filter(([key])=>key!=="task_updates"))),params);
       if (path==="/api/users") return ok(previewUsers);
       if(opportunityPreview&&path==="/api/opportunities")return paginate(previewOpportunities().filter(o=>o.opportunity_name.toLowerCase().includes(query)&&(!params.stage||o.opportunity_stage===params.stage)),params);

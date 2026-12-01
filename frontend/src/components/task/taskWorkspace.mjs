@@ -18,7 +18,7 @@ export function taskGroup(task, asOf, dayEnd) {
 export const taskLabel = value => value ? value.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase()) : "Not set";
 export function taskEditable(role, actor, task) {
   if (role === "EMPLOYEE") return task.task_user_fk === actor;
-  if (role === "ORG_ADMIN") return !task.task_user_fk || Boolean(task.user?.user_role && !["ADMIN", "SUPER_ADMIN"].includes(task.user.user_role));
+  if (role === "ORG_ADMIN") return !task.task_user_fk || Boolean(task.user?.user_role && !task.user.user_is_tenant_owner && !["ADMIN", "SUPER_ADMIN"].includes(task.user.user_role));
   return ["ORG_SUPER_ADMIN", "PLATFORM_SUPERADMIN"].includes(role);
 }
 export function canComplete(role, actor, task) {
