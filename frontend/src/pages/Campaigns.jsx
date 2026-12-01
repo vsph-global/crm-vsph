@@ -221,7 +221,7 @@ export default function Campaigns() {
       <footer className="cl-footer"><span className="cl-muted" role="status">{loading?"Loading campaigns…":error?"Campaigns unavailable":"Showing "+range.first+"–"+range.last+" of "+total+" campaigns"}</span><div className="cl-pagination"><button type="button" className="cl-icon" aria-label="Previous page" disabled={page===1||loading||Boolean(error)||busy} onClick={()=>changePage(page-1)}><ChevronLeft size={18}/></button><span>Page {page} of {range.pages}</span><button type="button" className="cl-icon" aria-label="Next page" disabled={page>=range.pages||loading||Boolean(error)||busy} onClick={()=>changePage(page+1)}><ChevronRight size={18}/></button></div></footer>
       </>}
     </div>
-    <div id="cm-panel-emails" role="tabpanel" aria-labelledby="cm-tab-emails" hidden={activeTab!=="emails"}>{activeTab==="emails"&&<CampaignEmailHistory refreshKey={historyRefresh}/>}</div>
+    <div id="cm-panel-emails" role="tabpanel" aria-labelledby="cm-tab-emails" hidden={activeTab!=="emails"}>{activeTab==="emails"&&<CampaignEmailHistory key={historyRefresh}/>}</div>
     <AddCampaignModal isOpen={isAddModalOpen} onClose={()=>{setIsAddModalOpen(false);setCampaignToEdit(null);}} onSuccess={refresh} campaignToEdit={campaignToEdit}/>
     <CampaignEmailComposer isOpen={composerOpen} onClose={()=>setComposerOpen(false)} onSent={()=>{setHistoryRefresh(value=>value+1);setSelection([]);setActiveTab("emails");}}/>
   </section>;
