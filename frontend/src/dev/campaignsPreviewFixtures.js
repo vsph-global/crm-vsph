@@ -1,9 +1,18 @@
 // Synthetic data only. No unrecognized request can reach a real backend.
 export const CAMPAIGN_PREVIEW_SESSION={vsph_user_id:"preview-campaign-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createCampaignsPreviewStore({empty=false,failFirst=false,readonly=false,holdSearch=null}={}){
+export function createCampaignsPreviewStore({empty=false,failFirst=false,readonly=false,relationshipAccess=readonly?"none":"all",holdSearch=null}={}){
   let failed=failFirst;
   const owners=[{id:"preview-campaign-user",label:"Demo User"},{id:"preview-owner-alex",label:"Alex Example"},{id:"preview-owner-jamie",label:"Jamie Example"}];
   let rows=empty?[]:Array.from({length:28},(_,i)=>({campaign_id:"preview-campaign-"+(i+1),campaign_name:["Enterprise outreach","AMC","Partner engagement","Service introduction"][i]||"Example campaign "+(i+1),campaign_user_fk:i%4===3?null:owners[i%3].id,user:i%4===3?null:{user_name:owners[i%3].label},campaign_created_at:new Date(Date.UTC(2026,10,28-i)).toISOString(),campaign_updated_at:new Date(Date.UTC(2026,10,30-(i*3)%28)).toISOString()}));
+  const contactsAllowed=!["none","opportunities"].includes(relationshipAccess);
+  const opportunitiesAllowed=!["none","contacts"].includes(relationshipAccess);
+  const metric=(allowed,count)=>!allowed?{status:"restricted"}:relationshipAccess==="unavailable"?{status:"unavailable"}:{status:"available",count};
+  function enrich(row,detail=false){
+    const first=row.campaign_id==="preview-campaign-1";
+    const contacts=metric(contactsAllowed,first?2:0),openOpportunities=metric(opportunitiesAllowed,first?1:0);
+    const _count={...(contacts.status==="available"?{contacts:contacts.count}:{}),...(openOpportunities.status==="available"?{opportunities:first?3:0}:{})};
+    return {...row,_count,relationshipContext:{contacts,openOpportunities},...(detail&&contacts.status==="available"?{contacts:first?[{contact_id:"preview-contact-a",contact_firstname:"Demo",contact_lastname:"Contact"},{contact_id:"preview-contact-b",contact_firstname:"Second",contact_lastname:"Contact"}]:[]}:{}),...(detail&&openOpportunities.status==="available"?{opportunities:first?["FOLLOW_UP","CLOSED_WON","CLOSED_LOST"].map((stage,i)=>({opportunity_id:"preview-opp-"+i,opportunity_name:"Demo opportunity "+(i+1),opportunity_stage:stage})):[]}: {})};
+  }
   const email={campaign_email_id:"preview-email-1",subject:"Synthetic introduction",sender_email:"demo@example.invalid",sender:{user_name:"Demo User"},template_name:"Introduction",recipient_count:2,sent_count:1,failed_count:1,status:"SENT",created_at:"2026-11-28T12:00:00Z",sent_at:"2026-11-28T12:00:05Z",body_html:"<p>Synthetic preview only.</p>",recipients:[]};
   const ok=data=>({success:true,data:structuredClone(data)});
   const page=(url,data)=>{
@@ -23,7 +32,7 @@ export function createCampaignsPreviewStore({empty=false,failFirst=false,readonl
       const matches=rows.filter(row=>(row.campaign_name.toLowerCase().includes(search)||(q.get("discovery")==="1"&&(row.user?.user_name||"").toLowerCase().includes(search)))&&(!owner||row.campaign_user_fk===(owner==="me"?CAMPAIGN_PREVIEW_SESSION.vsph_user_id:owner==="unset"?null:owner))&&(!from||row.campaign_created_at.slice(0,10)>=from)&&(!to||row.campaign_created_at.slice(0,10)<=to));
       const [field,direction]=modes[sort],compare=(a,b)=>a===b?0:a<b?-1:1;
       matches.sort((a,b)=>direction*compare(a[field],b[field])||compare(a.campaign_id,b.campaign_id));
-      const response=page(url,matches);
+      const response=page(url,matches.map(row=>enrich(row)));
       if(search==="enterprise"&&holdSearch)await holdSearch();
       return response;
     }
@@ -37,9 +46,10 @@ export function createCampaignsPreviewStore({empty=false,failFirst=false,readonl
     if(method==="GET"&&url.pathname==="/api/email-templates")return ok([]);
     if(method==="GET"&&url.pathname==="/api/campaigns/email-senders")return ok([{email:"demo@example.invalid",name:"Demo User"}]);
     if(method==="GET"&&url.pathname==="/api/campaigns/email-recipients")return {...ok([]),total:0,skipped:0};
+    if(method==="GET"&&url.pathname==="/api/activity"&&url.searchParams.get("entity")==="campaign"&&rows.some(row=>row.campaign_id===url.searchParams.get("id"))&&contactsAllowed)return ok([]);
     if(method==="GET"&&url.pathname.startsWith("/api/campaigns/")){
       const row=rows.find(row=>url.pathname==="/api/campaigns/"+row.campaign_id);
-      if(row)return ok({...row,_count:{contacts:0,opportunities:0},contacts:[],opportunities:[]});
+      if(row)return ok(enrich(row,true));
     }
     if(method==="DELETE"&&!readonly){
       const before=rows.length;

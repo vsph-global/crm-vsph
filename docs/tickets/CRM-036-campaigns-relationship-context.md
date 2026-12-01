@@ -1,9 +1,9 @@
 # CRM-036 — Secure relationship context
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [Campaigns redesign](../campaigns-list-redesign.md)
-- Blocked by: CRM-035
-- Owner/session: Unassigned
+- Blocked by: None — CRM-035 [CI 46577504478](https://github.com/ThunderKhan/crm-vsph/actions/runs/46577504478) SUCCESS on 1356295; subsequent 1f17605 documentation-only; user authorized CRM-036.
+- Owner/session: Campaign relationship implementation
 - Branch/base revision: feat/campaigns-redesign / dfa9e1fd10198f8c66944957721c22fb028d61aa
 - Risk: high
 
@@ -36,10 +36,10 @@ Node 22; npm ci, frontend build, scoped lint and full lint regression, focused N
 
 ## Evidence and review
 - Baseline: dfa9e1fd10198f8c66944957721c22fb028d61aa
-- Checks: NOT RUN
-- Acceptance evidence: Pending.
+- Checks: Implementation and tests authored; fresh integrated CI pending.
+- Acceptance evidence: Pending runtime verification. List aggregates only authorized related modules across live same-tenant page; detail collections independently gated; deleted read/update excluded; legacy counts safe, all-opportunity semantics retained.
 - PR/integration: Pending.
 
 ## Handoff
-- Next authorized action: Wait for dependency verification and progression authorization.
+- Next authorized action: Verify combined CI, local preview and independent review; CRM-037 requires authorization.
 - Updated: 2026-12-01

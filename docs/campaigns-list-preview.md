@@ -5,3 +5,5 @@ From frontend, run npm ci and npm run dev. Open http://localhost:5173/dev/campai
 CRM-034 excludes unscoped legacy relationship counts pending CRM-036. Current-page CSV includes name/owner/created only. Verify creation, edit and send integrations separately against an isolated authenticated backend with mocked transport. Never send real mail.
 
 Composer last-used sender/template preferences are not read or written by the DEV preview. The existing detail workspace has an explicit Back to campaigns action.
+
+CRM-036 preview: ?relationships=contacts, ?relationships=opportunities, ?relationships=none, ?relationships=unavailable. First synthetic campaign has 2 contacts and 1 open opportunity out of 3 total. Read-only preview grants CAMPAIGNS:VIEW only.

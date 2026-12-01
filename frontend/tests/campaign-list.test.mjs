@@ -42,3 +42,16 @@ test("preview combines discovery and preserves legacy name search",async()=>{
  const legacy=await request("GET","/api/campaigns?search=Alex");assert.equal(legacy.data.length,0);
  const discovered=await request("GET","/api/campaigns?discovery=1&search=Alex");assert.ok(discovered.data.length>0);assert.ok(discovered.data.every(row=>row.user.user_name==="Alex Example"));
 });
+
+test("relationship fixture and labels distinguish zero, restricted and unavailable",async()=>{
+ const {campaignMetricLabel,campaignDetailCountLabel}=await import("../src/components/campaign/campaignListUtils.mjs");
+ assert.equal(campaignMetricLabel({status:"available",count:0}),"0");
+ assert.equal(campaignMetricLabel({status:"restricted"}),"Restricted");
+ assert.equal(campaignMetricLabel({status:"unavailable"}),"Unavailable");
+ assert.equal(campaignMetricLabel(undefined),"Unavailable");
+ assert.equal(campaignDetailCountLabel(0,false),"Restricted");assert.equal(campaignDetailCountLabel(undefined,true),"Unavailable");
+ const request=createCampaignsPreviewStore({relationshipAccess:"contacts"}).request;
+ const detail=await request("GET","/api/campaigns/preview-campaign-1");
+ assert.equal(detail.data.contacts.length,2);assert.equal("opportunities" in detail.data,false);
+ assert.deepEqual(detail.data.relationshipContext.openOpportunities,{status:"restricted"});
+});

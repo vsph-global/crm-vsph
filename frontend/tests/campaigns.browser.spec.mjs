@@ -96,3 +96,29 @@ test("owner search matches across pages and clears prior selection",async({page}
  await expect(page.getByText("1 selected",{exact:true})).toHaveCount(0);
  await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toHaveCount(0);
 });
+
+test("campaign relationship columns distinguish real zero, unavailable and restricted",async({page})=>{
+ await page.goto(path);
+ const first=page.getByRole("row").filter({has:page.getByRole("button",{name:"Enterprise outreach",exact:true})});
+ await expect(first.locator('[aria-label="Contacts: 2"]')).toBeVisible();
+ await expect(first.locator('[aria-label="Open opportunities: 1"]')).toBeVisible();
+ const zero=page.getByRole("row").filter({has:page.getByRole("button",{name:"AMC",exact:true})});
+ await expect(zero.locator('[aria-label="Contacts: 0"]')).toBeVisible();
+ await page.goto(path+"?relationships=contacts");
+ await expect(page.getByRole("columnheader",{name:"Contacts",exact:true})).toBeVisible();
+ await expect(page.getByRole("columnheader",{name:"Open opportunities",exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+ await expect(page.getByRole("button",{name:"Contacts (2)",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Opportunities (3)",exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Contacts (2)",exact:true}).click();
+ await expect(page.getByText("Demo Contact",{exact:true})).toBeVisible();
+ await page.goto(path+"?relationships=unavailable");
+ await expect(page.locator('[aria-label="Contacts: Unavailable"]').first()).toBeVisible();
+ await page.goto(path+"?readonly=1");
+ await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await expect(page.getByRole("columnheader",{name:"Contacts",exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Contacts (2)",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Activity",exact:true})).toHaveCount(0);
+});

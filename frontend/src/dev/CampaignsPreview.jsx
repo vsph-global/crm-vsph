@@ -8,12 +8,15 @@ import {configurePreviewIdentity} from "../utils/session";
 import {CAMPAIGN_PREVIEW_SESSION,createCampaignsPreviewStore} from "./campaignsPreviewFixtures.js";
 const options=new URLSearchParams(window.location.search);
 const readonly=options.get("readonly")==="1";
+const relationshipAccess=readonly?"none":options.get("relationships")||"all";
+const restricted=["none","contacts","opportunities"].includes(relationshipAccess);
+const grants={CAMPAIGNS:readonly?["VIEW"]:["VIEW","CREATE","EDIT","DELETE"],...(relationshipAccess==="contacts"?{CONTACTS:["VIEW"]}:relationshipAccess==="opportunities"?{OPPORTUNITIES:["VIEW"]}:{})};
 const holdSearch=options.get("holdSearch")==="1"?()=>new Promise(resolve=>{
   window.addEventListener("campaigns-preview-release",resolve,{once:true});
   window.dispatchEvent(new Event("campaigns-preview-held"));
 }):null;
-const store=createCampaignsPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",readonly,holdSearch});
-configurePreviewIdentity(readonly?{...CAMPAIGN_PREVIEW_SESSION,vsph_user_role:"SALES",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["CAMPAIGNS"]),vsph_user_actions:JSON.stringify({CAMPAIGNS:["VIEW"]})}:CAMPAIGN_PREVIEW_SESSION);
+const store=createCampaignsPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",readonly,relationshipAccess,holdSearch});
+configurePreviewIdentity(restricted?{...CAMPAIGN_PREVIEW_SESSION,vsph_user_role:"SALES",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(Object.keys(grants)),vsph_user_actions:JSON.stringify(grants)}:CAMPAIGN_PREVIEW_SESSION);
 configurePreviewApi(store.request);
 function Banner(){return <div className="flex flex-wrap gap-3 items-center justify-between px-4 py-2 bg-white border-b border-slate-200 text-sm"><span><strong>Campaigns preview</strong> · Synthetic data · Delivery and creation writes disabled</span><div className="flex gap-3"><a href="?clean=1">Clean view</a><a href="?empty=1">Empty</a><a href="?error=1">Error</a><a href="?readonly=1">Read only</a></div></div>;}
 function OutsideScope(){return <section><h1>Outside Campaigns preview</h1><Link to="/v2/campaigns">Return to campaigns</Link></section>;}
