@@ -31,6 +31,21 @@ jobs:
       - run: npm ci
       - run: npm run test:contact-workspace && npm run test:contact-preview && npm run test:contact-motion
       - run: npm run build
+      - name: Verify production contact preview isolation
+        run: |
+          test -n "$(find dist/assets -type f -name '*.js' -print -quit)"
+          if grep -R -F -l --include='*.js' \
+            -e 'priya.kapoor@meridian.example.com' \
+            -e 'preview-contact-full' \
+            -e 'Simulated call history failure.' \
+            -e 'Restore history requests' \
+            -e 'Outside the contact preview' dist/assets; then
+            echo "Contact fixture or preview code leaked into production"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          echo "Contact preview fixture and fault-injection markers absent from production JS"
       - run: npm run lint:contact
         if: always()
       - name: Full repository lint regression gate (legacy findings reported)

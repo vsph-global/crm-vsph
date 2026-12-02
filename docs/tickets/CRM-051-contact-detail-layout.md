@@ -11,8 +11,8 @@
 AGENTS.md, ENGINEERING.md, STATE.md, DESIGN.md, frontend/DESIGN.md, feature specification and preview documentation.
 
 ## Scope and acceptance
-- [ ] Header/highlights, tabs, grouped fields, sidebar, shell, skeleton and local preview; retain all existing behavior.
-- [ ] Applicable checks and review evidence recorded.
+- [x] Header/highlights, tabs, grouped fields, sidebar, shell, skeleton and local preview implemented; scoped automated behavior regressions pass (see CI evidence).
+- [x] Applicable initial automated checks and source review evidence recorded; independent and visual review pending.
 
 ## Out of scope
 Backend, schema, API, permissions changes, unrelated modules and deployment.
@@ -28,3 +28,6 @@ Run [46873180475](https://github.com/ThunderKhan/crm-vsph/actions/runs/468731804
 
 ## Automated checkpoint accepted for next ticket
 Run [46874868724](https://github.com/ThunderKhan/crm-vsph/actions/runs/46874868724) SUCCESS at 54a30da0a7bd540e48e9414059f682865651a405: 69/69 frontend unit tests (32 workspace, 27 preview, 10 motion), 83/83 Chromium browser tests, 147/147 backend tests (1 DB, 146 full), build and both lint gates passed; 51 unchanged legacy lint findings. Maintainer authorized proceeding to CRM-052. Layout automated checkpoint satisfied; final visual acceptance, independent review and integration remain outstanding. Keep IN_REVIEW, not DONE.
+
+## Integrated verification evidence
+CI [46881377980](https://github.com/ThunderKhan/crm-vsph/actions/runs/46881377980) SUCCESS at `6710f871fc873a14b522be7bc5e5ac43a6edf555`. Layout and interaction regressions included: 88/88 browser, 70/70 frontend unit and 147/147 backend checks. Implementation evidence recorded; maintain IN_REVIEW until explicit visual acceptance and independent review/integration.

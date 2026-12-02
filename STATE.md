@@ -6,9 +6,9 @@ Last updated: 2026-12-02
 
 Branch `feat/contact-detail-redesign`, base `e0db406`. [Spec](docs/contact-detail-redesign.md) · [Preview](docs/contact-detail-preview.md).
 
-- [CRM-051](docs/tickets/CRM-051-contact-detail-layout.md): IN_REVIEW — automated checkpoint verified, CI [46874868724](https://github.com/ThunderKhan/crm-vsph/actions/runs/46874868724) SUCCESS at 54a30da (299 tests); final visual/independent review pending. Maintainer authorized CRM-052.
-- [CRM-052](docs/tickets/CRM-052-contact-detail-verification.md): IN_PROGRESS — expanded responsive/interaction regressions, synthetic history failure and mobile focus correction; CI 46876931334 passed all gates except one browser selector defect (87/88); selector corrected, fresh CI pending.
-- [CRM-053](docs/tickets/CRM-053-contact-detail-release-review.md): BLOCKED by CRM-051 and CRM-052.
+- [CRM-051](docs/tickets/CRM-051-contact-detail-layout.md): IN_REVIEW — implementation and automated gates passed; visual/independent review pending.
+- [CRM-052](docs/tickets/CRM-052-contact-detail-verification.md): IN_REVIEW — CI [46881377980](https://github.com/ThunderKhan/crm-vsph/actions/runs/46881377980) SUCCESS at 6710f87 (305 tests); maintainer authorized CRM-053.
+- [CRM-053](docs/tickets/CRM-053-contact-detail-release-review.md): IN_PROGRESS — [integrated release audit](docs/contact-detail-release-audit.md) recorded; explicit production preview marker check added; fresh CI, visual acceptance and separate review pending.
 
 No PR, merge or deployment.
 
