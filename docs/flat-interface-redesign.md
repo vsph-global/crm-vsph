@@ -1,6 +1,6 @@
 # Flat interface redesign — approved 2026-12-02
 
-Scope: organization dashboard and contact detail (not Accounts or Contacts listing). Account detail screenshot is the visual reference. Its middle canvas is RGB(248,250,252), #F8FAFC, matching existing bg-slate-50. Preserve shell navigation, page-specific scrolling, tables, controls, status treatments, all metric definitions, routes, API contracts and authorization. No global card override, backend, schema, new dependencies or production deploy.
+Scope: organization dashboard and contact detail (not Accounts or Contacts listing). Account detail screenshot is the visual reference. Its middle canvas is RGB(248,250,252), #F8FAFC, matching the reference bg-slate-50. The scoped semantic token crm-flat-workspace encodes the exact hex rather than depending on Tailwind's OKLCH slate palette. Preserve shell navigation, page-specific scrolling, tables, controls, status treatments, all metric definitions, routes, API contracts and authorization. No global card override, backend, schema, new dependencies or production deploy.
 
 Use transparent, borderless content sections, shared slate-50 canvas, contact-style uppercase metric labels and clear values; align groups with restrained separators and maintain existing chart/record interactions. Reuse existing development-only populated fixtures; no production data. Existing table rules remain untouched. Apply scoped styles to dashboard and contact workspace, not dialogs, menus or list pages.
 

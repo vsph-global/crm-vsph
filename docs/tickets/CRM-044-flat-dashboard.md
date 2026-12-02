@@ -22,7 +22,7 @@ Backend, API, permissions, data models, other modules, table changes, deployment
 
 ## Acceptance criteria
 
-- [ ] Dashboard shell uses slate-50
+- [ ] Dashboard shell uses the exact #F8FAFC scoped canvas token
 - [ ] All KPI and dashboard content panels flat; interactions preserved
 - [ ] Populated/empty/restricted states and responsive browser checks pass
 
@@ -33,7 +33,7 @@ Node 22, frontend locked install, build, scoped lint, relevant existing and new 
 ## Evidence and review
 
 - Baseline: 15fbb1e8562bfb50cdd063871a41991cb389b747
-- Source changes and browser assertions authored; local GitHub DNS resolution failed. Build, lint, unit, browser and actual visual checks NOT RUN.
+- Source changes and browser assertions authored; exact screenshot color sampled and encoded as a dedicated theme token. Remote compare confirmed scoped frontend presentation, test and documentation changes only; local GitHub DNS resolution failed. Build, lint, unit, browser and actual visual checks NOT RUN.
 - Independent review: Pending
 - Integration: Pending
 

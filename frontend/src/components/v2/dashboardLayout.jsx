@@ -16,8 +16,8 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
 
   return (
     <div className={contactId
-      ? "crm-flat-canvas flex min-h-dvh w-full flex-col bg-slate-50 font-sans"
-      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-slate-50 font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
+      ? "crm-flat-canvas flex min-h-dvh w-full flex-col bg-crm-flat-workspace font-sans"
+      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
       <Navbar onPreviewExit={onPreviewExit} />
       {previewBanner}
       <main className={contactId ? "flex-1 min-w-0" : compactDashboard ? "db-shell-main flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : "flex-1 min-h-0 overflow-y-auto"}>
