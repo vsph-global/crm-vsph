@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Phone, Presentation, ListChecks, Briefcase, ArrowUpRight, ArrowDownRight, RefreshCw, Check, Clock, AlertCircle, UserPlus, ChevronRight, Flag, CalendarClock, Undo2 } from 'lucide-react';
 import { OutreachChart, PipelineChart } from './DashboardCharts.jsx';
 import { STAGES } from './dashboardStages.js';
-import { dashboardPeriod, filterDashboardTasks, smoothLine, sparklinePoints, dashboardWelcome, DASHBOARD_METRIC_MODULES, allowedDashboardMetrics, resolveDashboardMetric } from './dashboardModel.js';
+import { dashboardPeriod, dashboardTaskWindow, smoothLine, sparklinePoints, dashboardWelcome, DASHBOARD_METRIC_MODULES, allowedDashboardMetrics, resolveDashboardMetric } from './dashboardModel.js';
 import { useChangeMotion } from './useChangeMotion.js';
 import { CustomRange, DailyCallTarget, QuickActions } from './DashboardExtras.jsx';
 import './dashboard.css';
@@ -53,8 +53,11 @@ function MetricCard({metric,definition,days,group,rangeKey,onInspect}) {
     <div className="db-kpi-bottom">{change===null?<span className="db-muted">{metric?'No prior baseline':'Access restricted'}</span>:<><span className={'db-trend '+(change<0?'db-negative':change>0?'db-positive':'')}>{change!==0&&<Trend size={12} aria-hidden="true"/>}{change>0?'+':''}{change.toFixed(1)}%</span><span className="db-muted">vs. prior {days} days</span></>}</div>
   </div>;
 }
-function WorkQueue({tasks,filter,setFilter,onComplete,onUndo,filterRef,editable,onInspect,live=false}) {
-  const visible=tasks&&filterDashboardTasks(tasks,filter);
+const QUEUE_PAGE_SIZE=5;
+function WorkQueue({tasks,filter,setFilter,limit,setLimit,onComplete,onUndo,filterRef,editable,onInspect,onOpenModule,live=false}) {
+  const window=dashboardTaskWindow(tasks,filter,limit);
+  const visible=window?.rows;
+  const matching=window?.total??0;
   const [announcement,setAnnouncement]=useState('');
   const [lastCompleted,setLastCompleted]=useState(null);
   const [pending,setPending]=useState(false);
@@ -62,15 +65,17 @@ function WorkQueue({tasks,filter,setFilter,onComplete,onUndo,filterRef,editable,
   const completed=tasks?.filter(t=>t.done).length??0;
   const undoTask=tasks?.find(t=>t.id===lastCompleted&&t.done);
   async function toggle(task){
+    const nextTasks=tasks.map(item=>item.id===task.id?{...item,done:!item.done}:item);
+    const willRemain=dashboardTaskWindow(nextTasks,filter,limit).rows.some(item=>item.id===task.id);
     if(!live){
-      if(filter!=='All')filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();
+      if(filter!=='All'||!willRemain)filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();
       if(task.done){onUndo(task.id);setLastCompleted(null);setAnnouncement('Completion undone: '+task.title);}
       else{onComplete(task.id);setLastCompleted(task.id);setAnnouncement('Task completed: '+task.title);}
       return;
     }
     if(pendingRef.current)return;
     pendingRef.current=true;setPending(true);
-    if(filter!=='All')filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();
+    if(filter!=='All'||!willRemain)filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();
     try{
       const result=await (task.done?onUndo(task.id):onComplete(task.id));
       if(result===false)return;
@@ -78,9 +83,9 @@ function WorkQueue({tasks,filter,setFilter,onComplete,onUndo,filterRef,editable,
       setAnnouncement((task.done?(live?'Task reopened: ':'Completion undone: '):'Task completed: ')+task.title);
     }finally{pendingRef.current=false;setPending(false);}
   }
-  return <Panel className="db-work-panel" title="Today's work queue" description="Follow-ups and tasks requiring action" action={tasks&&<div className="db-queue-progress"><span>{completed} of {tasks.length} done</span><progress aria-label="Work queue completion" max={tasks.length||1} value={completed}/></div>}>
+  return <Panel className="db-work-panel" title="Current work queue" description="Due or high-priority work, plus tasks completed today" action={tasks&&<div className="db-queue-progress"><span>{completed} of {tasks.length} done</span><progress aria-label="Work queue completion" max={tasks.length||1} value={completed}/></div>}>
     {tasks===null?<Unavailable/>:<>
-      <div className="db-queue-toolbar"><SelectionControl options={FILTERS} value={filter} onChange={setFilter} label="Task filter" className="db-filters" controlRef={filterRef}/><span className="db-count">{tasks.length-completed} open</span></div>
+      <div className="db-queue-toolbar"><SelectionControl options={FILTERS} value={filter} onChange={setFilter} label="Task filter" className="db-filters" controlRef={filterRef}/><span className="db-count">{tasks.length-completed} open in queue</span></div>
       <span className="sr-only" role="status">{announcement}</span>
       {visible.length===0?<div className="db-empty db-queue-empty"><Check size={22} aria-hidden="true"/><p>{filter==='Overdue'?'No overdue tasks — you’re caught up.':filter==='High priority'?'No high-priority tasks.':filter==='Completed'?'No completed tasks yet.':'No tasks scheduled.'}</p>{filter!=='All'&&<button type="button" className="db-text-button" onClick={()=>{setFilter('All');filterRef.current?.querySelector('button')?.focus();}}>Show all tasks</button>}</div>:
         <ul className="db-task-list">{visible.map(task=><li className="db-task-row" data-completed={task.done} key={task.id}>
@@ -89,6 +94,13 @@ function WorkQueue({tasks,filter,setFilter,onComplete,onUndo,filterRef,editable,
           <span className={'db-due '+(task.overdue&&!task.done?'db-overdue':'')}>{task.due}</span>
           <span className={'db-priority '+(task.done?'db-done':task.priority==='High'?'db-high':'')}>{task.done?'Completed':task.priority}</span>
         </li>)}</ul>}
+      <div className="db-queue-footer">
+        <span className="db-count" role="status">Showing {visible.length} of {matching} tasks</span>
+        <div className="db-queue-footer-actions">
+          {matching>QUEUE_PAGE_SIZE&&<button type="button" className="db-text-button" aria-expanded={limit>QUEUE_PAGE_SIZE} onClick={()=>setLimit(visible.length<matching?limit+QUEUE_PAGE_SIZE:QUEUE_PAGE_SIZE)}>{visible.length<matching?'Show more tasks ('+Math.min(QUEUE_PAGE_SIZE,matching-visible.length)+')':'Show fewer tasks'}</button>}
+          <button type="button" className="db-text-button" onClick={onOpenModule}>Open Tasks <ChevronRight size={14} aria-hidden="true"/></button>
+        </div>
+      </div>
       {undoTask&&<div className="db-undo"><span><Check size={15} aria-hidden="true"/> Task completed</span><button type="button" disabled={pending||undoTask.editable===false} onClick={()=>{filterRef.current?.querySelector('button[aria-pressed="true"]')?.focus();void toggle(undoTask);}}><Undo2 size={14} aria-hidden="true"/> {live?'Reopen':'Undo'}</button></div>}
     </>}
   </Panel>;
@@ -101,7 +113,7 @@ function Attention({data,onFilter}) {
     {count:overdue,title:'Overdue tasks',detail:'Past their due date',filter:'Overdue',icon:Clock,tone:'danger'},
     {count:high,title:'High-priority tasks',detail:'Open urgent work',filter:'High priority',icon:Flag,tone:'warning'},
   ];
-  return <Panel title="Needs attention" description="Open items requiring action">
+  return <Panel className="db-attention-panel" title="Needs attention" description="Current work · Counts may overlap">
     {data.tasks===null&&data.opportunities===null?<Unavailable/>:<div className="db-attention">
       {rows.map(({count,title,detail,filter,icon:Icon,tone})=><button type="button" key={title} className="db-attention-row" onClick={()=>onFilter(filter)}><span className="db-alert-icon" data-tone={count?tone:'neutral'}><Icon size={16} aria-hidden="true"/></span><span><strong>{title}</strong><small>{detail}</small></span><b>{count}</b><ChevronRight size={15} aria-hidden="true"/></button>)}
       {data.opportunities!==null&&<div className="db-attention-row"><span className="db-alert-icon" data-tone={urgent?'warning':'neutral'}><CalendarClock size={16} aria-hidden="true"/></span><span><strong>Upcoming deadlines</strong><small>Opportunities closing soon</small></span><b>{urgent}</b></div>}
@@ -132,7 +144,9 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
   if(invalidRange)setRange({days:7,endDate:undefined});
   const {days,endDate}=invalidRange?{days:7,endDate:undefined}:range;
   const rangeKey=days+':'+(endDate||'latest');
-  const [filter,setFilter]=useState('All');
+  const [filter,setQueueFilter]=useState('All');
+  const [limit,setLimit]=useState(QUEUE_PAGE_SIZE);
+  function setFilter(next){setQueueFilter(next);setLimit(QUEUE_PAGE_SIZE);}
   const [selected,setSelected]=useState(null);
   const [requestedMetric,setRequestedMetric]=useState('calls');
   const metricKey=resolveDashboardMetric(requestedMetric,access);
@@ -163,6 +177,7 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
       </div>
     </header>
     {status==='loading'?<Skeleton/>:status==='error'?<div className="db-panel db-error" role="alert"><AlertCircle size={28}/><h2>Dashboard unavailable</h2><p>{errorMessage||'We could not load the dashboard. Try refreshing.'}</p><button type="button" className="db-refresh" onClick={onRefresh}>Try again</button></div>:<>
+      <Attention data={data} onFilter={next=>{setFilter(next);const target=Array.from(filterRef.current?.querySelectorAll('button')||[]).find(button=>button.textContent===next);target?.focus();}}/>
       <div className="db-report-toolbar">
         <div><h2>Reporting period</h2><p>Applies to KPIs and performance overview{endDate?' · '+period.current[0].date+' to '+endDate:''}</p></div>
         <div className="db-report-controls"><SelectionControl options={PERIODS} value={endDate?null:days} onChange={next=>setRange({days:next,endDate:undefined})} label="Activity date range" className="db-period" format={day=>day+'D'}/><CustomRange daily={data.daily} period={period} onApply={setRange}/></div>
@@ -173,10 +188,9 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
       <div className="db-grid">
         <Panel title="Performance overview" className="db-performance-panel" description={chartMetric?chartMetric.label+' · '+days+' days ending '+reportEnd:'Selected reporting period'} action={chartMetric&&<select className="db-performance-select" aria-label="Performance metric" value={metricKey} onChange={event=>setRequestedMetric(event.target.value)}>{METRICS.filter(metric=>metricOptions.includes(metric.key)).map(metric=><option key={metric.key} value={metric.key}>{metric.label}</option>)}</select>}>{chartMetric?<OutreachChart metricLabel={chartMetric.label} unit={chartMetric.unit} series={period.seriesByMetric[metricKey]} days={days} rangeKey={rangeKey+':'+metricKey} group={period.group}/>:<Unavailable/>}</Panel>
         <Panel title="Opportunity pipeline" description="Current open opportunities by stage">{data.pipeline===null?<Unavailable/>:<PipelineChart pipeline={data.pipeline} selected={selected} onSelect={setSelected}/>}</Panel>
-        </div><div className="db-work-grid"><div className="db-main-stack"><WorkQueue tasks={data.tasks} filter={filter} setFilter={setFilter} onComplete={onComplete} onUndo={onUndo} filterRef={filterRef} editable={access.TASKS.edit} live={live} onInspect={task=>onNavigate({module:'TASKS',id:task.id})}/>
+        </div><div className="db-work-grid"><div className="db-main-stack"><WorkQueue tasks={data.tasks} filter={filter} setFilter={setFilter} limit={limit} setLimit={setLimit} onOpenModule={()=>onNavigate({module:'TASKS'})} onComplete={onComplete} onUndo={onUndo} filterRef={filterRef} editable={access.TASKS.edit} live={live} onInspect={task=>onNavigate({module:'TASKS',id:task.id})}/>
         <Opportunities items={data.opportunities} selected={selected} onSelect={setSelected} onInspect={opportunity=>onNavigate({module:'OPPORTUNITIES',id:opportunity.id})}/>
         </div><div className="db-side-stack">
-        <Attention data={data} onFilter={next=>{setFilter(next);const target=Array.from(filterRef.current?.querySelectorAll('button')||[]).find(button=>button.textContent===next);target?.focus();}}/>
         <RecentActivity items={data.activity} onInspect={item=>onNavigate({module:item.type==='task'?'TASKS':item.type==='opportunity'?'OPPORTUNITIES':'CONTACTS',id:item.recordId,event:item})}/>
       </div></div>
     </>}

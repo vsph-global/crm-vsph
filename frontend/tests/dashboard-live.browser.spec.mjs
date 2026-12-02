@@ -110,3 +110,28 @@ test('live performance explorer switches metrics locally and drops selection whe
   await expect(page.locator('.db-chart-body')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Performance overview'})).toBeVisible();
 });
+
+test('live queue uses authorized priority ordering and disclosure without another overview request',async({page})=>{
+  const sample={...makeDashboardFixture('bde','large-queue'),userName:'Live Tester',access:dashboardAccess(()=>true,()=>false,()=>false),target:null};
+  const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':'authorization,content-type'};
+  let requests=0;
+  await page.addInitScript(()=>{localStorage.setItem('vsph_auth_token','mock-token');localStorage.setItem('vsph_user_role','SALES');localStorage.setItem('vsph_user_name','Live Tester');});
+  await page.route('**/api/**',route=>route.fulfill({status:404,json:{success:false,message:'Unmocked API route'},headers}));
+  await page.route('**/api/dashboard/overview',route=>{
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    requests++;
+    return route.fulfill({json:{success:true,data:sample},headers});
+  });
+  await page.goto('/v2/dashboard');
+  const queue=page.locator('.db-work-panel');
+  await expect(queue.locator('.db-task-row')).toHaveCount(5);
+  const initial=requests;
+  await page.getByRole('button',{name:/Overdue tasks/}).click();
+  await expect(queue.locator('.db-task-row')).toHaveCount(2);
+  await expect(queue.getByRole('button',{name:'Overdue',exact:true})).toBeFocused();
+  await expect(queue.getByRole('checkbox').first()).toBeDisabled();
+  await queue.getByRole('button',{name:'All',exact:true}).click();
+  await queue.getByRole('button',{name:/Show more tasks/}).click();
+  await expect(queue.locator('.db-task-row')).toHaveCount(10);
+  expect(requests).toBe(initial);
+});

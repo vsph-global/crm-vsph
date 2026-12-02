@@ -21,6 +21,15 @@ export function dashboardPeriod(daily,days,endDate) {
 export function filterDashboardTasks(tasks,filter) {
   return tasks.filter(t=>filter==="All"|| (filter==="Completed"?t.done:!t.done&&(filter==="Overdue"&&t.overdue||filter==="High priority"&&t.priority==="High")));
 }
+export function prioritizeDashboardTasks(tasks) {
+  const priority=task=>task.done?3:task.overdue?0:task.priority==="High"?1:2;
+  return [...tasks].sort((a,b)=>priority(a)-priority(b));
+}
+export function dashboardTaskWindow(tasks,filter,limit=5) {
+  if(tasks===null)return null;
+  const matching=prioritizeDashboardTasks(filterDashboardTasks(tasks,filter));
+  return {rows:matching.slice(0,limit),total:matching.length};
+}
 export function completeDashboardTask(data,id,occurredAt=data.activityClock) {
   if(!data.tasks?.some(t=>t.id===id&&!t.done))return data;
   const task=data.tasks.find(t=>t.id===id);

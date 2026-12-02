@@ -65,7 +65,7 @@ function PreviewContent({role,scenario}) {
 }
 function makeRouter(){
   const options=new URLSearchParams(window.location.search);
-  const scenario=['empty','restricted','read-only','loading','error'].includes(options.get('scenario'))?options.get('scenario'):'populated';
+  const scenario=['empty','restricted','read-only','loading','error','large-queue'].includes(options.get('scenario'))?options.get('scenario'):'populated';
   const restricted=scenario==='restricted';
   const readOnly=scenario==='read-only';
   const role=options.get('role')==='admin'&&!restricted&&!readOnly?'admin':'bde';

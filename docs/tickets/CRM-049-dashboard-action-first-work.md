@@ -1,10 +1,10 @@
 # CRM-049 — Action-first dashboard work queue
 
-- Status: READY
+- Status: IN_REVIEW
 - Feature/spec: [dashboard-enhancement.md](../dashboard-enhancement.md)
 - Blocked by: None — scope approved; sequential execution after CRM-048 verification
-- Owner/session: Unassigned
-- Branch/base revision: proposed `feat/flat-interface-redesign` / `91505f0d832d8672a4b81a6a9299d3aff242091d`
+- Owner/session: ChatGPT
+- Branch/base revision: `feat/flat-interface-redesign` / `a979b06c3b90dea3222e1b35b87b3159113c367c`
 - Risk: Standard
 
 ## Objective
@@ -40,13 +40,13 @@ Use existing synthetic dev previews, model tests, mocked authenticated dashboard
 ## Evidence and review
 
 - Baseline: 91505f0d832d8672a4b81a6a9299d3aff242091d (planning audit only)
-- Checks: NOT RUN — documentation planning only
-- Acceptance evidence: Pending
+- Checks: NOT RUN locally — Node 22.16.0 available, fresh git ls-remote failed DNS. Model/preview/live assertions authored before source edits; actual red/green unavailable. Branch CI and visual review pending.
+- Acceptance evidence: source authored, criteria unchecked pending CI. Stable bucket sorting and 5-row incremental disclosure; overlapping attention counts moved above reporting; generic Tasks link; long synthetic queue case; focus fallback when completion leaves visible rows.
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
 
-- Remaining work/blockers: Scope approved; verify named prerequisites and current branch before claiming.
-- Next authorized action: Claim when READY and preceding verification is recorded.
+- Remaining work/blockers: CRM-048 CI verified; current CRM-049 branch CI, visual acceptance and independent review pending.
+- Next authorized action: Inspect populated/large-queue previews and verify exact branch CI before CRM-050.
 - Updated: 2026-12-02

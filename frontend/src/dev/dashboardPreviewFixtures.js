@@ -11,6 +11,15 @@ export function makeDashboardFixture(role="bde",scenario="populated") {
     {id:"task-4",title:"Review prospect requirements",account:"Cedar Analytics",due:"Today, 4:30 PM",priority:"Normal",overdue:false,done:false},
     {id:"task-5",title:"Share capability deck",account:"Bluepeak Consulting",due:"Today, 5:00 PM",priority:"Low",overdue:false,done:false},
   ];
+  if(scenario==="large-queue")tasks.push(
+    {id:"task-6",title:"Prepare next-week proposal",account:"Northstar Technologies",due:"Tomorrow",priority:"High",overdue:false,done:false},
+    {id:"task-7",title:"Complete onboarding notes",account:"Cedar Analytics",due:"Yesterday",priority:"Normal",overdue:true,done:false},
+    {id:"task-8",title:"Review unassigned deadline",account:"Oakline Systems",due:"No due date",priority:"High",overdue:false,done:false},
+    {id:"task-9",title:"Confirm priority renewal",account:"Bluepeak Consulting",due:"Today",priority:"High",overdue:false,done:false},
+    {id:"task-10",title:"Review meeting notes",account:"Meridian Hospitality",due:"Today",priority:"Normal",overdue:false,done:false},
+    {id:"task-11",title:"Send follow-up summary",account:"Northstar Technologies",due:"Today",priority:"Normal",overdue:false,done:false},
+    {id:"task-12",title:"Archive completed checklist",account:"Cedar Analytics",due:"Today",priority:"Normal",overdue:false,done:true}
+  );
   const pipeline=empty?[]:[{stage:"PITCH_DONE",count:12*factor},{stage:"FOLLOW_UP",count:8*factor},{stage:"CONTRACT_OUT",count:4*factor}];
   const opportunities=empty?[]:[
     {id:"opp-1",title:"Digital transformation advisory",account:"Meridian Hospitality",stage:"CONTRACT_OUT",close:"Dec 2",closeDate:"2026-12-02",urgent:true},

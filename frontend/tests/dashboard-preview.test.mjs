@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDashboardFixture } from "../src/dev/dashboardPreviewFixtures.js";
 import { applyPreviewAction } from "../src/dev/dashboardPreviewActions.js";
-import { dashboardPeriod, allowedDashboardMetrics, resolveDashboardMetric, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome, validateDashboardRange, dashboardAccess, allowedDashboardActions, dashboardTarget } from "../src/components/dashboard/dashboardModel.js";
+import { dashboardPeriod, allowedDashboardMetrics, resolveDashboardMetric, filterDashboardTasks, prioritizeDashboardTasks, dashboardTaskWindow, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome, validateDashboardRange, dashboardAccess, allowedDashboardActions, dashboardTarget } from "../src/components/dashboard/dashboardModel.js";
 
 test("each period reconciles plotted totals and previous period",()=>{
   for(const role of ["bde","admin"])for(const days of [7,30,90]){
@@ -151,4 +151,28 @@ test("performance metric selection falls back deterministically and never select
   assert.equal(resolveDashboardMetric("unknown",access),"pitches");
   assert.equal(resolveDashboardMetric("completed",dashboardAccess(()=>false,()=>false,()=>false)),null);
   assert.equal(resolveDashboardMetric("calls",dashboardAccess(()=>true,()=>false,()=>false)),"calls");
+});
+
+test("current work priority is stable, immutable, and does not parse display dates",()=>{
+  const tasks=makeDashboardFixture("bde","large-queue").tasks;
+  const original=structuredClone(tasks);
+  const order=prioritizeDashboardTasks(tasks);
+  const bucket=t=>t.done?3:t.overdue?0:t.priority==="High"?1:2;
+  assert.deepEqual(order.map(bucket),order.map(bucket).sort((a,b)=>a-b));
+  for(let b=0;b<4;b++)assert.deepEqual(order.filter(t=>bucket(t)===b),tasks.filter(t=>bucket(t)===b));
+  assert.deepEqual(tasks,original);
+  assert.ok(order.some(t=>t.priority==="High"&&t.due==="No due date"));
+  assert.ok(order.some(t=>t.priority==="High"&&t.due==="Tomorrow"));
+});
+test("queue window bounds visible rows after filtering and preserves exact counts",()=>{
+  const tasks=makeDashboardFixture("bde","large-queue").tasks;
+  for(const filter of ["All","Overdue","High priority","Completed"]){
+    const expected=prioritizeDashboardTasks(filterDashboardTasks(tasks,filter));
+    const first=dashboardTaskWindow(tasks,filter,5);
+    assert.deepEqual(first.rows,expected.slice(0,5));
+    assert.equal(first.total,expected.length);
+    assert.equal(dashboardTaskWindow(tasks,filter,Infinity).rows.length,expected.length);
+  }
+  assert.deepEqual(dashboardTaskWindow([],"All",5),{rows:[],total:0});
+  assert.equal(dashboardTaskWindow(null,"All",5),null);
 });

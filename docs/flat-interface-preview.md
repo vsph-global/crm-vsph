@@ -33,3 +33,6 @@ The maintainer accepted both previews. See [release audit](flat-interface-releas
 
 ## CRM-048 — Performance explorer
 Same dashboard preview routes. Select Performance metric in the Performance overview heading; use 7D/30D/90D/custom, inspect point readouts and Chart data. Default calls retained. Restricted scenario exposes only Calls logged; empty scenario displays true zero. Admin/employee fixtures and mocked authenticated view use shared components. No new backend contract or dependencies. CI/visual verification pending.
+
+## CRM-049 — Current work queue
+Use http://localhost:5173/dev/dashboard-preview?scenario=large-queue&role=admin for twelve synthetic records, including overlapping overdue/high priority, future/no-date high priority and a completed record. Attention appears above reporting. Select attention filters, reveal five more tasks at a time, collapse, test completion/undo and Open Tasks. Existing restricted/read-only/empty scenarios remain. CI and visual verification pending.
