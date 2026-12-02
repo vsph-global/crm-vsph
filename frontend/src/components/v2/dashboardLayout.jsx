@@ -8,22 +8,24 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
   const contactId = /^\/v2\/contacts\/([^/]+)\/?$/.exec(location.pathname)?.[1] ||
     (location.pathname === '/v2/contacts' ? new URLSearchParams(location.search).get('contact_id') : null);
 
+  const flatAccountDetail = location.pathname === '/v2/accounts' && !!new URLSearchParams(location.search).get('account_id');
+
   // A contact workspace is a document, not a fixed-height nested scrolling panel.
   // Keep the existing shell contract for unrelated CRM routes.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-  }, [contactId, compactDashboard]);
+  }, [contactId, compactDashboard, flatAccountDetail]);
 
   return (
     <div className={contactId
       ? "crm-flat-canvas flex min-h-dvh w-full flex-col bg-crm-flat-workspace font-sans"
-      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
+      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : flatAccountDetail ? "crm-flat-account-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
       <Navbar onPreviewExit={onPreviewExit} />
       {previewBanner}
-      <main className={contactId ? "flex-1 min-w-0" : compactDashboard ? "db-shell-main flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : "flex-1 min-h-0 overflow-y-auto"}>
+      <main className={contactId ? "flex-1 min-w-0" : compactDashboard ? "db-shell-main flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : flatAccountDetail ? "flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : "flex-1 min-h-0 overflow-y-auto"}>
         <div className={contactId
           ? "mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-7 py-4 pb-8"
-          : compactDashboard ? "min-w-0 px-4 sm:px-6 lg:px-8 py-4 sm:py-5" : "px-6 sm:px-8 lg:px-12 py-6"}>
+          : compactDashboard ? "min-w-0 px-4 sm:px-6 lg:px-8 py-4 sm:py-5" : flatAccountDetail ? "mx-auto w-full min-w-0 max-w-[1600px] px-4 sm:px-6 lg:px-7 py-4 pb-8" : "px-6 sm:px-8 lg:px-12 py-6"}>
           <Outlet />
         </div>
       </main>

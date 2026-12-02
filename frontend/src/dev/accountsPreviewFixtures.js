@@ -7,7 +7,7 @@ const owner={user_id:"preview-account-owner",user_name:"Demo User",user_email:"d
 const otherOwner={user_id:"preview-account-other",user_name:"Maya Rao",user_email:"maya@example.invalid"};
 const clone=value=>JSON.parse(JSON.stringify(value));
 export const ACCOUNT_PREVIEW_SESSION={vsph_user_id:owner.user_id,vsph_user_name:owner.user_name,vsph_user_email:owner.user_email,vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createAccountsPreviewStore({empty=false,failFirst=false,relationshipAccess="all",failDeleteId=""}={}){
+export function createAccountsPreviewStore({empty=false,failFirst=false,relationshipAccess="all",failDeleteId="",populatedDetail=false}={}){
   let failed=failFirst;
   let records=empty?[]:companies.map((name,index)=>({
     account_id:"preview-account-"+(index+1),account_code:"ACC-"+String(index+1).padStart(6,"0"),account_name:name,
@@ -19,6 +19,16 @@ export function createAccountsPreviewStore({empty=false,failFirst=false,relation
     account_created_at:new Date(Date.UTC(2026,10,28-index,12)).toISOString(),account_updated_at:new Date(Date.UTC(2026,10,28-index,12)).toISOString(),
     account_billing_address:[],account_shipping_address:[],account_contacts:[],account_children:[],opportunities:[]
   }));
+  if(populatedDetail&&records.length){
+    const first=records[0];
+    Object.assign(first,{account_website:"apex.example.invalid",account_phone:"+91 00000 00000",account_employees_size:120,
+      account_billing_address:[{billing_street:"12 Example Avenue",billing_city:"Bengaluru",billing_state:"Karnataka",billing_zip:"560001",billing_country:"India"}],
+      account_shipping_address:[{shipping_street:"24 Example Road",shipping_city:"Bengaluru",shipping_state:"Karnataka",shipping_zip:"560002",shipping_country:"India"}],
+      account_contacts:[{contact_id:"preview-account-contact-1",contact_firstname:"Riya",contact_lastname:"Sen",contact_designation:"Operations Lead",contact_professional_email:"riya@example.invalid",contact_status:"ACTIVE"}],
+      opportunities:[{opportunity_id:"preview-account-opportunity-1",opportunity_name:"Platform modernization",opportunity_stage:"FOLLOW_UP",opportunity_close_date:"2026-12-15"}],
+      account_children:[{account_id:records[1].account_id,account_name:records[1].account_name,account_code:records[1].account_code,account_account_status:records[1].account_account_status}]
+    });
+  }
   const ok=data=>({success:true,data:clone(data)});
   async function request(method,endpoint,body){
     const url=new URL(endpoint,"https://preview.invalid");
@@ -49,6 +59,9 @@ export function createAccountsPreviewStore({empty=false,failFirst=false,relation
     }
     if(method==="GET"&&url.pathname==="/api/accounts/types")return ok(["Customer","Prospect","Partner","Reseller","Distributor","Competitor"]);
     if(method==="GET"&&url.pathname==="/api/search")return ok([]);
+    if(populatedDetail&&method==="GET"&&url.pathname==="/api/activity"&&url.searchParams.get("entity")==="account"&&url.searchParams.get("id")==="preview-account-1"&&records.some(row=>row.account_id==="preview-account-1")){
+      return ok(relationshipAccess==="none"?[]:[{id:"preview-account-call-1",type:"call",title:"Discovery call",description:"Discussed requirements for platform modernization.",contact:"Riya Sen",user:owner.user_name,created_at:"2026-11-30T09:00:00Z"}]);
+    }
     const id=/^\/api\/accounts\/([^/]+)$/.exec(url.pathname)?.[1];
     if(id&&method==="GET"){
       const row=records.find(item=>item.account_id===id);if(!row)throw Error("Account not found");

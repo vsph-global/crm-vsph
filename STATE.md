@@ -2,7 +2,11 @@
 
 Last updated: 2026-12-02
 
-## Flat interface redesign (approved 2026-12-02)
+## Account Detail flat interface follow-up (approved 2026-12-02)
+
+Branch `fix/flat-account-detail`, base `c574a8f`; original flat milestone squash-merged via [PR #22](https://github.com/vsph-global/crm-vsph/pull/22). [Account Detail preview and acceptance checklist](docs/accounts-list-preview.md#flat-account-detail-follow-up). Focused follow-up: reuse exact canvas, remove enclosing account detail cards, preserve related tabs and actions. Source and responsive/permission regression assertions authored; CI and visual review pending. Existing release-review and security limitations of prior milestone are not waived. No merge/deployment authorized.
+
+## Flat interface redesign (approved 2026-12-02; integrated via PR #22)
 
 Branch `feat/flat-interface-redesign`, base `15fbb1e`. [Specification](docs/flat-interface-redesign.md).
 

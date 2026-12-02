@@ -10,7 +10,7 @@ import { ACCOUNT_PREVIEW_SESSION, createAccountsPreviewStore } from "./accountsP
 const options=new URLSearchParams(window.location.search);
 const clean=options.get("clean")==="1";
 const relationshipAccess=options.get("relationships")||"all";
-const store=createAccountsPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",relationshipAccess,failDeleteId:options.get("failDelete")==="1"?"preview-account-2":""});
+const store=createAccountsPreviewStore({populatedDetail:options.get("detail")==="full",empty:options.get("empty")==="1",failFirst:options.get("error")==="1",relationshipAccess,failDeleteId:options.get("failDelete")==="1"?"preview-account-2":""});
 const restricted=relationshipAccess==="none"||relationshipAccess==="contacts";
 const grants={ACCOUNTS:["VIEW"],...(relationshipAccess==="contacts"?{CONTACTS:["VIEW"]}:{})};
 configurePreviewIdentity(restricted?{...ACCOUNT_PREVIEW_SESSION,vsph_user_role:"SALES",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(Object.keys(grants)),vsph_user_actions:JSON.stringify(grants)}:ACCOUNT_PREVIEW_SESSION);
