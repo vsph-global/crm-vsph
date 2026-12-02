@@ -1890,7 +1890,7 @@ for (const width of [360,768,1440,1920]) test('flat contact detail geometry and 
     expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     const switcher=root.getByRole('group',{name:'Contact workspace views'});
-    const activity=switcher.getByRole('button',{name:'Activity',exact:true});
+    const activity=switcher.getByRole('button',{name:'Activity history',exact:true});
     await activity.focus();
     await expect(activity).toBeFocused();
     await expect(activity).toHaveCSS('outline-style','solid');
