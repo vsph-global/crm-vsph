@@ -11,7 +11,7 @@ Branch `feat/flat-interface-redesign`, base `15fbb1e`. [Specification](docs/flat
 | [CRM-044](docs/tickets/CRM-044-flat-dashboard.md) | IN_REVIEW | Maintainer visual acceptance; CI SUCCESS; release review pending |
 | [CRM-045](docs/tickets/CRM-045-flat-contact-detail.md) | IN_REVIEW | Maintainer visual acceptance; CI SUCCESS; release review pending |
 | [CRM-046](docs/tickets/CRM-046-flat-responsive-qa.md) | IN_REVIEW | Responsive and keyboard CI SUCCESS; independent review pending |
-| [CRM-047](docs/tickets/CRM-047-flat-release-review.md) | IN_REVIEW | [Release audit](docs/flat-interface-release-audit.md); independent review pending |
+| [CRM-047](docs/tickets/CRM-047-flat-release-review.md) | BLOCKED | CRM-048–050 verification; refresh [release audit](docs/flat-interface-release-audit.md) |
 
 Fork/upstream main match; CRM-043 remains reserved. Local GitHub DNS blocked; connector-only implementation. Exact sampled canvas token #F8FAFC; source diff checked; maintainer accepted both previews on 2026-12-02. CI [46834269805](https://github.com/ThunderKhan/crm-vsph/actions/runs/46834269805) SUCCESS on 6c01461 (frontend and backend); responsive and keyboard gates satisfied. Integrated source audit complete. Separate reviewer unavailable; release review and integration pending. Documentation-only handoff; check fresh branch CI before release. No production changes.
 
