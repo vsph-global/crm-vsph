@@ -1,9 +1,9 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink, Building2 } from "lucide-react";
 import { CopyGlyph, Tooltip } from "./ContactMotion";
 import { useCopyFeedback } from "./useCopyFeedback.js";
 import { Link } from "react-router-dom";
-import { emailLink, phoneLink, safeWebLink, humanize, present, formatDate } from "./contactWorkspaceUtils.js";
+import { emailLink, phoneLink, safeWebLink, humanize, present, formatDate, contactName } from "./contactWorkspaceUtils.js";
 
 export function Expandable({ open, id, children, className = "" }) {
   const inner = useRef(null);
@@ -42,50 +42,45 @@ function Property({ label, value, href, to, copy = false, fallback = "Not provid
   </div>;
 }
 
-function PropertyGroup({ title, children }) {
-  const [open, setOpen] = useState(false);
+function PropertyGroup({ title, children, defaultOpen=false }) {
+  const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   return <section className="cw-property-group">
     <h3><button type="button" className="cw-disclosure" aria-expanded={open} aria-controls={id} onClick={() => setOpen(v => !v)}>
-      {title}<ChevronDown size={18} className="cw-chevron" aria-hidden="true" />
+      <ChevronDown size={14} className="cw-chevron" aria-hidden="true" />{title}
     </button></h3>
     <Expandable id={id} open={open}><dl className="cw-property-list cw-secondary-properties">{children}</dl></Expandable>
   </section>;
 }
 
-function ContactProperties({ contact: c, summary, historyLoading, historyError, canViewTasks, onEditRelationship }) {
-  const [allOpen,setAllOpen] = useState(false);
-  const allId = useId();
-  const phone = c.contact_mobile || c.contact_phone;
-  const email = c.contact_professional_email || c.contact_personal_email;
-  const billing = c.contact_account_billing_address?.[0] || {};
-  const shipping = c.contact_account_shipping_address?.[0] || {};
-  const fields = (entries) => entries.map(([label, value, options]) => <Property key={label} label={label} value={value} {...options}/>);
-  const address = (data, prefix) => fields([["Street", data[prefix+"_street"]], ["City", data[prefix+"_city"]], ["State / province", data[prefix+"_state"]], ["Postal code", data[prefix+"_zip"]], ["Country", data[prefix+"_country"]], ["Phone", data[prefix+"_phone"], {href:phoneLink(data[prefix+"_phone"])}]]);
-  return <aside className="cw-panel cw-properties" aria-labelledby="contact-properties-title">
-    <h2 id="contact-properties-title" className="cw-panel-heading">Contact details</h2>
-    {c.contact_call_status==="DNC"&&<p className="cw-contact-caution" role="status">Do not call — check the contact’s communication preferences before outreach.</p>}
-    <dl className="cw-property-list cw-summary-properties">
-      {fields([
-        ["Email", email, {href: emailLink(email), copy: true, singleLine: true}],
-        ["Phone", phone, {href: phoneLink(phone), copy: true, singleLine: true}],
-        ["Account", c.account?.account_name, {to: c.contact_account_fk ? `/v2/accounts?account_id=${encodeURIComponent(c.contact_account_fk)}` : null, fallback:"Not assigned"}],
-        ["Designation", c.contact_designation],
-        ["Role",c.contact_role],
-        ["Record status",humanize(c.contact_status)],
-        ["Relationship",humanize(c.contact_relationship_stage,"Not set")],
-        ["Call status",humanize(c.contact_call_status)],
-        ["Last logged interaction",summary?.lastInteraction?`${summary.lastInteraction.kind==="linkedin"?"LinkedIn":humanize(summary.lastInteraction.kind)} · ${formatDate(summary.lastInteraction.date)}`:null,{fallback:historyLoading?"Loading…":historyError?"Unavailable":"No interactions logged"}],
-        ...(canViewTasks?[["Next scheduled task",summary?.nextTask?`${summary.nextTask.task_subject || "Untitled task"} · ${formatDate(summary.nextTask.task_due_date)}`:null,{fallback:historyLoading?"Loading…":historyError?"Unavailable":"No scheduled task"}]]:[]),
-        ["Contact owner", c.contact_owner?.user_name, {fallback:"Not assigned"}],
-        ["Campaign", c.contact_campaign?.campaign_name, {fallback:"Not assigned"}],
-      ])}
-    </dl>
-    {onEditRelationship&&<div className="cw-relationship-action"><button type="button" className="cw-link" onClick={onEditRelationship}>Edit relationship</button></div>}
-    <div className="cw-details-footer"><button type="button" className="cw-details-toggle" aria-expanded={allOpen} aria-controls={allId} onClick={()=>setAllOpen(v=>!v)}>{allOpen ? "Hide additional contact details" : "View all contact details"}<ChevronRight size={18} className="cw-details-chevron" aria-hidden="true"/></button></div>
-    <div id={allId} className="cw-all-details" data-open={allOpen} inert={!allOpen} aria-hidden={!allOpen}><div className="cw-all-details-inner">
-    <PropertyGroup title="Professional information">
-      {fields([["Title",c.contact_title],["Department",c.contact_department],["Role",c.contact_role],["Reports to",c.contact_reportsto],["Industry",c.contact_industry?.industry_name],["Employee size",c.contact_employee_size],["Level",c.contact_level_field],["Segment",c.contact_segment],["Partner name",c.contact_partner_name],["Profile link",c.contact_profile_link,{href:safeWebLink(c.contact_profile_link),external:true}],["Navigator link",c.contact_navigator_link,{href:safeWebLink(c.contact_navigator_link),external:true}]])}
+const accountField=c=>["Account",c.account?.account_name,{to:c.contact_account_fk?"/v2/accounts?account_id="+encodeURIComponent(c.contact_account_fk):null,fallback:"Not assigned"}];
+const fields=entries=>entries.map(([label,value,options])=><Property key={label} label={label} value={value} {...options}/>);
+export function ContactHighlights({contact:c}){
+  const email=c.contact_professional_email||c.contact_personal_email;
+  const phone=c.contact_mobile||c.contact_phone;
+  return <dl className="contact-detail-highlights" aria-label="Contact highlights">{fields([
+    ["Email",email,{href:emailLink(email),copy:true}],["Phone",phone,{href:phoneLink(phone),copy:true}],accountField(c),["Designation",c.contact_designation],["Contact owner",c.contact_owner?.user_name,{fallback:"Not assigned"}]
+  ])}</dl>;
+}
+export function ContactContext({contact:c,summary,historyLoading,historyError,canViewTasks,onViewActivity,onEditRelationship}){
+  const fallback=empty=>historyLoading?"Loading…":historyError?"Unavailable":empty;
+  const last=!historyLoading&&!historyError?summary?.lastInteraction:null;
+  const next=!historyLoading&&!historyError?summary?.nextTask:null;
+  return <aside className="contact-detail-context" aria-label="Contact context">
+    <section><h2><Building2 size={14} aria-hidden="true"/> Related account</h2><dl>{fields([accountField(c)])}</dl></section>
+    <section><h2>Commercial context</h2><dl>{fields([["Relationship",humanize(c.contact_relationship_stage,"Not set")],["Campaign",c.contact_campaign?.campaign_name,{fallback:"Not assigned"}],["Project",c.contact_project?.project_name,{fallback:"Not assigned"}],["Call status",humanize(c.contact_call_status)]])}</dl>{onEditRelationship&&<button type="button" className="cw-link" onClick={onEditRelationship}>Edit relationship</button>}</section>
+    <section><h2>Recent activity</h2><dl>{fields([["Last logged interaction",last?`${last.kind==="linkedin"?"LinkedIn":humanize(last.kind)} · ${formatDate(last.date)}`:null,{fallback:fallback("No interactions logged")}]])}</dl><button type="button" className="cw-link" onClick={onViewActivity}>View activity</button></section>
+    {canViewTasks&&<section><h2>Next scheduled task</h2><dl>{fields([["Task",next?`${next.task_subject||"Untitled task"} · ${formatDate(next.task_due_date)}`:null,{fallback:fallback("No scheduled task")}]])}</dl></section>}
+  </aside>;
+}
+function ContactProperties({contact:c}){
+  const billing=c.contact_account_billing_address?.[0]||{};
+  const shipping=c.contact_account_shipping_address?.[0]||{};
+  const address=(data,prefix)=>fields([["Street",data[prefix+"_street"]],["City",data[prefix+"_city"]],["State / province",data[prefix+"_state"]],["Postal code",data[prefix+"_zip"]],["Country",data[prefix+"_country"]],["Phone",data[prefix+"_phone"],{href:phoneLink(data[prefix+"_phone"])}]]);
+  return <section className="cw-panel cw-properties contact-detail-properties" aria-label="Contact details">
+    <PropertyGroup title="Contact information" defaultOpen>{fields([["Contact name",contactName(c)],["Contact owner",c.contact_owner?.user_name,{fallback:"Not assigned"}],["Contact ID",c.contact_code],accountField(c),["Record status",humanize(c.contact_status)],["Relationship",humanize(c.contact_relationship_stage,"Not set")],["Professional email",c.contact_professional_email,{href:emailLink(c.contact_professional_email),copy:true}],["Mobile number",c.contact_mobile,{href:phoneLink(c.contact_mobile),copy:true}],["Personal email",c.contact_personal_email,{href:emailLink(c.contact_personal_email),copy:true}],["Primary phone",c.contact_phone,{href:phoneLink(c.contact_phone)}]])}</PropertyGroup>
+    <PropertyGroup title="Professional information" defaultOpen>
+      {fields([["Designation",c.contact_designation],["Title",c.contact_title],["Department",c.contact_department],["Role",c.contact_role],["Reports to",c.contact_reportsto],["Industry",c.contact_industry?.industry_name],["Employee size",c.contact_employee_size],["Level",c.contact_level_field],["Segment",c.contact_segment],["Partner name",c.contact_partner_name],["Profile link",c.contact_profile_link,{href:safeWebLink(c.contact_profile_link),external:true}],["Navigator link",c.contact_navigator_link,{href:safeWebLink(c.contact_navigator_link),external:true}]])}
     </PropertyGroup>
     <PropertyGroup title="Additional information">
       {fields([["Salutation",c.contact_salutation],["First name",c.contact_firstname],["Middle name",c.contact_middlename],["Last name",c.contact_lastname],["Suffix",c.contact_suffix],["TPID",c.contact_tpid],["Professional email",c.contact_professional_email,{href:emailLink(c.contact_professional_email),copy:true}],["Mobile number",c.contact_mobile,{href:phoneLink(c.contact_mobile),copy:true}],["Personal email",c.contact_personal_email,{href:emailLink(c.contact_personal_email),copy:true}],["Phone",c.contact_phone,{href:phoneLink(c.contact_phone)}],["Alternate number",c.contact_alternate_number,{href:phoneLink(c.contact_alternate_number)}],["Landline",c.contact_landline_number,{href:phoneLink(c.contact_landline_number)}],["Fax number",c.contact_fax_number],["Contact status",humanize(c.contact_status)],["Call status",humanize(c.contact_call_status)],["Email status",humanize(c.contact_email_status)],["Number status",humanize(c.contact_phone_status)]])}
@@ -101,8 +96,6 @@ function ContactProperties({ contact: c, summary, historyLoading, historyError, 
     <PropertyGroup title="Pickup and drop">
       {fields([["Pickup date",formatDate(c.contact_pickup_date,true)],["Drop date",formatDate(c.contact_drop_date,true)],["Pickup time",c.contact_pickup_time],["Drop time",c.contact_drop_time],["Pickup location",c.contact_pickup_location],["Drop location",c.contact_drop_location]])}
     </PropertyGroup>
-    </div></div>
-  </aside>;
+  </section>;
 }
-
 export default memo(ContactProperties);

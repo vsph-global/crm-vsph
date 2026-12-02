@@ -257,7 +257,7 @@ export default function Contacts() {
   }
   if(lookup&&!viewContactId)return <section className="cw-workspace p-6 text-vsph-navy">
     <button type="button" className="text-vsph-core-blue underline" onClick={()=>setViewContactId(null)}>Back to contacts</button>
-    {lookupError?<div role="alert" className="mt-4">{lookupError} <button type="button" className="underline ml-2" onClick={()=>{setResolution(null);setLookupAttempt(v=>v+1);}}>Retry</button></div>:<ContactSkeleton view={searchParams.get("contact_view")==="opportunities"?"opportunities":"activity"}/>}
+    {lookupError?<div role="alert" className="mt-4">{lookupError} <button type="button" className="underline ml-2" onClick={()=>{setResolution(null);setLookupAttempt(v=>v+1);}}>Retry</button></div>:<ContactSkeleton view={searchParams.get("contact_view")||"details"}/>}
   </section>;
   if (viewContactId) {
     const index = contactsData.findIndex(contact => contact.contact_id === viewContactId);

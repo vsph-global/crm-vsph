@@ -1,0 +1,7 @@
+# Contact detail preview
+
+Node 22, from fork branch feat/contact-detail-redesign: cd frontend; npm ci; npm run dev.
+
+http://localhost:5173/dev/contact-preview?scenario=full&clean=1 (Details)
+
+Append &contact_view=activity or &contact_view=opportunities. Use scenario=minimal or long, contactAccess=view for read-only; omit clean=1 for fixture controls. DEV-only adapter, no login, database or real mail. Actual Vite port may differ. Runtime not verified in connector session.

@@ -90,18 +90,16 @@ export function Tooltip({ text, children }) {
   >{children}</TooltipAnchor>{open&&createPortal(<span id={id} role="tooltip" ref={bubble} className="cw-tooltip" style={{left:position?.left??8,top:position?.top??8,visibility:position?"visible":"hidden"}} onPointerEnter={()=>{bubbleHovered.current=true;clearTimeout(timer.current);}} onPointerLeave={()=>{bubbleHovered.current=false;scheduleClose();}}>{text}</span>,document.body)}</>;
 }
 
-export function ContactSkeleton({ history=false, view="activity" }) {
+export function ContactSkeleton({ history=false, view="details" }) {
   const bar=(width)=><span className="cw-skeleton-bar" style={{width}}/>;
   const events=<div className="cw-skeleton-events" aria-hidden="true">{[0,1,2].map(i=><div key={i} className="cw-skeleton-event"><span className="cw-skeleton-dot"/><div>{bar("65%")}{bar("28%")}</div></div>)}</div>;
   if(history)return <div className="cw-skeleton-history" role="status"><span className="cw-sr">Loading activity…</span>{events}</div>;
-  return <div className="cw-skeleton-layout" role="status" aria-busy="true"><span className="cw-sr">Loading contact…</span>
-    <div className="cw-grid cw-record-grid" aria-hidden="true">
-      <div className="cw-panel cw-identity"><div className="cw-identity-main"><span className="cw-skeleton-avatar"/><div className="cw-skeleton-identity">{bar("90%")}{bar("45%")}</div></div><div className="cw-identity-side cw-skeleton-identity-actions"><span className="cw-skeleton-action"/><span className="cw-skeleton-action"/></div></div>
-      <div className="cw-panel cw-activity cw-work-area cw-skeleton-history">
-        <div className="cw-skeleton-history-heading"><span className="cw-skeleton-action cw-skeleton-switch"/>{view==="activity"&&<div className="cw-skeleton-toolbar">{[0,1,2].map(i=><span className="cw-skeleton-action" key={i}/>)}</div>}</div>
-        {view==="activity"?<><div className="cw-skeleton-history-tabs">{[0,1,2].map(i=><span className="cw-skeleton-bar" key={i}/>)}</div>{events}</>:<><div className="cw-skeleton-opportunity-heading">{bar("45%")}{bar("15%")}</div>{[0,1].map(i=><div key={i} className="cw-skeleton-opportunity-row"><div>{bar("75%")}{bar("35%")}</div>{bar("25%")}</div>)}</>}
-      </div>
-      <div className="cw-panel cw-properties cw-skeleton-properties">{bar("45%")}{Array.from({length:6},(_,i)=><div className="cw-skeleton-property" key={i}>{bar("35%")}{bar("70%")}</div>)}</div>
+  return <div className="cw-skeleton-layout contact-detail-workspace" role="status" aria-busy="true"><span className="cw-sr">Loading contact…</span>
+    <div aria-hidden="true"><div className="contact-detail-header"><div className="cw-identity"><div className="cw-skeleton-identity">{bar("90%")}{bar("45%")}</div><span className="cw-skeleton-action"/></div>
+      <div className="contact-detail-highlights">{Array.from({length:5},(_,i)=><div className="cw-skeleton-property" key={i}>{bar("35%")}{bar("80%")}</div>)}</div></div>
+      <div className="contact-detail-main"><div><div className="cw-skeleton-history-tabs">{[0,1,2].map(i=><span className="cw-skeleton-bar" key={i}/>)}</div>
+        {view==="activity"?events:<div className="contact-detail-skeleton-fields">{Array.from({length:10},(_,i)=><div className="cw-skeleton-property" key={i}>{bar("35%")}{bar("65%")}</div>)}</div>}</div>
+        <div className="contact-detail-context">{[0,1,2].map(i=><div className="cw-skeleton-property" key={i}>{bar("45%")}{bar("75%")}</div>)}</div></div>
     </div>
   </div>;
 }
