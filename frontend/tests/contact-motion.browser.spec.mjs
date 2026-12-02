@@ -1901,7 +1901,7 @@ for (const width of [360,768,1440,1920]) test('flat contact detail geometry and 
     const root=page.locator('.cw-workspace');
     await expect(root.locator('.cw-identity h1')).toBeVisible();
     await expect(root.locator('.cw-properties')).toBeVisible();
-    const columnCount=locator=>locator.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length);
+    const columnCount=locator=>locator.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
     expect(await columnCount(root.locator('.contact-detail-highlights'))).toBe(width<=640?2:width<1200?3:5);
     expect(await columnCount(root.locator('.contact-detail-main'))).toBe(width<1024?1:2);
     expect(await columnCount(root.locator('.cw-property-group').first().locator('.cw-property-list'))).toBe(width<=640?1:2);
