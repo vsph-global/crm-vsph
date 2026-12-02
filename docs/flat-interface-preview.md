@@ -39,3 +39,7 @@ Use http://localhost:5173/dev/dashboard-preview?scenario=large-queue&role=admin 
 
 ## CRM-050 — Pipeline and deadlines
 Use http://localhost:5173/dev/dashboard-preview?scenario=pipeline-deadlines (or add &role=admin). Synthetic employee pipeline totals 26 open opportunities, 7 closing soon across scope, earliest 5 returned, Unassigned stage present in full pipeline but absent from preview. Click Upcoming deadlines, compose stage and closing-soon filters, clear, and open Opportunities. No backend changes; exact count separate from limited preview. CI and visual verification pending.
+
+## Final integrated review checkpoint
+[CI 46844057516](https://github.com/ThunderKhan/crm-vsph/actions/runs/46844057516) SUCCESS at `cc964167b05e967a73450a89d415163317f29269`: frontend and backend jobs succeeded. Verified individual job/step conclusions for locked install/build, dashboard/contact/login model and browser regression, strict scoped lint, dashboard preview bundle isolation, Prisma validation/build, isolated MySQL bootstrap/migration repeat/schema parity, authenticated dashboard DB/HTTP integration and existing backend regression. Failure-artifact upload skipped as expected. Exact test counts and raw logs not retrieved.
+The original flat previews were accepted; enhanced dashboard preview acceptance and separate review remain pending. See [integrated release audit](flat-interface-release-audit.md). No application changes in this checkpoint.

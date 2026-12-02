@@ -1,4 +1,35 @@
-# Flat interface integrated release audit — CRM-047
+# Flat interface and dashboard enhancement integrated release audit — CRM-047
+
+## Final milestone checkpoint — 2026-12-02
+
+Branch: feat/flat-interface-redesign. Reviewed application revision: `cc964167b05e967a73450a89d415163317f29269`. Upstream baseline: `15fbb1e8562bfb50cdd063871a41991cb389b747` (upstream main unchanged at review). User authorized progression after CRM-050 CI. Original flat previews accepted; explicit acceptance of enhanced previews not recorded.
+
+### Verification
+
+[CI 46844057516](https://github.com/ThunderKhan/crm-vsph/actions/runs/46844057516) SUCCESS at `cc964167b05e967a73450a89d415163317f29269`: frontend and backend jobs succeeded. Verified individual job/step conclusions for locked install/build, dashboard/contact/login model and browser regression, strict scoped lint, dashboard preview bundle isolation, Prisma validation/build, isolated MySQL bootstrap/migration repeat/schema parity, authenticated dashboard DB/HTTP integration and existing backend regression. Failure-artifact upload skipped as expected. Exact test counts and raw logs not retrieved.
+
+Prior verified gates: original flat CI 46834269805 at 6c01461; CRM-048 46837376338 at a979b06; CRM-049 46841581412 at f81d588. Superseded cancelled runs are not treated as passes. The final run includes all previous enhancement tests. The inspected workflow uses Node 22, a disposable MySQL 8 service, mocked authenticated browser APIs, and Chromium pinned through Playwright 1.56.1. It verifies the production build and checks dashboard synthetic fixture/preview marker absence from dist/assets. The DEV-gated entrypoint is unchanged. This is not an exhaustive bundle audit of all other previews, a full-repo lint run, production E2E, or independent rendered review. Local checkout/runtime unavailable; rely on observed remote job results, not a claimed local run. Red/green reproduction was not available locally.
+
+### Complete source scope
+
+Compared both complete non-truncated recursive Git trees by blob SHA: 27 changed paths before this docs-only checkpoint, 11 commits ahead/0 behind. Seven application presentation/model files, three dashboard-only dev preview files, four test files, one CI branch trigger and twelve documentation/ledger files. Backend, API routes/controllers, Prisma schema/migrations, auth, session utilities, production DashboardLive data fetching/write handlers, Contact Detail JSX/actions, other modules, package manifests/lockfiles and preview entrypoint unchanged. No additional query, service, dependency or schema change. The original approved flat #F8FAFC scope and existing navigation remain; the approved enhancement extends dashboard behavior, not backend contracts. Dashboard opportunity row hover changed in original redesign and the approved closing-soon text appears within the existing close-date column; all four table columns and existing record links remain.
+
+### Specification review
+
+- CRM-044/045: exact scoped canvas and flat content sections retained; no Contact Detail application changes during enhancements. Original visual acceptance retained.
+- CRM-046: responsive geometry, keyboard focus and reduced motion at 360/768/1440/1920 are exercised in existing/new browser cases; final workflow green. This is targeted accessibility regression coverage, not full WCAG certification.
+- CRM-048: existing daily history drives all four metric series via common aggregation; original calls-series contract retained, selector constrained by module VIEW, fallback and range/metric key reset, original drill-down and quick actions preserved. 7/30/90/custom comparison totals and empty/restricted scenarios covered by tests.
+- CRM-049: stable overdue/high/other/completed ordering without parsing localized dates; five-row initial list and incremental disclosure, attention counts separate and current, generic Tasks navigation, completion/reopen permission and API handlers unchanged. Focus moved to current filter when predicted record leaves visible queue; existing server cohort rules may remove a reopened future non-high task, so full production workflow still needs smoke acceptance.
+- CRM-050: entire authorized open pipeline and exact urgentCount distinct from earliest-five preview. Stage/urgency filter the bounded list after slicing, with truthful empty and fallback copy. Deadline indicator focuses heading; filter clearing and generic Opportunities navigation do not imply complete cohort parity. Synthetic scenario includes 26 employee open opportunities, 7 urgent, 5 preview records and Unassigned absent from preview. Preview-only creations update synthetic totals. Live backend authorization unchanged; Attention and pipeline continue relying on server null redaction, not frontend enforcement. Browser suite mocks live response; no new actual tenant access policy verified beyond existing DB/HTTP regression.
+- No material blocking defect identified in this scoped author review of code, spec and observed CI. The original sampled contrast audit below remains applicable; new urgency cue uses #9A6700 on #F8FAFC (approximately 4.68:1 using WCAG relative luminance), but full rendered-state contrast audit not performed. No separate independent reviewer available. Review of code-review-excellence and verification-before-completion guidance performed; do not equate author review with independent sign-off.
+
+### Release and rollback
+
+All implementation/automated gates satisfied for the reviewed application SHA. Keep CRM-044–050 IN_REVIEW until required independent review and integration conditions are resolved. Explicitly accept enhanced dashboard previews (admin, employee, large-queue, pipeline-deadlines, restricted, empty) and obtain a separate review of the branch, confirm current upstream/CI and approved revision. No PR, merge, deploy or production data action authorized/performed. This checkpoint is docs-only; fresh latest-head CI needed before release. On authorized release, smoke dashboard metric switching, attention/task queue, stage/deadline filtering, existing contact detail and role access; avoid real mail/customer writes during checks. No migration introduced by this milestone. Roll back through normal reviewed revert/redeploy of release commit, preserving unrelated changes; no schema rollback required for this diff.
+
+---
+
+## Historical flat-only review (retained for traceability)
 
 Date: 2026-12-02. Branch: feat/flat-interface-redesign. Reviewed application revision: `6c014613e96847743050a3c8641d4a12d1a7fac0`. Baseline: `15fbb1e8562bfb50cdd063871a41991cb389b747`; upstream main verified at the same revision at review time. Maintainer accepted both populated previews and authorized advancement to this ticket.
 
