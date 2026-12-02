@@ -209,7 +209,8 @@ export default function Contacts() {
   },[lookup,contactCode,legacyId,lookupAttempt]);
   const contactDestination=id=>{
     const next=new URLSearchParams(searchParams);
-    next.delete("contact_id");next.delete("contact_view");
+    next.delete("contact_id");
+    if(!id||!viewContactId)next.delete("contact_view");
     const record=contactsData.find(c=>c.contact_id===id);
     const pathname=record?.contact_code?"/v2/contacts/"+encodeURIComponent(record.contact_code):"/v2/contacts";
     if(id&&!record?.contact_code)next.set("contact_id",id);

@@ -2,7 +2,7 @@ name: CRM contact release validation
 on:
   workflow_dispatch:
   push:
-    branches: [feat/contact-workspace-redesign, feat/contacts-redesign]
+    branches: [feat/contact-workspace-redesign, feat/contacts-redesign, feat/contact-detail-redesign]
     paths:
       - 'frontend/**'
       - 'backend/**'
@@ -42,6 +42,8 @@ jobs:
           baseline=f6f88fb58197e9896c9dde910d9bf42dd3b58f36
           if [ "$GITHUB_REF_NAME" = "feat/contacts-redesign" ]; then
             baseline=9ec46e9366707fa69fb5d659065ab08e866769e0
+          elif [ "$GITHUB_REF_NAME" = "feat/contact-detail-redesign" ]; then
+            baseline=e0db406997e64dcb601cb9bbac5ba4018eb180fd
           fi
           git merge-base --is-ancestor "$baseline" HEAD
           echo "Lint regression baseline: $baseline"

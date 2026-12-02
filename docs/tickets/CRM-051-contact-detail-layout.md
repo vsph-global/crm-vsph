@@ -1,6 +1,6 @@
 # CRM-051 — Contact detail layout and information architecture
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [contact-detail-redesign.md](../contact-detail-redesign.md)
 - Blocked by: None
 - Owner/session: ChatGPT
@@ -19,3 +19,6 @@ Backend, schema, API, permissions changes, unrelated modules and deployment.
 
 ## Verification and handoff
 Node 22, locked install, build, strict contact lint, unit/preview/motion and browser tests. Local GitHub DNS blocked; runtime NOT RUN. Await visual and independent review. No later ticket execution until authorized. Updated 2026-12-02.
+
+## Source checkpoint
+Initial implementation commit 87551c58aaeb94d66658bfbcced1964157aac938 pushed on feature branch; compared with main, scoped source and docs only. Follow-up updates existing browser locators and geometry for approved default, adds header/scroll/permission preview assertions, and enables existing isolated CI on this branch. Build/lint/browser NOT RUN locally; CI and maintainer preview acceptance pending. Do not mark DONE. Next: verify CI and user preview before CRM-052.

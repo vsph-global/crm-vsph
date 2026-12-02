@@ -766,3 +766,11 @@
 @media(max-width:1199px){.contact-detail-highlights{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:1023px){.contact-detail-main{grid-template-columns:minmax(0,1fr);}.contact-detail-context{border-inline-start:0;border-top:1px solid #e2e8f0;padding:12px 0 0;}}
 @media(max-width:640px){.contact-detail-highlights{grid-template-columns:repeat(2,minmax(0,1fr));}.contact-detail-workspace .cw-property-list,.contact-detail-skeleton-fields{grid-template-columns:minmax(0,1fr);gap:16px;}.contact-detail-header .cw-identity-side{width:100%;}.contact-detail-workspace .cw-workspace-switch button{padding-inline:8px;}.contact-detail-workspace .cw-history-tabs button{padding-inline:8px;}}
+
+.contact-detail-workspace .cw-disclosure .cw-chevron { transform:rotate(-90deg); }
+.contact-detail-workspace .cw-disclosure[aria-expanded="true"] .cw-chevron { transform:none; }
+.contact-detail-header .cw-history-controls { width:auto; }
+@media(max-width:640px){
+  .contact-detail-header .cw-add-menu[data-align="right"] { right:auto; left:0; }
+  .contact-detail-header .cw-identity-side .cw-actions { width:100%; }
+}

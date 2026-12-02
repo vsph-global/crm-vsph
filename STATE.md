@@ -6,7 +6,7 @@ Last updated: 2026-12-02
 
 Branch `feat/contact-detail-redesign`, base `e0db406`. [Spec](docs/contact-detail-redesign.md) · [Preview](docs/contact-detail-preview.md).
 
-- [CRM-051](docs/tickets/CRM-051-contact-detail-layout.md): IN_PROGRESS — source implementation; local DNS blocked; runtime and visual verification pending.
+- [CRM-051](docs/tickets/CRM-051-contact-detail-layout.md): IN_REVIEW — source implementation at 87551c5; regression updates and existing CI branch trigger; local DNS blocked, CI and visual verification pending.
 - [CRM-052](docs/tickets/CRM-052-contact-detail-verification.md): BLOCKED by CRM-051.
 - [CRM-053](docs/tickets/CRM-053-contact-detail-release-review.md): BLOCKED by CRM-051 and CRM-052.
 

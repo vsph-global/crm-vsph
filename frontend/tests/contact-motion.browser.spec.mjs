@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-const url = "/dev/contact-preview";
+const url = "/dev/contact-preview?contact_view=activity";
 const pageErrors=new WeakMap();
 test.beforeEach(({page})=>{const errors=[];pageErrors.set(page,errors);page.on("pageerror",error=>errors.push(error.message));});
 test.afterEach(({page})=>{expect(pageErrors.get(page)||[],"Uncaught application errors").toEqual([]);});
@@ -22,7 +22,7 @@ test("selection, clipboard, composer validation, persistence and rapid switches"
   await page.getByRole("button",{name:"Opportunities",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Linked opportunities"})).toBeVisible();
   await page.getByRole("button",{name:"Activity history",exact:true}).click();
-  await expect(page.locator(".cw-workspace-switch-indicator")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Activity history",exact:true})).toHaveAttribute("aria-pressed","true");
   await page.getByRole("button",{name:"Copy Email",exact:true}).click();
   await expect(page.getByRole("button",{name:"Email copied",exact:true})).toBeVisible();
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe("priya.kapoor@meridian.example.com");
@@ -86,13 +86,13 @@ test("mobile, loading and reduced motion",async({page})=>{
   await page.getByText("Slow requests",{exact:true}).click();
   await page.getByRole("button",{name:"Long content",exact:true}).click();
   await expect(page.getByText("Loading contact…",{exact:true})).toBeAttached();
-  await expect(page.locator(".cw-skeleton-avatar")).toHaveCSS("animation-name","none");
+  await expect(page.locator(".cw-skeleton-layout .cw-skeleton-bar").first()).toHaveCSS("animation-name","none");
   await expect(page.getByRole("heading",{name:/Montgomery-Richardson/})).toBeVisible();
-  await expect(page.locator(".cw-workspace-switch-indicator")).toHaveCSS("transition-duration","0s");
+  await expect(page.getByRole("button",{name:"Activity history",exact:true})).toHaveCSS("transition-duration","0s");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
-  await page.getByRole("button",{name:"View all contact details",exact:true}).click();
-  await page.getByRole("button",{name:"Professional information",exact:true}).click();
-  await expect(page.getByText("Executive Vice President of International Operations and Strategic Partnerships",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Details",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Professional information",exact:true})).toHaveAttribute("aria-expanded","true");
+  await expect(page.locator(".cw-properties").getByText("Executive Vice President of International Operations and Strategic Partnerships",{exact:true}).first()).toBeVisible();
 });
 
 for (const reducedMotion of ["no-preference","reduce"]) {
@@ -287,12 +287,12 @@ test("activity toolbar keyboard navigation and reduced-motion mobile dialog",asy
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto(url);
   const history=page.getByRole("region",{name:"Activity history"});
-  const add=history.getByRole("button",{name:"Add activity",exact:true});
+  const add=page.getByRole("button",{name:"Add activity",exact:true});
   await add.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(history.getByRole("menuitem",{name:"Log a call"})).toBeFocused();
+  await expect(page.getByRole("menuitem",{name:"Log a call"})).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(history.getByRole("menuitem",{name:"Create task"})).toBeFocused();
+  await expect(page.getByRole("menuitem",{name:"Create task"})).toBeFocused();
   await page.keyboard.press("Enter");
   const dialog=page.getByRole("dialog",{name:"Create task"});
   await expect(dialog).toBeVisible();
@@ -340,16 +340,20 @@ test("workspace views keep contact context, activity state and deep links",async
   const history=page.getByRole("region",{name:"Activity history",exact:true});
   const activity=page.getByRole("button",{name:"Activity history",exact:true});
   const opportunities=page.getByRole("button",{name:"Opportunities",exact:true});
-  const identity=page.locator(".cw-record-grid > .cw-identity");
-  const details=page.locator(".cw-record-grid > .cw-properties");
+  const identity=page.locator(".contact-detail-header");
+  const details=page.locator(".cw-properties");
+  const context=page.locator(".contact-detail-context");
   await expect(history).toBeVisible();
   await expect(identity).toBeVisible();
-  await expect(details).toBeVisible();
-  const [i,a,p]=await Promise.all([identity.boundingBox(),history.boundingBox(),details.boundingBox()]);
-  expect(Math.abs(i.y-a.y)).toBeLessThanOrEqual(2);
-  expect(i.x+i.width).toBeLessThan(a.x);
-  expect(Math.abs(p.y-(i.y+i.height)-12)).toBeLessThanOrEqual(2);
-  await details.getByRole("button",{name:"View all contact details"}).click();
+  await expect(context).toBeVisible();
+  const [i,a,p]=await Promise.all([identity.boundingBox(),history.boundingBox(),context.boundingBox()]);
+  expect(i.y+i.height).toBeLessThan(a.y);
+  expect(a.x+a.width).toBeLessThan(p.x);
+  expect(i.x).toBeLessThanOrEqual(a.x);
+  await page.getByRole("button",{name:"Details",exact:true}).click();
+  await details.getByRole("button",{name:"Billing address",exact:true}).click();
+  await expect(details.getByRole("button",{name:"Billing address",exact:true})).toHaveAttribute("aria-expanded","true");
+  await activity.click();
   await history.getByRole("button",{name:"Search activities"}).click();
   await history.getByRole("searchbox",{name:"Search activities and notes"}).fill("Schedule");
   await history.getByRole("button",{name:"Filter",exact:true}).click();
@@ -360,9 +364,10 @@ test("workspace views keep contact context, activity state and deep links",async
   await expect(opportunities).toHaveAttribute("aria-pressed","true");
   await expect(page.getByRole("heading",{name:"Linked opportunities"})).toBeVisible();
   await expect(page.getByText("Enterprise CRM Implementation",{exact:true})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Add activity"})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Add activity",exact:true})).toBeVisible();
   await expect(identity).toBeVisible();
-  await expect(details.getByRole("button",{name:"Hide additional contact details"})).toBeVisible();
+  await expect(context).toBeVisible();
+  await expect(details).not.toBeVisible();
   await expect(page).toHaveURL(/contact_view=opportunities/);
   await activity.click();
   await expect(history.getByRole("searchbox")).toHaveValue("Schedule");
@@ -370,15 +375,18 @@ test("workspace views keep contact context, activity state and deep links",async
   await history.getByRole("button",{name:/Filter/}).click();
   await expect(history.getByRole("radio",{name:"Oldest first"})).toBeChecked();
   await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Details",exact:true}).click();
+  await expect(details.getByRole("button",{name:"Billing address",exact:true})).toHaveAttribute("aria-expanded","true");
   await opportunities.click();
   await expect(page).toHaveURL(/contact_view=opportunities/);
   await page.reload();
   await expect(page.getByRole("heading",{name:"Linked opportunities"})).toBeVisible();
-  await expect(details).toBeVisible();
+  await expect(context).toBeVisible();
+  await expect(details).not.toBeVisible();
   await page.getByRole("button",{name:"Activity history",exact:true}).click();
   await expect(page).not.toHaveURL(/contact_view=opportunities/);
   await page.setViewportSize({width:390,height:844});
-  const [mi,ma,mp]=await Promise.all([identity.boundingBox(),history.boundingBox(),details.boundingBox()]);
+  const [mi,ma,mp]=await Promise.all([identity.boundingBox(),history.boundingBox(),context.boundingBox()]);
   expect(mi.y+mi.height).toBeLessThan(ma.y);
   expect(ma.y+ma.height).toBeLessThan(mp.y);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
@@ -403,7 +411,7 @@ test("final craft pass preserves keyboard views, address rows and narrow toolbar
   await expect(menu).toBeVisible();
   expect(await menu.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})).toBeTruthy();
   await page.keyboard.press("Escape");
-  await details.getByRole("button",{name:"View all contact details"}).click();
+  await switcher.getByRole("button",{name:"Details",exact:true}).click();
   await details.getByRole("button",{name:"Billing address",exact:true}).click();
   const billing=details.locator(".cw-property-group").filter({has:page.getByRole("button",{name:"Billing address",exact:true})});
   await expect(billing.locator("dt")).toHaveText(["Street","City","State / province","Postal code","Country","Phone"]);
@@ -458,7 +466,7 @@ test("commercial workspace saves relationship and scoped opportunity details",as
   await relationship.getByLabel("Relationship stage").selectOption("QUALIFIED");
   await relationship.getByRole("button",{name:"Save relationship"}).click();
   await expect(relationship).toHaveCount(0);
-  await expect(page.locator(".cw-properties").getByText("Qualified",{exact:true})).toBeVisible();
+  await expect(page.locator(".contact-detail-context").getByText("Qualified",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Opportunities",exact:true}).click();
   await page.getByRole("button",{name:"Add opportunity"}).click();
   const dialog=page.getByRole("dialog",{name:"Add opportunity"});
@@ -696,7 +704,7 @@ test("local file picker and drop target preserve attachments after a failed simu
 });
 
 test("preview demonstrates canonical contact links and legacy compatibility without login",async({page})=>{
-  await page.goto(url+"?legacy=1");
+  await page.goto("/dev/contact-preview?legacy=1");
   await expect(page.getByRole("heading",{name:/Priya Anjali Kapoor/})).toBeVisible();
   await expect(page.getByTestId("preview-app-route")).toHaveText("/v2/contacts/CON-000021");
   await expect(page).toHaveURL(/contact_code=CON-000021/);
@@ -1071,7 +1079,7 @@ test("email preview fills the viewport while compose stays compact and mobile st
 test("fullscreen preview keeps its bounds and keyboard focus through loading, failure and retry",async({page})=>{
   await page.setViewportSize({width:1280,height:900});
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.goto(url+"?emailPreviewFailure=1");
+  await page.goto(url+"&emailPreviewFailure=1");
   await page.getByLabel("Slow requests").check();
   await openActivity(page,"Compose email");
   const dialog=page.getByRole("dialog",{name:"Compose email"});
@@ -1875,7 +1883,8 @@ test("flat contact detail canvas and content panels", async ({page}) => {
     await expect(panel).toHaveCSS("box-shadow", "none");
   }
   await expect(page.locator(".cw-properties")).toBeVisible();
-  await expect(page.locator(".cw-work-area")).toBeVisible();
+  await expect(page.locator(".contact-detail-primary")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Details",exact:true})).toHaveAttribute("aria-pressed","true");
 });
 
 // CRM-046: full and long-record detail geometry without changing table semantics.
@@ -1896,8 +1905,51 @@ for (const width of [360,768,1440,1920]) test('flat contact detail geometry and 
     await expect(activity).toHaveCSS('outline-style','solid');
     await page.keyboard.press('ArrowRight');
     await expect(root.getByRole('region',{name:'Opportunities',exact:true})).toBeVisible();
-    await expect(root.locator('.cw-workspace-switch-indicator')).toHaveCSS('transition-duration','0s');
+    await expect(switcher.getByRole('button',{name:'Opportunities',exact:true})).toHaveCSS('transition-duration','0s');
     await page.keyboard.press('ArrowLeft');
     await expect(root.getByRole('region',{name:'Activity history',exact:true})).toBeVisible();
   }
+});
+
+test("CRM-051 account-style detail header, live highlights and pinned shell",async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const requests=[];
+  page.on("request",request=>{if(new URL(request.url()).pathname.startsWith("/api/"))requests.push(request.url());});
+  await page.goto("/dev/contact-preview?scenario=full&clean=1");
+  const root=page.locator(".contact-detail-workspace");
+  const header=root.locator(".contact-detail-header"), highlights=root.locator(".contact-detail-highlights");
+  const details=root.locator(".cw-properties"), context=root.locator(".contact-detail-context");
+  await expect(header.getByRole("heading",{level:1})).toContainText("Priya");
+  await expect(highlights.locator("dt")).toHaveText(["Email","Phone","Account","Designation","Contact owner"]);
+  await expect(highlights.getByRole("link",{name:"priya.kapoor@meridian.example.com"})).toHaveAttribute("href","mailto:priya.kapoor@meridian.example.com");
+  await expect(root.getByRole("button",{name:"Details",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(details.getByRole("button",{name:"Contact information"})).toHaveAttribute("aria-expanded","true");
+  await expect(context.getByRole("heading",{name:"Related account"})).toBeVisible();
+  const [h,d,s]=await Promise.all([header.boundingBox(),details.boundingBox(),context.boundingBox()]);
+  expect(h.y+h.height).toBeLessThan(d.y);
+  expect(d.x+d.width).toBeLessThan(s.x);
+  expect(h.width).toBeGreaterThan(d.width);
+  const main=page.locator("main").first();
+  await details.getByRole("button",{name:"Pickup and drop",exact:true}).click();
+  expect(await main.evaluate(el=>{el.scrollTop=400;return el.scrollTop;})).toBeGreaterThan(0);
+  expect(await page.evaluate(()=>window.scrollY)).toBe(0);
+  await main.evaluate(el=>{el.scrollTop=0;});
+  await openActivity(page,"Log a call");
+  await cancelActivity(page);
+  await expect(root.getByRole("button",{name:"Activity history",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page).toHaveURL(/contact_view=activity/);
+  expect(requests).toEqual([]);
+});
+
+test("CRM-051 restricted preview keeps details while hiding unavailable actions",async({page})=>{
+  await page.goto("/dev/contact-preview?scenario=full&clean=1&contactAccess=view");
+  await expect(page.getByRole("button",{name:"Details",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("button",{name:"Opportunities",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Add activity",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Edit contact",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Edit relationship",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("heading",{name:"Next scheduled task"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Activity history",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Activity history",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Tasks",exact:true})).toHaveCount(0);
 });
