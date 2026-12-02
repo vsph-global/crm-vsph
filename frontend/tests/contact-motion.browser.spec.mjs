@@ -1996,7 +1996,7 @@ test("CRM-052 grouped fields preserve real values, safe links and keyboard discl
   ];
   for(const [title,value] of groups){
     const toggle=details.getByRole("button",{name:title,exact:true});
-    const group=details.locator(".cw-property-group").filter({has:toggle});
+    const group=details.locator(".cw-property-group").filter({has:page.getByRole("button",{name:title,exact:true})});
     await expect(toggle).toHaveAttribute("aria-expanded","false");
     await expect(group.locator(".cw-expand")).toHaveAttribute("inert","");
     await toggle.focus();
