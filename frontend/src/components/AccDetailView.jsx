@@ -45,7 +45,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="ad-workspace absolute inset-0 z-40 flex min-w-0 flex-col bg-crm-flat-workspace font-sans animate-fade-in">
+    <div className="account-detail-workspace absolute inset-0 z-40 flex min-w-0 flex-col bg-crm-flat-workspace font-sans animate-fade-in">
       
       <div className="flex-1 min-w-0 overflow-y-auto">
         {loading ? (
@@ -53,10 +53,10 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
           </div>
         ) : accountData ? (
-          <div className="ad-content w-full min-w-0 mx-auto space-y-5">
+          <div className="account-detail-content w-full min-w-0 mx-auto space-y-5">
             
             {/* 1. Header Section */}
-            <div className="ad-section border-b border-slate-200 pb-2">
+            <div className="account-detail-section border-b border-slate-200 pb-2">
               <div className="flex flex-wrap justify-between items-start gap-4 mb-4">
                 <div className="min-w-0 break-words">
                   <Breadcrumbs
@@ -142,13 +142,13 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
             </div>
 
             {/* 2. Main Content Layout */}
-            <div className="ad-main grid min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)] gap-6">
+            <div className="account-detail-main grid min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)] gap-6">
               
               {/* Left Column - Details */}
               <div className="min-w-0 space-y-4">
                 
                 {/* Tabs */}
-                <div className="ad-section min-w-0">
+                <div className="account-detail-section min-w-0">
                   <div className="flex flex-wrap border-b border-slate-200 gap-x-1">
                     {[
                       { id: 'Details', label: 'Details' },
@@ -304,7 +304,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
               <div className="min-w-0 space-y-5 border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-5">
                 
                 {/* Related Card */}
-                {canViewContacts&&<div className="ad-section min-w-0">
+                {canViewContacts&&<div className="account-detail-section min-w-0">
                   <div className="px-0 py-3 border-b border-slate-200 flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
                     <Users size={14} className="text-[#0066cc]" /> RELATED CONTACTS
                   </div>
@@ -323,7 +323,7 @@ const AccountDetailView = ({ isOpen, onClose, accountId, onEdit }) => {
                 </div>}
 
                 {/* Recent Card */}
-                <div className="ad-section min-w-0">
+                <div className="account-detail-section min-w-0">
                   <div className="px-0 py-3 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
                     RECENT
                   </div>

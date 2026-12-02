@@ -1,7 +1,7 @@
 name: CRM accounts release validation
 on:
   push:
-    branches: [feat/accounts-redesign, fix/flat-account-detail]
+    branches: [feat/accounts-redesign, fix/flat-account-detail, fix/account-detail-cosmetic-filter]
     paths:
       - 'frontend/**'
       - 'backend/**'

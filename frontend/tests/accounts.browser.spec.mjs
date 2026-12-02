@@ -136,11 +136,11 @@ test("account detail entry, breadcrumb return and restricted relationship tabs",
 
 test("flat populated account detail uses one canvas and preserves related data",async({page})=>{
   await page.goto(path+"&account_id=preview-account-1&detail=full");
-  const root=page.locator(".ad-workspace");
+  const root=page.locator(".account-detail-workspace");
   await expect(root.getByRole("heading",{name:"Apex Technologies",exact:true})).toBeVisible();
   await expect(page.locator(".crm-flat-account-canvas")).toHaveCSS("background-color","rgb(248, 250, 252)");
   await expect(root).toHaveCSS("background-color","rgb(248, 250, 252)");
-  for(const panel of await root.locator(".ad-section").all()){
+  for(const panel of await root.locator(".account-detail-section").all()){
     await expect(panel).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
     await expect(panel).toHaveCSS("border-radius","0px");
     await expect(panel).toHaveCSS("box-shadow","none");
@@ -165,9 +165,9 @@ for(const width of [360,768,1440,1920])test("flat account detail geometry and ke
   await page.setViewportSize({width,height:900});
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto(path+"&account_id=preview-account-1&detail=full");
-  const root=page.locator(".ad-workspace");
+  const root=page.locator(".account-detail-workspace");
   await expect(root.getByRole("heading",{name:"Apex Technologies",exact:true})).toBeVisible();
-  for(const selector of [".crm-flat-account-canvas",".ad-workspace",".ad-content",".ad-main"])expect(await page.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  for(const selector of [".crm-flat-account-canvas",".account-detail-workspace",".account-detail-content",".account-detail-main"])expect(await page.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   const tab=root.getByRole("button",{name:"Contacts (1)",exact:true});
   await tab.focus();
   await expect(tab).toBeFocused();
@@ -177,7 +177,7 @@ for(const width of [360,768,1440,1920])test("flat account detail geometry and ke
 });
 test("flat account detail retains permission boundaries and unavailable state",async({page})=>{
   await page.goto(path+"&account_id=preview-account-1&detail=full&relationships=none");
-  const root=page.locator(".ad-workspace");
+  const root=page.locator(".account-detail-workspace");
   await expect(root.getByRole("heading",{name:"Apex Technologies",exact:true})).toBeVisible();
   await expect(root.getByRole("button",{name:/^Contacts \(/})).toHaveCount(0);
   await expect(root.getByRole("button",{name:/^Opportunities \(/})).toHaveCount(0);
@@ -185,4 +185,15 @@ test("flat account detail retains permission boundaries and unavailable state",a
   await page.goto(path+"&account_id=unknown");
   await expect(page.locator(".crm-flat-account-canvas")).toHaveCSS("background-color","rgb(248, 250, 252)");
   await expect(page.getByRole("button",{name:"Back to accounts",exact:true})).toBeVisible();
+});
+
+test("account detail remains visible under legacy advertising-like cosmetic filters",async({page})=>{
+  await page.goto(path+"&account_id=preview-account-1&detail=full");
+  await page.addStyleTag({content:".ad-content, .ad-workspace, .ad-section, .ad-main { display: none !important; }"});
+  const root=page.locator(".account-detail-workspace");
+  const content=root.locator(".account-detail-content");
+  await expect(content).toBeVisible();
+  await expect(content.getByRole("heading",{name:"Apex Technologies",exact:true})).toBeInViewport();
+  await expect(content.getByText("Riya Sen",{exact:true})).toBeVisible();
+  await expect(page.locator(".ad-content, .ad-workspace, .ad-section, .ad-main")).toHaveCount(0);
 });
