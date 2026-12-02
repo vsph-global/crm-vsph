@@ -84,3 +84,11 @@ export function menuFocusIndex(key, index, count) {
     default: return null;
   }
 }
+
+// Reserve space inside the visible scrollport, including the menu offset and edge clearance.
+export function activityPopupPlacement(anchor, viewport, preferredHeight=320) {
+  const above=Math.max(0,Math.min(anchor.top,viewport.bottom)-viewport.top-16);
+  const below=Math.max(0,viewport.bottom-Math.max(anchor.bottom,viewport.top)-16);
+  const side=below<preferredHeight&&above>below?"top":"bottom";
+  return {side,height:Math.floor(side==="top"?above:below)};
+}

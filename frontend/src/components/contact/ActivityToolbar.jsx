@@ -1,7 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, ArrowUpAZ, Check, ChevronDown, List, Mail, Phone, Plus, SlidersHorizontal, CheckCircle, StickyNote, Calendar, MessageSquare } from "lucide-react";
 
-import { menuFocusIndex } from "./contactMotionUtils.js";
+import { menuFocusIndex, activityPopupPlacement } from "./contactMotionUtils.js";
+
+// The record now scrolls inside main; viewport-only placement can hide menu rows behind the fixed CRM header.
+function popupPlacement(anchor, preferredHeight){
+  const toolbar=anchor?.closest(".cw-history-controls");
+  if(!toolbar)return null;
+  const main=toolbar.closest("main");
+  const scrollport=main&&/auto|scroll/.test(getComputedStyle(main).overflowY)?main.getBoundingClientRect():null;
+  return activityPopupPlacement(toolbar.getBoundingClientRect(),{top:Math.max(0,scrollport?.top??0),bottom:Math.min(window.innerHeight,scrollport?.bottom??window.innerHeight)},preferredHeight);
+}
 
 const sorts=[["newest","Newest first",ArrowDownWideNarrow],["oldest","Oldest first",ArrowUpWideNarrow],["az","Alphabetical (A–Z)",ArrowDownAZ],["za","Alphabetical (Z–A)",ArrowUpAZ]];
 const statuses=[["all","All statuses"],["TODO","Pending"],["IN_PROGRESS","In progress"],["BLOCKED","Blocked"],["COMPLETED","Completed"]];
@@ -28,12 +37,8 @@ export function ActivityFilters({open,onOpen,sort,setSort,status,setStatus,prior
   useLayoutEffect(()=>{
     if(!open)return;
     function measure(){
-      const rect=root.current?.closest(".cw-history-controls")?.getBoundingClientRect();
-      if(!rect)return;
-      const below=window.innerHeight-rect.bottom-16, above=rect.top-16;
-      const side=below<320&&above>below?"top":"bottom";
-      const height=Math.max(96,side==="top"?above:below);
-      setPlacement(prev=>prev.side===side&&prev.height===height?prev:{side,height});
+      const next=popupPlacement(root.current,320);
+      if(next)setPlacement(prev=>prev.side===next.side&&prev.height===next.height?prev:next);
     }
     let frame;
     const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};
@@ -65,7 +70,7 @@ export function AddActivityMenu({actions,onSelect,onOpen}) {
   const root=useRef(null),trigger=useRef(null),menu=useRef(null),id=useId();
   const icons={call:Phone,task:CheckCircle,email:Mail,note:StickyNote,"email-log":Mail,meeting:Calendar,linkedin:MessageSquare};
   const options=()=>Array.from(menu.current?.querySelectorAll('[role="menuitem"]')||[]);
-  function show(last=false){onOpen?.();const rect=root.current?.closest(".cw-history-controls")?.getBoundingClientRect();setSide(rect&&window.innerHeight-rect.bottom<160&&rect.top>160?"top":"bottom");setOpen(true);requestAnimationFrame(()=>{const nodes=options();nodes[last?nodes.length-1:0]?.focus();});}
+  function show(last=false){onOpen?.();const placement=popupPlacement(root.current,160);setSide(placement?.side??"bottom");setOpen(true);requestAnimationFrame(()=>{const nodes=options();nodes[last?nodes.length-1:0]?.focus();});}
   function close(focus=false){setOpen(false);if(focus)trigger.current?.focus();}
   useEffect(()=>{
     if(!open)return;

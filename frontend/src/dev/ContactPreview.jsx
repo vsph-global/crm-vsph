@@ -119,7 +119,7 @@ function DashboardCallPreview(){
     <h1 className="text-xl font-semibold text-vsph-navy">Dashboard call form preview</h1>
     {canCreate&&<button type="button" className="cl-button cl-primary" onClick={()=>setOpen(true)}>Log a call</button>}
     <p role="status">{saved} calls saved in this preview</p>
-    <Link to="/v2/contacts/CON-000021">Open seeded contact</Link>
+    <Link to="/v2/contacts/CON-000021?contact_view=activity">Open seeded contact</Link>
     {open&&<DashboardCallForm onClose={()=>setOpen(false)} onSaved={()=>{setOpen(false);setSaved(value=>value+1);}}/>}
   </section>;
 }

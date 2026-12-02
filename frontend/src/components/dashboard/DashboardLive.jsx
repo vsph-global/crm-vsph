@@ -51,15 +51,17 @@ function AuthenticatedDashboard(){
     return ()=>{clearTimeout(timer);invalidateRequests();};
   },[load,invalidateRequests]);
   const access=data?.access||EMPTY_ACCESS;
-  const go=(module,id)=>{
+  const go=(module,id,event)=>{
     if(!access[module]?.view)return;
-    navigate({pathname:DASHBOARD_MODULE_PATHS[module],search:id?'?'+new URLSearchParams({[ID_KEYS[module]]:id}):''});
+    const params=id?new URLSearchParams({[ID_KEYS[module]]:id}):new URLSearchParams();
+    if(id&&module==='CONTACTS'&&event)params.set('contact_view','activity');
+    navigate({pathname:DASHBOARD_MODULE_PATHS[module],search:params.toString()});
   };
-  function openDestination({module,id,metric,range,intent}){
+  function openDestination({module,id,metric,range,intent,event}){
     if(!access[module]?.view)return;
     if(intent){if(access[module].create)setModal({intent});return;}
     if(metric&&DASHBOARD_METRIC_MODULES[metric]===module){setModal({metric,range,module});return;}
-    go(module,id);
+    go(module,id,event);
   }
   async function changeTask(id,done){
     if(writeLock.current||!access.TASKS.edit)return false;

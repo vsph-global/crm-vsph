@@ -357,6 +357,9 @@ test("workspace views keep contact context, activity state and deep links",async
   await history.getByRole("button",{name:"Search activities"}).click();
   await history.getByRole("searchbox",{name:"Search activities and notes"}).fill("Schedule");
   await history.getByRole("button",{name:"Filter",exact:true}).click();
+  const filterMenu=history.locator(".cw-filter-menu");
+  await expect(filterMenu).toBeVisible();
+  await expect.poll(()=>filterMenu.evaluate(el=>{const r=el.getBoundingClientRect(),main=el.closest("main").getBoundingClientRect();return r.top>=main.top-1&&r.bottom<=main.bottom+1;})).toBe(true);
   await history.locator(".cw-filter-option").filter({hasText:"Oldest first"}).click();
   await page.keyboard.press("Escape");
   await history.getByRole("button",{name:"Expand details: Schedule product demonstration"}).click();
@@ -582,7 +585,7 @@ test("populated contacts listing runs without login and paginates, searches and 
   await expect(page.getByText("Showing 1–1 of 1 contacts",{exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Aisha Verma",exact:true}).click();
   await expect(page.getByRole("heading",{name:/Aisha Verma/})).toBeVisible();
-  await page.getByRole("button",{name:"Back to contacts",exact:true}).click();
+  await page.getByRole("navigation",{name:"Breadcrumb"}).getByRole("button",{name:"Back to contacts",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Contacts",exact:true})).toBeVisible();
   expect(apiRequests).toEqual([]);
 });
@@ -661,7 +664,7 @@ test("saved relationship stage is refreshed in the contacts list", async ({page}
   await dialog.getByLabel("Relationship stage").selectOption("QUALIFIED");
   await dialog.getByRole("button",{name:"Save relationship",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button",{name:"Back to contacts",exact:true}).click();
+  await page.getByRole("navigation",{name:"Breadcrumb"}).getByRole("button",{name:"Back to contacts",exact:true}).click();
   await expect(row.locator(".cl-stage")).toHaveText("Qualified");
 });
 
@@ -1661,7 +1664,9 @@ test("dashboard call composer validates, retries and records call on linked cont
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("1 calls saved in this preview",{exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Open seeded contact"}).click();
-  await expect(page.getByText("Dashboard call regression",{exact:true}).first()).toBeVisible();
+  const history=page.getByRole("region",{name:"Activity history",exact:true});
+  await expect(history.getByRole("heading",{name:"Dashboard call regression",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Activity history",exact:true})).toHaveAttribute("aria-pressed","true");
 });
 test("dashboard call mobile composer protects draft and respects view-only access",async({page})=>{
   await page.goto("/dev/contacts-preview?clean=1&creationContext=dashboard-call&callAccess=view");
@@ -1921,7 +1926,7 @@ test("CRM-051 account-style detail header, live highlights and pinned shell",asy
   const details=root.locator(".cw-properties"), context=root.locator(".contact-detail-context");
   await expect(header.getByRole("heading",{level:1})).toContainText("Priya");
   await expect(highlights.locator("dt")).toHaveText(["Email","Phone","Account","Designation","Contact owner"]);
-  await expect(highlights.getByRole("link",{name:"priya.kapoor@meridian.example.com"})).toHaveAttribute("href","mailto:priya.kapoor@meridian.example.com");
+  await expect(highlights.getByRole("link",{name:"priya.kapoor@meridian.example.com"})).toHaveAttribute("href","mailto:priya.kapoor@meridian.example.com?subject=&body=");
   await expect(root.getByRole("button",{name:"Details",exact:true})).toHaveAttribute("aria-pressed","true");
   await expect(details.getByRole("button",{name:"Contact information"})).toHaveAttribute("aria-expanded","true");
   await expect(context.getByRole("heading",{name:"Related account"})).toBeVisible();

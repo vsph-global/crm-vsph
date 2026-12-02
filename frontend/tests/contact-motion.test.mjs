@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectionIndicator, activityKey, requiredActivityFields, taskStatusLabel, nextTaskCompletion, completionActor, allowedTaskStatuses, canManageTaskDetails, assignableTaskUser, taskEditPatch, localTaskDue, menuFocusIndex, canRescheduleTask } from "../src/components/contact/contactMotionUtils.js";
+import { selectionIndicator, activityKey, requiredActivityFields, taskStatusLabel, nextTaskCompletion, completionActor, allowedTaskStatuses, canManageTaskDetails, assignableTaskUser, taskEditPatch, localTaskDue, menuFocusIndex, canRescheduleTask, activityPopupPlacement } from "../src/components/contact/contactMotionUtils.js";
 
 test("indicator follows actual tab bounds including wrapped rows",()=>{
   assert.deepEqual(selectionIndicator({left:10,top:20},{left:30,bottom:64,width:90}),{x:20,y:41,width:90});
@@ -79,4 +79,11 @@ test("employees can only reschedule their own self-assigned open tasks",()=>{
   assert.equal(canRescheduleTask({...task,task_user_fk:"other"},access),false);
   assert.equal(canRescheduleTask({...task,task_status:"COMPLETED"},access),false);
   assert.equal(canRescheduleTask(task,{...access,canEdit:false}),false);
+});
+
+test("activity popups respect the fixed shell scrollport instead of the full viewport",()=>{
+  assert.deepEqual(activityPopupPlacement({top:510,bottom:554},{top:300,bottom:900}),{side:"bottom",height:330});
+  assert.deepEqual(activityPopupPlacement({top:650,bottom:694},{top:360,bottom:900}),{side:"top",height:274});
+  assert.deepEqual(activityPopupPlacement({top:500,bottom:544},{top:350,bottom:760}),{side:"bottom",height:200});
+  assert.deepEqual(activityPopupPlacement({top:100,bottom:144},{top:300,bottom:500}),{side:"bottom",height:184});
 });
