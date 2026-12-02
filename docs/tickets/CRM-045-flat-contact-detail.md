@@ -1,6 +1,6 @@
 # CRM-045 — Flat contact detail workspace
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [flat-interface-redesign.md](../flat-interface-redesign.md)
 - Blocked by: None (approved shared canvas specification)
 - Owner/session: ChatGPT
@@ -33,11 +33,11 @@ Node 22, frontend locked install, build, scoped lint, relevant existing and new 
 ## Evidence and review
 
 - Baseline: 15fbb1e8562bfb50cdd063871a41991cb389b747
-- Checks: NOT RUN
+- Source changes and browser assertions authored; local GitHub DNS resolution failed. Build, lint, unit, browser and actual visual checks NOT RUN.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
 
-- Next authorized action: Implement scoped source changes.
+- Next authorized action: Run applicable checks and obtain maintainer preview approval; independent review pending.
 - Updated: 2026-12-02

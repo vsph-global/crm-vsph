@@ -8,8 +8,8 @@ Branch `feat/flat-interface-redesign`, base `15fbb1e`. [Specification](docs/flat
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-044](docs/tickets/CRM-044-flat-dashboard.md) | IN_PROGRESS | Scoped dashboard and preview |
-| [CRM-045](docs/tickets/CRM-045-flat-contact-detail.md) | IN_PROGRESS | Scoped contact detail and preview |
+| [CRM-044](docs/tickets/CRM-044-flat-dashboard.md) | IN_REVIEW | Source authored; runtime checks pending |
+| [CRM-045](docs/tickets/CRM-045-flat-contact-detail.md) | IN_REVIEW | Source authored; runtime checks pending |
 | [CRM-046](docs/tickets/CRM-046-flat-responsive-qa.md) | BLOCKED | Verify both workspaces |
 | [CRM-047](docs/tickets/CRM-047-flat-release-review.md) | BLOCKED | Integrated verification and review |
 

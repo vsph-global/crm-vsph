@@ -204,3 +204,17 @@ test('local quick actions update call and opportunity metrics',async({page})=>{
   await expect(page.locator('.db-kpi-value').nth(3)).toHaveText('13');
   await expect(page.getByRole('button',{name:'Preview opportunity',exact:true})).toBeVisible();
 });
+
+
+test('flat dashboard canvas, panels and populated metrics', async ({page}) => {
+  await page.goto('/dev/dashboard-preview?role=admin');
+  await expect(page.locator('.db-kpi')).toHaveCount(4);
+  await expect(page.locator('.crm-flat-canvas')).toHaveCSS('background-color', 'rgb(248, 250, 252)');
+  for (const panel of await page.locator('.db-root .db-panel').all()) {
+    await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(panel).toHaveCSS('border-radius', '0px');
+    await expect(panel).toHaveCSS('box-shadow', 'none');
+  }
+  await expect(page.locator('.db-kpi-value').first()).not.toHaveText('0');
+  await expect(page.locator('.db-opportunity-table tbody tr').first()).toBeVisible();
+});

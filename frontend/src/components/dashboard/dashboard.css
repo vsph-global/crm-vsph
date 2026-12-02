@@ -33,7 +33,7 @@
 .db-refresh-confirm { color:var(--db-success); }
 .db-root .db-refresh-time { font-size:11px; color:var(--db-muted); }
 .db-kpi-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
-.db-panel { min-width:0; background:var(--db-surface); border:1px solid var(--db-border); border-radius:12px; }
+.db-panel { min-width:0; background:transparent; border:0; border-radius:0; }
 .db-kpi { padding:12px 14px; min-height:104px; }
 .db-tone-blue { --db-icon-bg:#eaf3ff; --db-icon:var(--db-blue); }
 .db-tone-teal { --db-icon-bg:#e5f6f3; --db-icon:#087e72; }
@@ -300,3 +300,45 @@
 @media(prefers-reduced-motion:reduce){.db-daily-target progress::-webkit-progress-value{transition:none}}
 
 .db-preview-form{max-width:480px}.db-dialog-form select{min-width:0;width:100%;min-height:44px;border:1px solid var(--db-border);border-radius:6px;padding:8px;color:var(--db-ink);background:var(--db-surface)}.db-dialog-form select:focus-visible{outline:2px solid var(--db-blue);outline-offset:2px}.db-destination>div{min-width:0}.db-destination table{table-layout:fixed;overflow-wrap:anywhere}.db-destination th,.db-destination td{font-size:12px}.db-root .db-destination a:focus-visible{outline:2px solid var(--db-blue);outline-offset:2px}.db-metric-link svg{flex:none}.db-task-row[data-completed=true] .db-record-link{text-decoration:line-through}.db-record-link:focus-visible{text-decoration:underline}.db-destination a{width:fit-content;max-width:100%;display:inline-block;min-height:24px}
+
+/* Flat dashboard workspace — content surfaces share the shell canvas.
+   Controls, dialogs, chart mechanics and table rules remain independent. */
+.db-root .db-kpi-grid { gap:16px; padding-block:4px 12px; margin-bottom:12px; }
+.db-root .db-kpi { position:relative; padding:8px 12px 8px 0; min-width:0; }
+.db-root .db-kpi-top>span:first-child { min-width:0; font-size:11px; letter-spacing:.035em; text-transform:uppercase; }
+.db-root .db-metric-link { text-transform:inherit; letter-spacing:inherit; font-size:inherit; }
+.db-root .db-kpi-icon { background:transparent; border-radius:0; width:22px; height:24px; }
+.db-root .db-kpi-value { color:var(--db-navy); font-size:30px; line-height:1.2; }
+.db-root .db-trend { background:transparent; border-radius:0; padding-inline:0; }
+.db-root .db-kpi:not(:first-child)::before { content:""; position:absolute; inset-block:8px; inset-inline-start:-8px; width:1px; background:var(--db-border); pointer-events:none; }
+.db-root .db-grid,.db-root .db-work-grid { border-top:1px solid var(--db-border); padding-top:12px; gap:24px; }
+.db-root .db-main-stack,.db-root .db-side-stack { gap:20px; }
+.db-root .db-main-stack>.db-panel+.db-panel,.db-root .db-side-stack>.db-panel+.db-panel { border-top:1px solid var(--db-border); padding-top:8px; }
+.db-root .db-panel-heading { padding-inline:0; border-bottom-color:var(--db-border); }
+.db-root .db-chart-body,.db-root .db-pipeline-body,.db-root .db-queue-toolbar,.db-root .db-attention,.db-root .db-timeline { padding-inline:0; }
+.db-root .db-daily-target { background:transparent; border:0; border-bottom:1px solid var(--db-border); border-radius:0; padding-inline:0; }
+.db-root .db-task-row:hover,.db-root .db-attention-row:is(button):hover,.db-root .db-opportunity-row:hover { background:#edf5fb; }
+.db-root .db-undo { border-radius:0; }
+@media (min-width:821px) {
+  .db-root .db-grid>.db-panel+.db-panel,.db-root .db-work-grid>.db-side-stack { position:relative; }
+  .db-root .db-grid>.db-panel+.db-panel::before,.db-root .db-work-grid>.db-side-stack::before { content:""; position:absolute; inset-block:0; inset-inline-start:-12px; width:1px; background:var(--db-border); pointer-events:none; }
+}
+@media (max-width:1050px) {
+  .db-root .db-kpi:nth-child(odd)::before { content:none; }
+}
+@media (max-width:820px) {
+  .db-root .db-grid,.db-root .db-work-grid { gap:16px; }
+  .db-root .db-grid>.db-panel+.db-panel,.db-root .db-work-grid>.db-side-stack { border-top:1px solid var(--db-border); padding-top:8px; }
+}
+@media (max-width:520px) {
+  .db-root .db-kpi-grid { gap:12px; }
+  .db-root .db-kpi { padding-inline-end:4px; }
+  .db-root .db-kpi:not(:first-child)::before { inset-inline-start:-6px; }
+  .db-root .db-kpi-value { font-size:24px; }
+  .db-root .db-kpi-top>span:first-child { font-size:10px; letter-spacing:0; }
+  .db-root .db-kpi-icon { width:16px; }
+}
+@media (max-width:340px) {
+  .db-root .db-kpi:not(:first-child)::before { content:none; }
+  .db-root .db-kpi+.db-kpi { border-top:1px solid var(--db-border); padding-top:12px; }
+}

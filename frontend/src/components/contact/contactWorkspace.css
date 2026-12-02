@@ -19,7 +19,7 @@
 .cw-workspace h1 { font-size:32px; line-height:40px; font-weight:700; overflow-wrap:anywhere; }
 .cw-workspace h2 { font-size:20px; line-height:28px; font-weight:600; }
 .cw-workspace h3 { font-size:16px; line-height:24px; font-weight:600; }
-.cw-panel { background:#fff; border:1px solid var(--cw-border); border-radius:8px; min-width:0; }
+.cw-panel { background:transparent; border:0; border-radius:0; min-width:0; }
 .cw-muted { color:var(--cw-secondary); font-size:14px; line-height:20px; overflow-wrap:anywhere; }
 .cw-back,.cw-link { display:inline-flex; align-items:center; gap:8px; color:var(--cw-accent); font-size:14px; font-weight:500; min-height:44px; width:max-content; cursor:pointer; }
 .cw-identity { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:24px; padding:24px; min-height:0; }
@@ -703,4 +703,23 @@
 @media(prefers-reduced-motion:reduce) {
   .cw-email-preview,.cw-email-envelope,.cw-email-mode-switch > span { animation:none !important; transition:none !important; }
   .cw-email-mode-switch button:not(:disabled):active,.cw-email-device-tabs button:not(:disabled):active { transform:none; }
+}
+
+/* Flat contact detail: preserve the established identity/properties/work-area
+   grid and functional controls. Only content surfaces lose card chrome. */
+.cw-workspace .cw-panel { box-shadow:none; }
+.cw-workspace .cw-record-grid > .cw-identity { padding-inline:0; padding-block-start:8px; }
+.cw-workspace .cw-record-grid .cw-properties .cw-panel-heading { margin-inline:0; border-top:1px solid var(--cw-divider); }
+.cw-workspace .cw-record-grid .cw-property-list,.cw-workspace .cw-record-grid .cw-disclosure,.cw-workspace .cw-record-grid .cw-timeline,.cw-workspace .cw-record-grid .cw-opportunities,.cw-workspace .cw-record-grid .cw-panel-header { padding-inline:0; }
+.cw-workspace .cw-record-grid .cw-details-footer { margin-inline:0; }
+.cw-workspace .cw-event-details { background:transparent; border-radius:0; border-top:1px solid var(--cw-divider); padding-inline:0; }
+@media (min-width:901px) {
+  .cw-workspace .cw-record-grid > .cw-work-area { position:relative; }
+  .cw-workspace .cw-record-grid > .cw-work-area::before { content:""; position:absolute; inset-block:0; inset-inline-start:-12px; width:1px; background:var(--cw-divider); pointer-events:none; }
+}
+@media (min-width:901px) and (max-width:1100px) {
+  .cw-workspace .cw-record-grid > .cw-work-area::before { inset-inline-start:-8px; }
+}
+@media (max-width:900px) {
+  .cw-workspace .cw-record-grid > .cw-work-area { border-top:1px solid var(--cw-divider); padding-top:8px; }
 }

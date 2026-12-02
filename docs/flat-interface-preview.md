@@ -1,0 +1,25 @@
+# Flat interface — populated local preview
+
+Branch: feat/flat-interface-redesign. Use Node 22 and the locked frontend install.
+
+```powershell
+cd D:\Projects\crm-vsph
+git fetch origin --prune
+git switch --track origin/feat/flat-interface-redesign
+cd frontend
+npm ci
+npm run dev
+```
+
+- Dashboard organization view: http://localhost:5173/dev/dashboard-preview?role=admin
+- Dashboard employee view: http://localhost:5173/dev/dashboard-preview
+- Full contact detail: http://localhost:5173/dev/contact-preview?scenario=full&clean=1
+- Minimal contact: http://localhost:5173/dev/contact-preview?scenario=minimal
+- Long contact: http://localhost:5173/dev/contact-preview?scenario=long
+- Dashboard empty/restricted/loading/error/read-only: add scenario query parameter.
+
+These existing preview adapters render the actual shared application components with fictional records and in-memory APIs, no backend or real email. The dashboard and contact fixture values remain unchanged. The contact preview already supports reset and write-failure simulation when clean=1 is omitted.
+
+Verify in frontend: npm run build, npm run lint, npm run test:contact-workspace, npm run test:contact-preview, npm run test:contact-motion, node --test tests/dashboard-preview.test.mjs. Use the existing documented pinned Playwright runner installation and run npx playwright test --config=playwright.dashboard.config.mjs and npm run test:contact-browser. Compare visual states at 360, 768, 1440, 1920. Inspect focus, date controls, task completion, chart selection and contact activity/opportunity controls. Verify preview modules absent from production graph.
+
+Source-only checkpoint: direct GitHub clone is blocked by DNS in execution container, so local install/build/browser checks and screenshots have not run. No hosted preview/deployment. Existing fixtures reused rather than creating sample data in production. No PR, merge, or deploy.
