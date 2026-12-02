@@ -1,10 +1,10 @@
 # CRM-050 — Pipeline clarity and closing-soon actions
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [dashboard-enhancement.md](../dashboard-enhancement.md)
-- Blocked by: CRM-049 verification (shared attention strip integration)
-- Owner/session: Unassigned
-- Branch/base revision: proposed `feat/flat-interface-redesign` / `91505f0d832d8672a4b81a6a9299d3aff242091d`
+- Blocked by: None — CRM-049 CI verified at f81d588
+- Owner/session: ChatGPT
+- Branch/base revision: `feat/flat-interface-redesign` / `f81d58820d768cb46f5699c824759d5ee1a9d7ae`
 - Risk: Standard
 
 ## Objective
@@ -40,13 +40,13 @@ Use existing synthetic dev previews, model tests, mocked authenticated dashboard
 ## Evidence and review
 
 - Baseline: 91505f0d832d8672a4b81a6a9299d3aff242091d (planning audit only)
-- Checks: NOT RUN — documentation planning only
-- Acceptance evidence: Pending
+- Checks: NOT RUN locally — checkout remains unavailable in current execution environment. Model, preview and mocked-live tests authored before implementation edits; red/green execution pending CI.
+- Acceptance evidence: source and regression assertions authored; runtime criteria unchecked. Exact server count distinct from bounded five-record preview, combined stage/urgency filters and focus on heading; synthetic 7 urgent / 5 returned fixture with unassigned stage outside preview.
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
 
-- Remaining work/blockers: Scope approved; verify named prerequisites and current branch before claiming.
-- Next authorized action: Claim when READY and preceding verification is recorded.
+- Remaining work/blockers: CI, visual acceptance and independent review pending.
+- Next authorized action: Verify latest CI and populated deadline preview; then refresh CRM-047 final integrated review.
 - Updated: 2026-12-02

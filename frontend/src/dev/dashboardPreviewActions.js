@@ -26,6 +26,7 @@ export function applyPreviewAction(data,access,intent,fields,id,occurredAt) {
     const closeLabel=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(close+'T00:00:00Z'));
     const urgent=(Date.parse(close)-Date.parse(data.daily.at(-1).date))/86400000<=3;
     next.opportunities=[...data.opportunities,{id,title,account,stage,close:closeLabel,closeDate:close,urgent}];
+    if(Number.isSafeInteger(data.urgentCount))next.urgentCount=data.urgentCount+(urgent?1:0);
     next.pipeline=data.pipeline.some(item=>item.stage===stage)?data.pipeline.map(item=>item.stage===stage?{...item,count:item.count+1}:item):[...data.pipeline,{stage,count:1}];
     next.daily=data.daily.map((row,i)=>i===data.daily.length-1?{...row,created:row.created+1}:row);eventTitle='Opportunity created';
   }

@@ -81,6 +81,7 @@ export function PipelineChart({pipeline,selected,onSelect}) {
       </svg>
       <div className="db-donut-center"><span>{focusRow?stageInfo(focusRow.stage).label:'Open opportunities'}</span><strong>{focusRow?focusRow.count:total}</strong></div>
     </div>
+    <p className="db-pipeline-total">Total open: <strong>{total.toLocaleString('en-IN')}</strong>{selected&&<span> · Selected: {stageInfo(selected).label}</span>}</p>
     {total===0?<p className="db-empty">No open opportunities.</p>:<div className="db-pipeline-legend">{pipeline.map(row=><button type="button" key={row.stage} aria-pressed={selected===row.stage} onFocus={()=>setHover(row.stage)} onBlur={()=>setHover(null)} onPointerEnter={()=>setHover(row.stage)} onPointerLeave={()=>setHover(null)} onClick={()=>onSelect(selected===row.stage?null:row.stage)}><i style={{background:stageInfo(row.stage).color}}/><span>{stageInfo(row.stage).label}</span><b>{row.count}</b><span className="db-percent">{(row.count/total*100).toFixed(1)}%</span></button>)}</div>}
   </div>;
 }

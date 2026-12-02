@@ -36,3 +36,6 @@ Same dashboard preview routes. Select Performance metric in the Performance over
 
 ## CRM-049 — Current work queue
 Use http://localhost:5173/dev/dashboard-preview?scenario=large-queue&role=admin for twelve synthetic records, including overlapping overdue/high priority, future/no-date high priority and a completed record. Attention appears above reporting. Select attention filters, reveal five more tasks at a time, collapse, test completion/undo and Open Tasks. Existing restricted/read-only/empty scenarios remain. CI and visual verification pending.
+
+## CRM-050 — Pipeline and deadlines
+Use http://localhost:5173/dev/dashboard-preview?scenario=pipeline-deadlines (or add &role=admin). Synthetic employee pipeline totals 26 open opportunities, 7 closing soon across scope, earliest 5 returned, Unassigned stage present in full pipeline but absent from preview. Click Upcoming deadlines, compose stage and closing-soon filters, clear, and open Opportunities. No backend changes; exact count separate from limited preview. CI and visual verification pending.

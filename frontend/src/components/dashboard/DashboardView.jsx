@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Phone, Presentation, ListChecks, Briefcase, ArrowUpRight, ArrowDownRight, RefreshCw, Check, Clock, AlertCircle, UserPlus, ChevronRight, Flag, CalendarClock, Undo2 } from 'lucide-react';
 import { OutreachChart, PipelineChart } from './DashboardCharts.jsx';
 import { STAGES } from './dashboardStages.js';
-import { dashboardPeriod, dashboardTaskWindow, smoothLine, sparklinePoints, dashboardWelcome, DASHBOARD_METRIC_MODULES, allowedDashboardMetrics, resolveDashboardMetric } from './dashboardModel.js';
+import { dashboardPeriod, dashboardTaskWindow, dashboardOpportunityPreview, dashboardUrgentSummary, smoothLine, sparklinePoints, dashboardWelcome, DASHBOARD_METRIC_MODULES, allowedDashboardMetrics, resolveDashboardMetric } from './dashboardModel.js';
 import { useChangeMotion } from './useChangeMotion.js';
 import { CustomRange, DailyCallTarget, QuickActions } from './DashboardExtras.jsx';
 import './dashboard.css';
@@ -30,8 +30,8 @@ function TaskCheck({task,onToggle,editable,pending=false,live=false}) {
     <span className="db-check-box" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span>
   </button>;
 }
-function Panel({title,description,action,children,className=''}) {
-  return <section className={'db-panel '+className}><header className="db-panel-heading"><div><h2>{title}</h2>{description&&<p>{description}</p>}</div>{action}</header>{children}</section>;
+function Panel({title,description,action,children,className='',headingRef}) {
+  return <section className={'db-panel '+className}><header className="db-panel-heading"><div><h2 ref={headingRef} tabIndex={headingRef?-1:undefined}>{title}</h2>{description&&<p>{description}</p>}</div>{action}</header>{children}</section>;
 }
 function Unavailable(){return <div className="db-empty"><AlertCircle size={19}/><p>Access restricted for this module.</p></div>}
 function MetricCard({metric,definition,days,group,rangeKey,onInspect}) {
@@ -105,10 +105,10 @@ function WorkQueue({tasks,filter,setFilter,limit,setLimit,onComplete,onUndo,filt
     </>}
   </Panel>;
 }
-function Attention({data,onFilter}) {
+function Attention({data,onFilter,onDeadlines}) {
   const overdue=data.tasks?.filter(t=>!t.done&&t.overdue).length;
   const high=data.tasks?.filter(t=>!t.done&&t.priority==='High').length;
-  const urgent=data.urgentCount??data.opportunities?.filter(o=>o.urgent).length;
+  const urgent=dashboardUrgentSummary(data.opportunities,data.urgentCount);
   const rows=data.tasks===null?[]:[
     {count:overdue,title:'Overdue tasks',detail:'Past their due date',filter:'Overdue',icon:Clock,tone:'danger'},
     {count:high,title:'High-priority tasks',detail:'Open urgent work',filter:'High priority',icon:Flag,tone:'warning'},
@@ -116,14 +116,24 @@ function Attention({data,onFilter}) {
   return <Panel className="db-attention-panel" title="Needs attention" description="Current work · Counts may overlap">
     {data.tasks===null&&data.opportunities===null?<Unavailable/>:<div className="db-attention">
       {rows.map(({count,title,detail,filter,icon:Icon,tone})=><button type="button" key={title} className="db-attention-row" onClick={()=>onFilter(filter)}><span className="db-alert-icon" data-tone={count?tone:'neutral'}><Icon size={16} aria-hidden="true"/></span><span><strong>{title}</strong><small>{detail}</small></span><b>{count}</b><ChevronRight size={15} aria-hidden="true"/></button>)}
-      {data.opportunities!==null&&<div className="db-attention-row"><span className="db-alert-icon" data-tone={urgent?'warning':'neutral'}><CalendarClock size={16} aria-hidden="true"/></span><span><strong>Upcoming deadlines</strong><small>Opportunities closing soon</small></span><b>{urgent}</b></div>}
+      {urgent&&<button type="button" className="db-attention-row" onClick={onDeadlines}><span className="db-alert-icon" data-tone={urgent.count?'warning':'neutral'}><CalendarClock size={16} aria-hidden="true"/></span><span><strong>Upcoming deadlines</strong><small>{urgent.exact?'Today and next 3 days':'Limited upcoming preview'}</small></span><b>{urgent.count}{!urgent.exact&&' in preview'}</b><ChevronRight size={15} aria-hidden="true"/></button>}
     </div>}
   </Panel>;
 }
-function Opportunities({items,selected,onSelect,onInspect}) {
-  const visible=items?.filter(o=>!selected||o.stage===selected).sort((a,b)=>(a.closeDate||'').localeCompare(b.closeDate||''));
-  return <Panel className="db-opportunities-panel" title="Upcoming opportunities" description={selected?(STAGES[selected]?.label||selected)+' · selected pipeline stage':'Open opportunities by expected close date'} action={selected&&<button type="button" className="db-text-button" onClick={()=>onSelect(null)}>Clear filter</button>}>
-    {items===null?<Unavailable/>:!visible.length?<div className="db-empty">No upcoming opportunities in this view.</div>:<table className="db-opportunity-table"><thead><tr><th scope="col">Opportunity</th><th scope="col">Account</th><th scope="col">Stage</th><th scope="col">Close date</th></tr></thead><tbody>{visible.map(o=><tr className="db-opportunity-row" key={o.id}><td><strong><button type="button" className="db-record-link" onClick={()=>onInspect(o)}>{o.title}</button></strong></td><td>{o.account}</td><td><span className="db-stage"><i style={{background:STAGES[o.stage]?.color||'#64748B'}}/>{STAGES[o.stage]?.label||o.stage}</span></td><td className="db-close-date">{o.close}</td></tr>)}</tbody></table>}
+function Opportunities({items,selected,urgentOnly,onUrgentChange,onClear,onInspect,onOpenModule,headingRef}) {
+  const preview=dashboardOpportunityPreview(items,selected,urgentOnly);
+  const visible=preview?.rows;
+  const filtered=!!selected||urgentOnly;
+  return <Panel className="db-opportunities-panel" title="Upcoming opportunities" headingRef={headingRef} description="Current snapshot · Earliest 5 open opportunities by expected close date" action={preview&&<button type="button" className="db-text-button" onClick={onOpenModule}>Open Opportunities <ChevronRight size={14} aria-hidden="true"/></button>}>
+    {preview===null?<Unavailable/>:<>
+      <div className="db-opportunities-toolbar">
+        <button type="button" className="db-text-button db-urgent-toggle" aria-pressed={urgentOnly} onClick={()=>onUrgentChange(!urgentOnly)}>Closing soon only</button>
+        {selected&&<span className="db-count">Stage: {STAGES[selected]?.label||selected}</span>}
+        {filtered&&<button type="button" className="db-text-button" onClick={()=>{headingRef.current?.focus();onClear();}}>Clear filter</button>}
+        <span className="db-count" role="status">Showing {visible.length} of {preview.total} preview records</span>
+      </div>
+      {!visible.length?<div className="db-empty">{filtered?'No matching records in the upcoming preview.':'No upcoming opportunities in this preview.'}</div>:<table className="db-opportunity-table"><thead><tr><th scope="col">Opportunity</th><th scope="col">Account</th><th scope="col">Stage</th><th scope="col">Close date</th></tr></thead><tbody>{visible.map(o=><tr className="db-opportunity-row" key={o.id}><td><strong><button type="button" className="db-record-link" onClick={()=>onInspect(o)}>{o.title}</button></strong></td><td>{o.account}</td><td><span className="db-stage"><i style={{background:STAGES[o.stage]?.color||'#64748B'}}/>{STAGES[o.stage]?.label||o.stage}</span></td><td className="db-close-date">{o.close}{o.urgent&&<span className="db-close-urgent">Closing soon</span>}</td></tr>)}</tbody></table>}
+    </>}
   </Panel>;
 }
 function RecentActivity({items,onInspect}) {
@@ -148,6 +158,12 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
   const [limit,setLimit]=useState(QUEUE_PAGE_SIZE);
   function setFilter(next){setQueueFilter(next);setLimit(QUEUE_PAGE_SIZE);}
   const [selected,setSelected]=useState(null);
+  const [urgentOnly,setUrgentOnly]=useState(false);
+  const opportunitiesHeading=useRef(null);
+  const canViewOpportunities=!!access.OPPORTUNITIES?.view&&data.opportunities!==null;
+  const validStage=canViewOpportunities&&data.pipeline?.some(row=>row.stage===selected)?selected:null;
+  if(status==='ready'&&selected!==validStage)setSelected(validStage);
+  if(status==='ready'&&!canViewOpportunities&&urgentOnly)setUrgentOnly(false);
   const [requestedMetric,setRequestedMetric]=useState('calls');
   const metricKey=resolveDashboardMetric(requestedMetric,access);
   if(status==='ready'&&requestedMetric!==metricKey)setRequestedMetric(metricKey);
@@ -177,7 +193,7 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
       </div>
     </header>
     {status==='loading'?<Skeleton/>:status==='error'?<div className="db-panel db-error" role="alert"><AlertCircle size={28}/><h2>Dashboard unavailable</h2><p>{errorMessage||'We could not load the dashboard. Try refreshing.'}</p><button type="button" className="db-refresh" onClick={onRefresh}>Try again</button></div>:<>
-      <Attention data={data} onFilter={next=>{setFilter(next);const target=Array.from(filterRef.current?.querySelectorAll('button')||[]).find(button=>button.textContent===next);target?.focus();}}/>
+      <Attention data={data} onDeadlines={()=>{setUrgentOnly(true);opportunitiesHeading.current?.focus();}} onFilter={next=>{setFilter(next);const target=Array.from(filterRef.current?.querySelectorAll('button')||[]).find(button=>button.textContent===next);target?.focus();}}/>
       <div className="db-report-toolbar">
         <div><h2>Reporting period</h2><p>Applies to KPIs and performance overview{endDate?' · '+period.current[0].date+' to '+endDate:''}</p></div>
         <div className="db-report-controls"><SelectionControl options={PERIODS} value={endDate?null:days} onChange={next=>setRange({days:next,endDate:undefined})} label="Activity date range" className="db-period" format={day=>day+'D'}/><CustomRange daily={data.daily} period={period} onApply={setRange}/></div>
@@ -187,9 +203,9 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
 
       <div className="db-grid">
         <Panel title="Performance overview" className="db-performance-panel" description={chartMetric?chartMetric.label+' · '+days+' days ending '+reportEnd:'Selected reporting period'} action={chartMetric&&<select className="db-performance-select" aria-label="Performance metric" value={metricKey} onChange={event=>setRequestedMetric(event.target.value)}>{METRICS.filter(metric=>metricOptions.includes(metric.key)).map(metric=><option key={metric.key} value={metric.key}>{metric.label}</option>)}</select>}>{chartMetric?<OutreachChart metricLabel={chartMetric.label} unit={chartMetric.unit} series={period.seriesByMetric[metricKey]} days={days} rangeKey={rangeKey+':'+metricKey} group={period.group}/>:<Unavailable/>}</Panel>
-        <Panel title="Opportunity pipeline" description="Current open opportunities by stage">{data.pipeline===null?<Unavailable/>:<PipelineChart pipeline={data.pipeline} selected={selected} onSelect={setSelected}/>}</Panel>
+        <Panel title="Opportunity pipeline" description="Current snapshot · All open opportunities by stage">{data.pipeline===null?<Unavailable/>:<PipelineChart pipeline={data.pipeline} selected={validStage} onSelect={setSelected}/>}</Panel>
         </div><div className="db-work-grid"><div className="db-main-stack"><WorkQueue tasks={data.tasks} filter={filter} setFilter={setFilter} limit={limit} setLimit={setLimit} onOpenModule={()=>onNavigate({module:'TASKS'})} onComplete={onComplete} onUndo={onUndo} filterRef={filterRef} editable={access.TASKS.edit} live={live} onInspect={task=>onNavigate({module:'TASKS',id:task.id})}/>
-        <Opportunities items={data.opportunities} selected={selected} onSelect={setSelected} onInspect={opportunity=>onNavigate({module:'OPPORTUNITIES',id:opportunity.id})}/>
+        <Opportunities items={canViewOpportunities?data.opportunities:null} selected={validStage} urgentOnly={urgentOnly&&canViewOpportunities} onUrgentChange={setUrgentOnly} onClear={()=>{setSelected(null);setUrgentOnly(false);}} headingRef={opportunitiesHeading} onOpenModule={()=>onNavigate({module:'OPPORTUNITIES'})} onInspect={opportunity=>onNavigate({module:'OPPORTUNITIES',id:opportunity.id})}/>
         </div><div className="db-side-stack">
         <RecentActivity items={data.activity} onInspect={item=>onNavigate({module:item.type==='task'?'TASKS':item.type==='opportunity'?'OPPORTUNITIES':'CONTACTS',id:item.recordId,event:item})}/>
       </div></div>

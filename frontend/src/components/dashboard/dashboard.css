@@ -361,3 +361,15 @@
   .db-root .db-attention-panel .db-attention { grid-template-columns:minmax(0,1fr); }
   .db-root .db-attention-panel .db-attention-row + .db-attention-row { border-inline-start:0; border-top:1px solid var(--db-border); padding-inline-start:4px; }
 }
+
+/* CRM-050: current snapshot totals and limited preview controls. */
+.db-pipeline-total { grid-column:1/-1; font-size:12px; color:var(--db-muted); padding-block:6px; }
+.db-pipeline-total strong { color:var(--db-navy); font-weight:600; }
+.db-opportunities-toolbar { display:flex; align-items:center; gap:4px 12px; flex-wrap:wrap; padding-block:4px; }
+.db-opportunities-toolbar .db-count:last-child { margin-inline-start:auto; white-space:normal; }
+.db-urgent-toggle[aria-pressed=true] { color:var(--db-navy); text-decoration:underline; text-underline-offset:3px; }
+.db-root .db-opportunities-panel .db-panel-heading { flex-wrap:wrap; }
+.db-opportunities-panel .db-panel-heading button { display:inline-flex; align-items:center; gap:4px; }
+.db-opportunities-panel h2:focus-visible { outline:2px solid var(--db-blue); outline-offset:2px; }
+.db-close-urgent { display:block; white-space:normal; color:#9a6700; font-size:11px; font-weight:500; margin-top:2px; overflow-wrap:anywhere; }
+.db-attention-panel .db-attention-row b { overflow-wrap:anywhere; }

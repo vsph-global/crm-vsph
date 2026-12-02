@@ -26,7 +26,7 @@ function PreviewContent({role,scenario}) {
     }else document.querySelector('[data-preview-destination-heading]')?.focus();
   },[location.pathname]);
   const access=dashboardAccess(module=>hasModule(module)&&canDoAction(module,'VIEW'),module=>canDoAction(module,'EDIT'),module=>canDoAction(module,'CREATE'));
-  const visibleData={...data,contacts:access.CONTACTS.view?data.contacts:[],tasks:access.TASKS.view?data.tasks:null,pipeline:access.OPPORTUNITIES.view?data.pipeline:null,opportunities:access.OPPORTUNITIES.view?data.opportunities:null,activity:data.activity.filter(item=>access[item.type==='task'?'TASKS':item.type==='opportunity'?'OPPORTUNITIES':'CONTACTS'].view)};
+  const visibleData={...data,contacts:access.CONTACTS.view?data.contacts:[],tasks:access.TASKS.view?data.tasks:null,pipeline:access.OPPORTUNITIES.view?data.pipeline:null,opportunities:access.OPPORTUNITIES.view?data.opportunities:null,urgentCount:access.OPPORTUNITIES.view?data.urgentCount:null,activity:data.activity.filter(item=>access[item.type==='task'?'TASKS':item.type==='opportunity'?'OPPORTUNITIES':'CONTACTS'].view)};
   const [status,setStatus]=useState(scenario==='loading'?'loading':scenario==='error'?'error':'ready');
   const [refreshing,setRefreshing]=useState(false);
   const [startedAt]=useState(()=>Date.now());
@@ -65,7 +65,7 @@ function PreviewContent({role,scenario}) {
 }
 function makeRouter(){
   const options=new URLSearchParams(window.location.search);
-  const scenario=['empty','restricted','read-only','loading','error','large-queue'].includes(options.get('scenario'))?options.get('scenario'):'populated';
+  const scenario=['empty','restricted','read-only','loading','error','large-queue','pipeline-deadlines'].includes(options.get('scenario'))?options.get('scenario'):'populated';
   const restricted=scenario==='restricted';
   const readOnly=scenario==='read-only';
   const role=options.get('role')==='admin'&&!restricted&&!readOnly?'admin':'bde';

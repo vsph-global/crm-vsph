@@ -135,3 +135,33 @@ test('live queue uses authorized priority ordering and disclosure without anothe
   await expect(queue.locator('.db-task-row')).toHaveCount(10);
   expect(requests).toBe(initial);
 });
+
+test('live closing-soon preview uses exact server count and never requests an invented filtered cohort',async({page})=>{
+  const sample={...makeDashboardFixture('bde','pipeline-deadlines'),userName:'Live Tester',access:dashboardAccess(()=>true,()=>false,()=>false),target:null};
+  const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':'authorization,content-type'};
+  let requests=0;
+  await page.addInitScript(()=>{localStorage.setItem('vsph_auth_token','mock-token');localStorage.setItem('vsph_user_role','SALES');localStorage.setItem('vsph_user_name','Live Tester');});
+  await page.route('**/api/**',route=>route.fulfill({status:404,json:{success:false,message:'Unmocked API route'},headers}));
+  await page.route('**/api/dashboard/overview',route=>{
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    requests++;
+    return route.fulfill({json:{success:true,data:sample},headers});
+  });
+  await page.goto('/v2/dashboard');
+  const deadlines=page.getByRole('button',{name:/Upcoming deadlines/}),upcoming=page.locator('.db-opportunities-panel');
+  await expect(deadlines.locator('b')).toHaveText('7');
+  const initial=requests;
+  await deadlines.click();
+  await expect(upcoming.locator('.db-opportunity-row')).toHaveCount(5);
+  await page.locator('.db-pipeline-legend').getByRole('button',{name:/Unassigned 2/}).click();
+  await expect(upcoming.locator('.db-opportunity-row')).toHaveCount(0);
+  expect(requests).toBe(initial);
+  sample.urgentCount=null;
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(deadlines).toContainText('5 in preview');
+  sample.access=dashboardAccess(module=>module!=='OPPORTUNITIES',()=>false,()=>false);
+  sample.opportunities=null;sample.pipeline=null;sample.urgentCount=null;
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(deadlines).toHaveCount(0);
+  await expect(upcoming.getByRole('button')).toHaveCount(0);
+});

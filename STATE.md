@@ -17,15 +17,15 @@ Fork/upstream main match; CRM-043 remains reserved. Local GitHub DNS blocked; co
 
 ### Dashboard enhancement (approved 2026-12-02)
 
-Same milestone/branch; [approved scope](docs/dashboard-enhancement.md). CRM-049 implementation checkpoint; CRM-050 not started.
+Same milestone/branch; [approved scope](docs/dashboard-enhancement.md). CRM-050 implementation checkpoint; final audit awaits verification.
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
 | [CRM-048](docs/tickets/CRM-048-dashboard-performance-explorer.md) | IN_REVIEW | CI SUCCESS at a979b06; visual/independent review pending |
-| [CRM-049](docs/tickets/CRM-049-dashboard-action-first-work.md) | IN_REVIEW | Source and tests authored; branch CI and visual acceptance pending |
-| [CRM-050](docs/tickets/CRM-050-dashboard-pipeline-deadlines.md) | BLOCKED | Depends on CRM-049 verification |
+| [CRM-049](docs/tickets/CRM-049-dashboard-action-first-work.md) | IN_REVIEW | CI SUCCESS at f81d588; visual/independent review pending |
+| [CRM-050](docs/tickets/CRM-050-dashboard-pipeline-deadlines.md) | IN_REVIEW | Source/tests authored; branch CI and visual acceptance pending |
 
-CRM-047 retains historical verification evidence but final release is blocked on CRM-048–050 verification and independent review. CRM-048 CI [46837376338](https://github.com/ThunderKhan/crm-vsph/actions/runs/46837376338) SUCCESS; CRM-049 source/test changes authored; local Git DNS still fails; CI must verify exact revision. No merge/deployment.
+CRM-047 retains historical verification evidence but final release is blocked on CRM-048–050 verification and independent review. CRM-048 CI [46837376338](https://github.com/ThunderKhan/crm-vsph/actions/runs/46837376338) SUCCESS; CRM-049 CI [46841581412](https://github.com/ThunderKhan/crm-vsph/actions/runs/46841581412) SUCCESS; CRM-050 source/test changes authored; local checkout unavailable; CI must verify exact revision. No merge/deployment.
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 

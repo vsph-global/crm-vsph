@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDashboardFixture } from "../src/dev/dashboardPreviewFixtures.js";
 import { applyPreviewAction } from "../src/dev/dashboardPreviewActions.js";
-import { dashboardPeriod, allowedDashboardMetrics, resolveDashboardMetric, filterDashboardTasks, prioritizeDashboardTasks, dashboardTaskWindow, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome, validateDashboardRange, dashboardAccess, allowedDashboardActions, dashboardTarget } from "../src/components/dashboard/dashboardModel.js";
+import { dashboardPeriod, allowedDashboardMetrics, resolveDashboardMetric, filterDashboardTasks, prioritizeDashboardTasks, dashboardTaskWindow, dashboardOpportunityPreview, dashboardUrgentSummary, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome, validateDashboardRange, dashboardAccess, allowedDashboardActions, dashboardTarget } from "../src/components/dashboard/dashboardModel.js";
 
 test("each period reconciles plotted totals and previous period",()=>{
   for(const role of ["bde","admin"])for(const days of [7,30,90]){
@@ -175,4 +175,30 @@ test("queue window bounds visible rows after filtering and preserves exact count
   }
   assert.deepEqual(dashboardTaskWindow([],"All",5),{rows:[],total:0});
   assert.equal(dashboardTaskWindow(null,"All",5),null);
+});
+
+test("opportunity preview takes the earliest five before composing stage and urgency filters",()=>{
+  const data=makeDashboardFixture("bde","pipeline-deadlines");
+  const rows=data.opportunities;
+  const result=dashboardOpportunityPreview(rows);
+  assert.equal(result.total,5);
+  assert.equal(result.rows.length,5);
+  assert.ok(result.rows.every(row=>row.urgent));
+  assert.equal(dashboardOpportunityPreview(rows,"UNASSIGNED",true).rows.length,0);
+  assert.equal(dashboardOpportunityPreview(rows,"PITCH_DONE",true).rows.length,2);
+  assert.deepEqual(dashboardOpportunityPreview([...rows,{id:"later",stage:"UNASSIGNED",closeDate:"2026-12-20",urgent:false}],"UNASSIGNED").rows,[]);
+  assert.deepEqual(dashboardUrgentSummary(rows,data.urgentCount),{count:7,exact:true});
+  assert.deepEqual(dashboardUrgentSummary(rows,null),{count:5,exact:false});
+  assert.equal(dashboardUrgentSummary(null,7),null);
+  assert.equal(dashboardOpportunityPreview(null),null);
+  assert.deepEqual(dashboardOpportunityPreview([]),{rows:[],total:0});
+});
+test("synthetic opportunity creation updates exact urgency without changing the preview limit",()=>{
+  const data=makeDashboardFixture("bde","pipeline-deadlines");
+  const next=applyPreviewAction(data,dashboardAccess(()=>true,()=>true,()=>true),"opportunity",{title:"New closing opportunity",close:"2026-11-30"},"new-opp",data.activityClock).data;
+  assert.equal(next.urgentCount,8);
+  assert.equal(data.urgentCount,7);
+  assert.equal(dashboardOpportunityPreview(next.opportunities).rows.length,5);
+  assert.equal(dashboardOpportunityPreview(next.opportunities).rows[0].id,"new-opp");
+  assert.equal(next.pipeline.reduce((sum,row)=>sum+row.count,0),data.pipeline.reduce((sum,row)=>sum+row.count,0)+1);
 });

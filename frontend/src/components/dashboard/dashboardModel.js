@@ -30,6 +30,17 @@ export function dashboardTaskWindow(tasks,filter,limit=5) {
   const matching=prioritizeDashboardTasks(filterDashboardTasks(tasks,filter));
   return {rows:matching.slice(0,limit),total:matching.length};
 }
+// The server supplies up to five upcoming records, not the entire pipeline.
+export function dashboardOpportunityPreview(items,stage=null,urgentOnly=false) {
+  if(items===null)return null;
+  const preview=[...items].sort((a,b)=>(a.closeDate||"").localeCompare(b.closeDate||"")||String(a.id).localeCompare(String(b.id))).slice(0,5);
+  return {rows:preview.filter(row=>(!stage||row.stage===stage)&&(!urgentOnly||row.urgent)),total:preview.length};
+}
+export function dashboardUrgentSummary(items,urgentCount) {
+  if(items===null)return null;
+  if(Number.isSafeInteger(urgentCount)&&urgentCount>=0)return {count:urgentCount,exact:true};
+  return {count:dashboardOpportunityPreview(items,null,true).rows.length,exact:false};
+}
 export function completeDashboardTask(data,id,occurredAt=data.activityClock) {
   if(!data.tasks?.some(t=>t.id===id&&!t.done))return data;
   const task=data.tasks.find(t=>t.id===id);
