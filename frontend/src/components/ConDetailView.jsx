@@ -197,7 +197,7 @@ function WorkspaceSwitch({view,onChange,contentId,canViewOpportunities,opportuni
     buttons[next]?.click();
   }
   return <div className="cw-workspace-switch" role="group" aria-label="Contact workspace views" data-view={view} onKeyDown={handleKeys}>
-    {[["details","Details"],["activity","Activity history"],...(canViewOpportunities?[["opportunities","Opportunities"]]:[])].map(([value,label])=><button type="button" key={value} aria-pressed={view===value} aria-controls={contentId} onClick={()=>onChange(value)}>{label}{value==="opportunities"&&<span aria-hidden="true"> ({opportunityCount})</span>}</button>)}
+    {[["details","Details"],["activity","Activity history"],...(canViewOpportunities?[["opportunities","Opportunities"]]:[])].map(([value,label])=><button type="button" key={value} data-workspace-view={value} aria-pressed={view===value} aria-controls={contentId} onClick={()=>onChange(value)}>{label}{value==="opportunities"&&<span aria-hidden="true"> ({opportunityCount})</span>}</button>)}
   </div>;
 }
 
@@ -262,12 +262,16 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
   const canEditOpportunity=canViewOpportunities&&canDoAction("OPPORTUNITIES","EDIT");
   const requestedView=searchParams.get("contact_view");
   const tab=canViewOpportunities&&requestedView==="opportunities"?"opportunities":requestedView==="activity"?"activity":"details";
-  const activityView=useActivityView(), workspaceContentId=useId();
+  const activityView=useActivityView(), workspaceContentId=useId(), workspaceRef=useRef(null);
   const [filter,setFilter] = useState("all"), [mode,setMode] = useState(null);
   function switchWorkspace(value){
     if(value===tab)return;
     activityView.setFilterOpen(false);setNewActivity(null);
     setSearchParams(previous=>{const next=new URLSearchParams(previous);if(value==="details")next.delete("contact_view");else next.set("contact_view",value);return next;},{replace:true,preventScrollReset:true});
+  }
+  function viewActivityFromContext(){
+    switchWorkspace("activity");
+    workspaceRef.current?.querySelector('button[data-workspace-view="activity"]')?.focus();
   }
   const [call,setCall] = useState(blankCall), [task,setTask] = useState(blankTask), [email,setEmail] = useState(blankEmail);
   const [emailTemplates,setEmailTemplates]=useState([]), [templateError,setTemplateError]=useState("");
@@ -538,7 +542,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
       {contact.contact_call_status==="DNC"&&<p className="cw-contact-caution" role="status">Do not call — check the contact’s communication preferences before outreach.</p>}
       </header>
       <div className="contact-detail-main">
-        <section className="cw-panel contact-detail-primary" aria-label="Contact workspace">
+        <section ref={workspaceRef} className="cw-panel contact-detail-primary" aria-label="Contact workspace">
           <WorkspaceSwitch view={tab} onChange={switchWorkspace} contentId={workspaceContentId} canViewOpportunities={canViewOpportunities} opportunityCount={contact.opportunities?.length ?? 0}/>
           <div id={workspaceContentId} className="cw-work-area-content">
             <div hidden={tab!=="details"}><ContactProperties contact={contact}/></div>
@@ -548,7 +552,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
             </section>}
           </div>
         </section>
-        <ContactContext contact={contact} summary={summary} historyLoading={historyLoading} historyError={historyError} canViewTasks={canViewTasks} onViewActivity={()=>switchWorkspace("activity")} onEditRelationship={canEdit?e=>{dialogOpener.current=e.currentTarget;setRelationshipEditing(true);}:undefined}/>
+        <ContactContext contact={contact} summary={summary} historyLoading={historyLoading} historyError={historyError} canViewTasks={canViewTasks} onViewActivity={viewActivityFromContext} onEditRelationship={canEdit?e=>{dialogOpener.current=e.currentTarget;setRelationshipEditing(true);}:undefined}/>
       </div>
       {entryCorrection&&<EntryCorrectionDialog record={entryCorrection.record} remove={entryCorrection.remove} endpoint={endpoint} onClose={()=>setEntryCorrection(null)} onSaved={record=>{setEntries(prev=>record?prev.map(x=>x.entry_id===record.entry_id?record:x):prev.filter(x=>x.entry_id!==entryCorrection.record.entry_id));onChanged?.();}}/>}
       {opportunityEditing&&<OpportunityEditor record={opportunityEditing.record} endpoint={endpoint} onClose={()=>setOpportunityEditing(null)} onSaved={record=>setContact(prev=>({...prev,opportunities:[record,...(prev.opportunities||[]).filter(o=>o.opportunity_id!==record.opportunity_id)]}))}/>}

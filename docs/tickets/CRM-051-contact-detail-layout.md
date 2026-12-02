@@ -25,3 +25,6 @@ Initial implementation commit 87551c58aaeb94d66658bfbcced1964157aac938 pushed on
 
 ## CI regression correction — 2026-12-02
 Run [46873180475](https://github.com/ThunderKhan/crm-vsph/actions/runs/46873180475): backend, locked install, unit/preview/motion tests, production build, strict contact lint and full lint regression passed; browser 78/83, five failures. Correct popup placement relative to visible scrollport (unit and browser bounds checks), scope back navigation to the actual record breadcrumb, retain valid existing mailto output, and use explicit Activity deep links for dashboard activity entry points. No tests skipped, no timeouts increased, no forced clicks. Fresh push-triggered run required; status remains IN_REVIEW until results and visual review.
+
+## Automated checkpoint accepted for next ticket
+Run [46874868724](https://github.com/ThunderKhan/crm-vsph/actions/runs/46874868724) SUCCESS at 54a30da0a7bd540e48e9414059f682865651a405: 69/69 frontend unit tests (32 workspace, 27 preview, 10 motion), 83/83 Chromium browser tests, 147/147 backend tests (1 DB, 146 full), build and both lint gates passed; 51 unchanged legacy lint findings. Maintainer authorized proceeding to CRM-052. Layout automated checkpoint satisfied; final visual acceptance, independent review and integration remain outstanding. Keep IN_REVIEW, not DONE.

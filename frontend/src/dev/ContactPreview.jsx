@@ -38,6 +38,7 @@ const platformFormsPreview=listPreview&&["platform-organizations","platform-empl
 const platformRole=options.get("platformAccess")==="denied"?"ADMIN":"SUPER_ADMIN";
 const store = createContactPreviewStore({platformPreviewRole:platformFormsPreview?platformRole:null,teamPreviewRole:teamFormsPreview?teamRole:null,templatePreview:templateFormsPreview,taskPreview:taskFormsPreview,taskPreviewEmployee:taskFormsPreview&&["employee","view"].includes(taskAccess),campaignPreview:campaignFormsPreview,projectPreview:projectFormsPreview,populatedList:listPreview,accountPreview:accountFormsPreview,opportunityPreview:opportunityFormsPreview||opportunityAccountPreview});
 if(options.get("emailPreviewFailure")==="1")store.failNextEmailPreview();
+if(options.get("historyFailure")==="1")store.setHistoryFailure(true);
 const selected = PREVIEW_SCENARIOS.find(s=>s.id===options.get("scenario") || s.label.toLowerCase().split(" ")[0]===options.get("scenario")) || PREVIEW_SCENARIOS[0];
 const contactPath = code => "/v2/contacts/"+encodeURIComponent(code);
 const accountCreationPreview = listPreview && options.get("creationContext")==="account";
@@ -70,6 +71,7 @@ function PreviewControls({ reset }) {
       {!listPreview&&PREVIEW_SCENARIOS.map(s=><button type="button" key={s.id} className="min-h-[44px] px-3 border border-slate-300 rounded-md hover:bg-vsph-grey" onClick={()=>navigate(contactPath(s.code)+(new URLSearchParams(location.search).get("contact_view")==="activity"?"?contact_view=activity":""))}>{s.label}</button>)}
       <label className="flex items-center gap-2 min-h-[44px] cursor-pointer"><input type="checkbox" className="!w-4 !min-h-0" checked={slow} onChange={changeDelay}/> Slow requests</label>
       <button type="button" className="min-h-[44px] px-3 border border-slate-300 rounded-md hover:bg-vsph-grey" onClick={()=>{store.failNextWrite();}} title="Simulate a failure on the next write; retries work normally">Fail next write</button>
+      {options.get("historyFailure")==="1"&&<button type="button" className="min-h-[44px] px-3 border border-slate-300 rounded-md hover:bg-vsph-grey" onClick={()=>store.setHistoryFailure(false)}>Restore history requests</button>}
       <button type="button" className="min-h-[44px] px-3 border border-vsph-navy rounded-md font-medium" onClick={reset}>Reset data</button>
     </div>
   </div>;

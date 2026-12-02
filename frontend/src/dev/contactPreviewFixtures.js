@@ -160,7 +160,7 @@ function populatedContacts() {
 }
 
 export function createContactPreviewStore({ now = () => new Date().toISOString(), populatedList = false, accountPreview = false, opportunityPreview = false, projectPreview = false, campaignPreview = false, taskPreview = false, taskPreviewEmployee = false, templatePreview = false, teamPreviewRole = null, platformPreviewRole = null } = {}) {
-  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites, templateRecords, teamRecords, platformTenants, platformUsers;
+  let contacts, calls, tasks, entries, serial, failNext, failNextEmail, historyFailure, delay, generation, accountWrites, opportunityWrites, projectWrites, campaignWrites, templateRecords, teamRecords, platformTenants, platformUsers;
   generation = 0;
   function reset() {
     contacts = copy(populatedList ? populatedContacts() : [full,sparse,long,reference]); calls = copy(seedCalls); tasks = copy(seedTasks); entries=[];
@@ -180,7 +180,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     teamRecords=[{user_id:"preview-owner",user_name:"Preview Owner",user_email:"owner@example.test",user_role:"ADMIN",user_is_tenant_owner:true,user_status:true,modules:null},{...PREVIEW_USER,user_email:"admin@example.test",user_role:"ADMIN",user_status:true,modules:null},{user_id:"preview-peer",user_name:"Peer Admin",user_email:"peer@example.test",user_role:"ADMIN",user_status:false,modules:null,pendingInvitation:{invitation_id:"preview-peer-invite"}},{user_id:"preview-user-2",user_name:"Maya Rao",user_email:"maya@example.test",user_role:"USER",user_status:true,modules:["CONTACTS"],moduleActions:{CONTACTS:["VIEW"]}}];
     platformTenants=[{tenant_id:"preview-org-a",tenant_name:"Support Alpha",tenant_code:"ALPHA",tenant_plan:"PROFESSIONAL",tenant_status:"ACTIVE",tenant_sync_status:"INTERNAL_MANUAL",tenant_entitlements:[{entitlement_status:"ACTIVE"}]},{tenant_id:"preview-org-b",tenant_name:"Support Beta",tenant_code:"BETA",tenant_plan:"CUSTOM",tenant_status:"INACTIVE",tenant_entitlements:[{entitlement_status:"SUSPENDED"}]}];
     platformUsers=[{user_id:"preview-support-user",user_name:"Support Employee",user_email:"support@example.test",tenant_fk:"preview-org-a",user_role:"USER",user_department:"SALES",user_status:true,user_is_tenant_owner:false}];
-    serial = 0; failNext = false; failNextEmail = false; delay = 250; generation++;
+    serial = 0; failNext = false; failNextEmail = false; historyFailure = false; delay = 250; generation++;
   }
   reset();
   const id = kind => "preview-"+kind+"-new-"+(++serial);
@@ -249,6 +249,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     const contact = contactRoute ? contactById(decodeURIComponent(contactRoute[1])) : null;
     const taskRoute = /^\/api\/tasks\/([^/]+)$/.exec(path);
     const task = taskRoute ? tasks.find(t=>t.task_id===decodeURIComponent(taskRoute[1])) : null;
+    if (historyFailure && method==="GET" && path==="/api/calls" && params.contact_id) return fail("Simulated call history failure.");
     if (method!=="GET" && path!=="/api/emails/preview" && failNext) { failNext=false; return fail("Simulated preview failure. Your data was not changed."); }
     if(platformPreviewRole&&(path==="/api/users"||path==="/api/tenants"||path.startsWith("/api/tenants/"))){
       if(platformPreviewRole!=="SUPER_ADMIN")return fail("Superadmin access required.");
@@ -561,6 +562,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
     setDelay(ms) { delay = ms; },
     failNextWrite() { failNext = true; },
     failNextEmailPreview() { failNextEmail = true; },
+    setHistoryFailure(enabled) { historyFailure = Boolean(enabled); },
     // Capture the generation so a reset cannot be undone by an old in-flight request.
     async request(method,endpoint,payload) {
       const requestedGeneration = generation;

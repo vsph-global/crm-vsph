@@ -1,9 +1,9 @@
 # CRM-052 — Contact interaction parity and responsive verification
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [contact-detail-redesign.md](../contact-detail-redesign.md)
-- Blocked by: CRM-051
-- Owner/session: Unassigned
+- Blocked by: None — CRM-051 automated checkpoint verified and maintainer authorized progression
+- Owner/session: ChatGPT
 - Branch/base revision: feat/contact-detail-redesign / e0db406
 - Risk: Standard
 
@@ -19,3 +19,11 @@ Backend, schema, API, permissions changes, unrelated modules and deployment.
 
 ## Verification and handoff
 Node 22, locked install, build, strict contact lint, unit/preview/motion and browser tests. Local GitHub DNS blocked; runtime NOT RUN. Await visual and independent review. No later ticket execution until authorized. Updated 2026-12-02.
+
+## CRM-052 execution checkpoint
+- Baseline 54a30da verified on feature branch; CI [46874868724](https://github.com/ThunderKhan/crm-vsph/actions/runs/46874868724) SUCCESS (299 tests). Existing test cases cover calls, notes, communication, DNC, email templates/attachments, failed writes, task updates, opportunity create/edit, relationships, record navigation, drafts, permissions, keyboard and reduced motion.
+- Reviewed approved spec, ticket workflow, engineering/product/design rules and Playwright, accessibility, verification-before-completion skills. Compared pre-redesign properties against current source: retained existing field bindings and safe link helpers.
+- Extend the four-width geometry cases to full, minimal and long scenarios; verify real column counts, sidebar geometry, no horizontal overflow, keyboard Home/End and focus. Add separate grouped-field/link/copy, empty-state, denied deep-link, failed-history/retry and mobile context-navigation regressions.
+- Add deterministic opt-in DEV-only history fault injection and a fixture test. Sidebar View activity now moves focus to the selected Activity control so users do not remain at the bottom of a stacked mobile sidebar.
+- Existing CI gates retained without skips, retries, forced clicks or increased timeouts. No backend/schema/API/auth/dependency changes. New revision verification pending; local browser and separate reviewer unavailable. Do not claim WCAG conformance. Rollback: revert CRM-052 commit only.
+- Next action: confirm fresh full CI, then record evidence and obtain visual acceptance; CRM-053 remains blocked pending verification.

@@ -6,8 +6,8 @@ Last updated: 2026-12-02
 
 Branch `feat/contact-detail-redesign`, base `e0db406`. [Spec](docs/contact-detail-redesign.md) · [Preview](docs/contact-detail-preview.md).
 
-- [CRM-051](docs/tickets/CRM-051-contact-detail-layout.md): IN_REVIEW — source implementation at 87551c5; regression updates and existing CI branch trigger; local DNS blocked, CI run 46873180475 passed build/lint/unit/backend but failed 5/83 browser cases; targeted corrections pushed, fresh CI and visual verification pending.
-- [CRM-052](docs/tickets/CRM-052-contact-detail-verification.md): BLOCKED by CRM-051.
+- [CRM-051](docs/tickets/CRM-051-contact-detail-layout.md): IN_REVIEW — automated checkpoint verified, CI [46874868724](https://github.com/ThunderKhan/crm-vsph/actions/runs/46874868724) SUCCESS at 54a30da (299 tests); final visual/independent review pending. Maintainer authorized CRM-052.
+- [CRM-052](docs/tickets/CRM-052-contact-detail-verification.md): IN_PROGRESS — expanded responsive/interaction regressions, synthetic history failure and mobile focus correction; fresh CI pending.
 - [CRM-053](docs/tickets/CRM-053-contact-detail-release-review.md): BLOCKED by CRM-051 and CRM-052.
 
 No PR, merge or deployment.

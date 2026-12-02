@@ -381,3 +381,18 @@ test("platform preview denies organization admins and cross-tenant edits; never 
  assert.equal(organization.data.tenant_status,"ACTIVE");
  assert.equal(organization.data.tenant_entitlements[0].entitlement_status,"ACTIVE");
 });
+
+test("CRM-052 simulated call history failure is isolated, recoverable and resettable",async()=>{
+  const s=make(), path="/api/calls?contact_id="+full;
+  s.setHistoryFailure(true);
+  assert.deepEqual(await s.request("GET",path),{success:false,message:"Simulated call history failure."});
+  assert.equal((await s.request("GET","/api/contacts/"+full)).success,true);
+  assert.equal((await s.request("GET","/api/tasks?contact_id="+full)).data.length,2);
+  assert.equal((await s.request("GET",path)).success,false);
+  s.setHistoryFailure(false);
+  assert.equal((await s.request("GET",path)).length,2);
+  s.setHistoryFailure(true);
+  s.reset();
+  s.setDelay(0);
+  assert.equal((await s.request("GET",path)).length,2);
+});
