@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDashboardFixture } from "../src/dev/dashboardPreviewFixtures.js";
 import { applyPreviewAction } from "../src/dev/dashboardPreviewActions.js";
-import { dashboardPeriod, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome, validateDashboardRange, dashboardAccess, allowedDashboardActions, dashboardTarget } from "../src/components/dashboard/dashboardModel.js";
+import { dashboardPeriod, allowedDashboardMetrics, resolveDashboardMetric, filterDashboardTasks, completeDashboardTask, undoDashboardTask, smoothLine, sparklinePoints, dashboardWelcome, validateDashboardRange, dashboardAccess, allowedDashboardActions, dashboardTarget } from "../src/components/dashboard/dashboardModel.js";
 
 test("each period reconciles plotted totals and previous period",()=>{
   for(const role of ["bde","admin"])for(const days of [7,30,90]){
@@ -119,4 +119,36 @@ test("preview writes are permission gated, immutable and update appropriate coun
   assert.equal(opp.data.daily.at(-1).created,data.daily.at(-1).created+1);
   assert.equal(opp.data.pipeline[0].count,data.pipeline[0].count+1);
   assert.ok(applyPreviewAction(data,access,"opportunity",{title:"Bad",close:"2026-02-30"},"test",stamp).error);
+});
+
+test("every selectable metric reconciles grouped current and previous totals, including custom periods",()=>{
+  for(const role of ["bde","admin"])for(const scenario of ["populated","empty"]){
+    const {daily}=makeDashboardFixture(role,scenario);
+    for(const [days,endDate] of [[7,undefined],[30,undefined],[90,undefined],[1,daily[150].date],[14,daily[163].date]]){
+      const period=dashboardPeriod(daily,days,endDate);
+      for(const key of ["calls","pitches","completed","created"]){
+        const rows=period.seriesByMetric[key];
+        assert.equal(rows.reduce((sum,r)=>sum+r.current,0),period.metrics[key].value);
+        assert.equal(rows.reduce((sum,r)=>sum+r.prior,0),period.metrics[key].prior);
+        assert.deepEqual(rows.map(r=>r.current),period.metrics[key].trend);
+        assert.equal(rows.length,Math.ceil(days/period.group));
+        assert.equal(rows[0].start,period.current[0].date);
+        assert.equal(rows.at(-1).end,period.current.at(-1).date);
+        for(const [i,row] of rows.entries()){
+          assert.equal(row.current,period.current.slice(i*period.group,(i+1)*period.group).reduce((sum,r)=>sum+r[key],0));
+          assert.equal(row.prior,period.previous.slice(i*period.group,(i+1)*period.group).reduce((sum,r)=>sum+r[key],0));
+        }
+      }
+      assert.deepEqual(period.series,period.seriesByMetric.calls);
+    }
+  }
+});
+test("performance metric selection falls back deterministically and never selects a restricted metric",()=>{
+  const access=dashboardAccess(module=>module==="OPPORTUNITIES",()=>false,()=>false);
+  assert.deepEqual(allowedDashboardMetrics(access),["pitches","created"]);
+  assert.equal(resolveDashboardMetric("calls",access),"pitches");
+  assert.equal(resolveDashboardMetric("created",access),"created");
+  assert.equal(resolveDashboardMetric("unknown",access),"pitches");
+  assert.equal(resolveDashboardMetric("completed",dashboardAccess(()=>false,()=>false,()=>false)),null);
+  assert.equal(resolveDashboardMetric("calls",dashboardAccess(()=>true,()=>false,()=>false)),"calls");
 });

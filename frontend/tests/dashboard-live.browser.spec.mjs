@@ -76,3 +76,37 @@ for(const viewport of [{width:1680,height:806},{width:390,height:720}]){
     await expect(page.getByRole('navigation',{name:'Navigation'})).toBeInViewport();
   });
 }
+
+test('live performance explorer switches metrics locally and drops selection when access changes',async({page})=>{
+  const sample={...makeDashboardFixture(),userName:'Live Tester',access:dashboardAccess(()=>true,()=>true,()=>true),target:null};
+  const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':'authorization,content-type'};
+  let overviewRequests=0;
+  await page.addInitScript(()=>{localStorage.setItem('vsph_auth_token','mock-token');localStorage.setItem('vsph_user_role','SALES');localStorage.setItem('vsph_user_name','Live Tester');});
+  await page.route('**/api/**',route=>route.fulfill({status:404,json:{success:false,message:'Unmocked API route'},headers}));
+  await page.route('**/api/dashboard/overview',route=>{
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    overviewRequests++;
+    return route.fulfill({json:{success:true,data:sample},headers});
+  });
+  await page.goto('/v2/dashboard');
+  const selector=page.getByRole('combobox',{name:'Performance metric'});
+  await expect(selector).toHaveValue('calls');
+  const initial=overviewRequests;
+  await selector.selectOption('created');
+  await expect(page.locator('.db-chart-body svg[role=img]')).toHaveAttribute('aria-label',/^Opportunities created over 7 days:/);
+  await page.getByRole('button',{name:'90D',exact:true}).click();
+  await expect(page.locator('.db-chart-body svg[role=img]')).toHaveAttribute('aria-label',/^Opportunities created over 90 days:/);
+  expect(overviewRequests).toBe(initial);
+  sample.access=dashboardAccess(module=>module==='TASKS',()=>false,()=>false);
+  sample.pipeline=null;sample.opportunities=null;
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(selector).toHaveValue('completed');
+  await expect(selector.locator('option')).toHaveCount(1);
+  await expect(page.locator('.db-chart-body svg[role=img]')).toHaveAttribute('aria-label',/^Tasks completed over 90 days:/);
+  sample.access=dashboardAccess(()=>false,()=>false,()=>false);
+  sample.tasks=null;sample.activity=[];
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(selector).toHaveCount(0);
+  await expect(page.locator('.db-chart-body')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Performance overview'})).toBeVisible();
+});

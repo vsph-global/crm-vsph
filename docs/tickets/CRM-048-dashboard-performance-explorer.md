@@ -1,10 +1,10 @@
 # CRM-048 — Multi-metric dashboard performance explorer
 
-- Status: DRAFT
+- Status: IN_REVIEW
 - Feature/spec: [dashboard-enhancement.md](../dashboard-enhancement.md)
-- Blocked by: None after scope approval; flat implementation baseline already verified
-- Owner/session: Unassigned
-- Branch/base revision: proposed `feat/flat-interface-redesign` / `91505f0d832d8672a4b81a6a9299d3aff242091d`
+- Blocked by: None — user approved scope and prior flat CI passed
+- Owner/session: ChatGPT
+- Branch/base revision: `feat/flat-interface-redesign` / `0afad4eba6851466f1a4a0dc0f02f1714b5f5a84`
 - Risk: Standard
 
 ## Objective
@@ -40,13 +40,13 @@ Use existing synthetic dev previews, model tests, mocked authenticated dashboard
 ## Evidence and review
 
 - Baseline: 91505f0d832d8672a4b81a6a9299d3aff242091d (planning audit only)
-- Checks: NOT RUN — documentation planning only
-- Acceptance evidence: Pending
+- Checks: NOT RUN — Node 22.16.0 available, but git ls-remote failed with Could not resolve host: github.com. New model/preview/live tests authored before implementation edits; red/green runner not available locally. CI and maintainer preview pending.
+- Acceptance evidence: source implementation and regression assertions authored; runtime criteria remain unchecked. Default calls series contract retained; all four chart series share KPI aggregation; native select lists authorized metrics only; chart selection key includes metric and range.
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
 
-- Remaining work/blockers: Maintainer approval of proposed scope and ticket breakdown; verify named prerequisites.
-- Next authorized action: Obtain approval; do not implement DRAFT.
+- Remaining work/blockers: Verify exact branch CI, rendered preview and independent review.
+- Next authorized action: Review populated admin/employee and restricted previews, confirm CI; advance CRM-049 only after verification.
 - Updated: 2026-12-02

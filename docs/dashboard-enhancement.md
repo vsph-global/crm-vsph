@@ -1,6 +1,6 @@
 # Dashboard enhancement — proposed extension of flat-interface milestone
 
-Date: 2026-12-02. Status: DRAFT (planning and ticket creation requested; implementation approval pending). Branch: feat/flat-interface-redesign. Reviewed baseline: 91505f0d832d8672a4b81a6a9299d3aff242091d. Parent [flat interface redesign](flat-interface-redesign.md). Preserve approved #F8FAFC single canvas, flat sections, shell, Inter, VSPH palette, existing table styling and contact detail behavior.
+Date: 2026-12-02. Status: APPROVED (user authorized implementation 2026-12-02; CRM-048 first). Branch: feat/flat-interface-redesign. Reviewed baseline: 91505f0d832d8672a4b81a6a9299d3aff242091d. Parent [flat interface redesign](flat-interface-redesign.md). Preserve approved #F8FAFC single canvas, flat sections, shell, Inter, VSPH palette, existing table styling and contact detail behavior.
 
 ## Outcome and audience
 
@@ -35,6 +35,6 @@ Welcome and quick actions -> current work attention strip -> reporting controls 
 
 Each ticket must have synthetic populated, empty and permission cases and relevant unit/preview/live mocked browser assertions. Run existing dashboard-release-validation workflow (Node 22, build, scoped lint, model tests, dashboard/contact/login browser suites, isolated backend regressions) and compare at 360/768/1440/1920. Maintain DEV-only preview fixtures and no real writes. Explicitly test restricted metric switching, date range/metric totals, queue sorting and disclosure, task action confirmation, stage/urgency/preview-limit behavior, and snapshot independence. Keep historical green evidence at 6c01461; after these slices are approved, implemented and verified, refresh CRM-047 integrated audit on final revision and obtain separate reviewer and visual acceptance before PR/merge. No new release ticket necessary. Revert individual enhancement commits for rollback, no migration expected.
 
-## Decisions awaiting approval
+## Approved decisions
 
-Proposed chart metric switcher, action-first layout and five-row initial queue; scope remains frontend-only including preview/test changes. Boss's specific requirements were not provided beyond improving dashboard; these are recommendations, not represented as boss-approved. Tickets are DRAFT until maintainer approves breakdown. No revenue forecasting, conversion rates (not linked cohorts), employee rankings, new data sources, campaigns/project dashboards, auto-refresh, global filter, customization or production deployment.
+Proposed chart metric switcher, action-first layout and five-row initial queue; scope remains frontend-only including preview/test changes. Boss's specific requirements were not provided beyond improving dashboard; these are recommendations, not represented as boss-approved. Maintainer approved the proposed breakdown and authorized implementation on 2026-12-02; verify each slice before advancing. No revenue forecasting, conversion rates (not linked cohorts), employee rankings, new data sources, campaigns/project dashboards, auto-refresh, global filter, customization or production deployment.

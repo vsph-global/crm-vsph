@@ -1,8 +1,8 @@
 # CRM-049 — Action-first dashboard work queue
 
-- Status: DRAFT
+- Status: READY
 - Feature/spec: [dashboard-enhancement.md](../dashboard-enhancement.md)
-- Blocked by: None after scope approval; flat implementation baseline already verified
+- Blocked by: None — scope approved; sequential execution after CRM-048 verification
 - Owner/session: Unassigned
 - Branch/base revision: proposed `feat/flat-interface-redesign` / `91505f0d832d8672a4b81a6a9299d3aff242091d`
 - Risk: Standard
@@ -47,6 +47,6 @@ Use existing synthetic dev previews, model tests, mocked authenticated dashboard
 
 ## Handoff
 
-- Remaining work/blockers: Maintainer approval of proposed scope and ticket breakdown; verify named prerequisites.
-- Next authorized action: Obtain approval; do not implement DRAFT.
+- Remaining work/blockers: Scope approved; verify named prerequisites and current branch before claiming.
+- Next authorized action: Claim when READY and preceding verification is recorded.
 - Updated: 2026-12-02

@@ -1,6 +1,6 @@
 # CRM-050 — Pipeline clarity and closing-soon actions
 
-- Status: DRAFT
+- Status: BLOCKED
 - Feature/spec: [dashboard-enhancement.md](../dashboard-enhancement.md)
 - Blocked by: CRM-049 verification (shared attention strip integration)
 - Owner/session: Unassigned
@@ -47,6 +47,6 @@ Use existing synthetic dev previews, model tests, mocked authenticated dashboard
 
 ## Handoff
 
-- Remaining work/blockers: Maintainer approval of proposed scope and ticket breakdown; verify named prerequisites.
-- Next authorized action: Obtain approval; do not implement DRAFT.
+- Remaining work/blockers: Scope approved; verify named prerequisites and current branch before claiming.
+- Next authorized action: Claim when READY and preceding verification is recorded.
 - Updated: 2026-12-02

@@ -7,7 +7,7 @@ test('real shell, all panels, date range, pipeline and task actions',async({page
   await expect(page.getByRole('heading',{name:'Welcome back, Arjun'})).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Navigation'})).toBeVisible();
   await expect(page.locator('.db-kpi')).toHaveCount(4);
-  for(const name of ['Outreach activity','Opportunity pipeline',"Today's work queue",'Needs attention','Upcoming opportunities','Recent activity'])await expect(page.getByRole('heading',{name})).toBeVisible();
+  for(const name of ['Performance overview','Opportunity pipeline',"Today's work queue",'Needs attention','Upcoming opportunities','Recent activity'])await expect(page.getByRole('heading',{name})).toBeVisible();
   const count=await page.locator('.db-kpi-value').first().textContent();
   await page.getByRole('button',{name:'30D',exact:true}).click();
   await expect(page.locator('.db-kpi-value').first()).not.toHaveText(count);
@@ -137,7 +137,7 @@ test('welcome header uses preview identity and preserves period and refresh cont
 
 test('custom period, daily target, and snapshot independence',async({page})=>{
   await page.goto('/dev/dashboard-preview');
-  await expect(page.getByText('Applies to KPIs and outreach activity',{exact:true})).toBeVisible();
+  await expect(page.getByText('Applies to KPIs and performance overview',{exact:true})).toBeVisible();
   const open=await page.locator('.db-donut-center strong').textContent();
   await page.getByRole('button',{name:'Custom',exact:true}).click();
   await page.getByLabel('Start date').fill('2026-11-16');
@@ -238,4 +238,62 @@ for (const width of [360, 768, 1440, 1920]) test('flat admin dashboard geometry 
   await expect(period).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.db-period .db-selection-indicator')).toHaveCSS('transition-duration','0s');
   await expect(page.locator('.db-opportunity-table')).toBeVisible();
+});
+
+test('performance explorer switches every authorized metric, reconciles totals and clears prior selection',async({page})=>{
+  await page.goto('/dev/dashboard-preview?role=admin');
+  const selector=page.getByRole('combobox',{name:'Performance metric'});
+  await expect(selector).toHaveValue('calls');
+  const snapshot=await page.locator('.db-donut-center strong').textContent();
+  const labels={calls:'Calls logged',pitches:'Pitches completed',completed:'Tasks completed',created:'Opportunities created'};
+  for(const [index,key] of Object.keys(labels).entries()){
+    await page.getByRole('button',{name:'Next chart date'}).click();
+    await expect(page.locator('.db-chart-tooltip')).toBeVisible();
+    await selector.selectOption(key);
+    if(key!=='calls')await expect(page.locator('.db-chart-tooltip')).toHaveCount(0);
+    const kpi=page.locator('.db-kpi-value').nth(index);
+    const total=(await kpi.textContent()).replaceAll(',','');
+    await expect(page.locator('.db-chart-body svg[role=img]')).toHaveAttribute('aria-label',new RegExp('^'+labels[key]+' over 7 days: '+total+' current,'));
+    await expect(page.locator('.db-chart-footer > span').first().locator('b')).toHaveText(await kpi.textContent());
+    await page.getByRole('button',{name:'Next chart date'}).click();
+    await expect(page.locator('.db-chart-tooltip')).toContainText(labels[key]);
+    if(index===0)await page.getByRole('button',{name:'Clear chart selection'}).click();
+  }
+  await page.getByRole('button',{name:'30D',exact:true}).click();
+  await expect(selector).toHaveValue('created');
+  await expect(page.locator('.db-chart-tooltip')).toHaveCount(0);
+  await expect(page.getByText('Opportunities created · 30 days ending 30 November 2026',{exact:true})).toBeVisible();
+  await page.locator('.db-chart-footer summary').click();
+  await expect(page.getByRole('table',{name:'Opportunities created chart data'})).toBeVisible();
+  await expect(page.locator('.db-donut-center strong')).toHaveText(snapshot);
+  await page.getByRole('button',{name:'Custom',exact:true}).click();
+  await page.getByLabel('Start date').fill('2026-11-16');
+  await page.getByLabel('End date').fill('2026-11-29');
+  await page.getByRole('button',{name:'Apply range'}).click();
+  await expect(page.getByText('Opportunities created · 14 days ending 29 November 2026',{exact:true})).toBeVisible();
+  await expect(page.locator('.db-chart-footer > span').first().locator('b')).toHaveText(await page.locator('.db-kpi-value').nth(3).textContent());
+  await expect(page.locator('.db-donut-center strong')).toHaveText(snapshot);
+});
+test('performance explorer respects restricted and empty preview scenarios',async({page})=>{
+  await page.goto('/dev/dashboard-preview?scenario=restricted');
+  const selector=page.getByRole('combobox',{name:'Performance metric'});
+  await expect(selector.locator('option')).toHaveCount(1);
+  await expect(selector).toHaveValue('calls');
+  await page.goto('/dev/dashboard-preview?scenario=empty');
+  await selector.selectOption('completed');
+  await expect(page.locator('.db-chart-body svg[role=img]')).toHaveAttribute('aria-label','Tasks completed over 7 days: 0 current, 0 previous');
+  await expect(page.locator('.db-chart-footer > span').first().locator('b')).toHaveText('0');
+});
+for(const width of [360,768,1440,1920])test('performance explorer remains usable at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/dev/dashboard-preview');
+  const selector=page.getByRole('combobox',{name:'Performance metric'});
+  await selector.focus();
+  await expect(selector).toBeFocused();
+  await expect(selector).toHaveCSS('outline-style','solid');
+  await page.keyboard.press('ArrowDown');
+  await expect(selector).toHaveValue('pitches');
+  expect(await page.locator('.db-root').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

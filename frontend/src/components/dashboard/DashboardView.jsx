@@ -2,16 +2,16 @@ import { useRef, useState } from 'react';
 import { Phone, Presentation, ListChecks, Briefcase, ArrowUpRight, ArrowDownRight, RefreshCw, Check, Clock, AlertCircle, UserPlus, ChevronRight, Flag, CalendarClock, Undo2 } from 'lucide-react';
 import { OutreachChart, PipelineChart } from './DashboardCharts.jsx';
 import { STAGES } from './dashboardStages.js';
-import { dashboardPeriod, filterDashboardTasks, smoothLine, sparklinePoints, dashboardWelcome, DASHBOARD_METRIC_MODULES } from './dashboardModel.js';
+import { dashboardPeriod, filterDashboardTasks, smoothLine, sparklinePoints, dashboardWelcome, DASHBOARD_METRIC_MODULES, allowedDashboardMetrics, resolveDashboardMetric } from './dashboardModel.js';
 import { useChangeMotion } from './useChangeMotion.js';
 import { CustomRange, DailyCallTarget, QuickActions } from './DashboardExtras.jsx';
 import './dashboard.css';
 
 const METRICS=[
-  {key:'calls',label:'Calls logged',icon:Phone,tone:'blue'},
-  {key:'pitches',label:'Pitches completed',icon:Presentation,tone:'teal'},
-  {key:'completed',label:'Tasks completed',icon:ListChecks,tone:'green'},
-  {key:'created',label:'Opportunities created',icon:Briefcase,tone:'amber'},
+  {key:'calls',label:'Calls logged',unit:'calls',icon:Phone,tone:'blue'},
+  {key:'pitches',label:'Pitches completed',unit:'pitches completed',icon:Presentation,tone:'teal'},
+  {key:'completed',label:'Tasks completed',unit:'tasks completed',icon:ListChecks,tone:'green'},
+  {key:'created',label:'Opportunities created',unit:'opportunities created',icon:Briefcase,tone:'amber'},
 ];
 const ACTIVITY={call:{icon:Phone,tone:'blue'},opportunity:{icon:Briefcase,tone:'amber'},task:{icon:Check,tone:'green'},contact:{icon:UserPlus,tone:'teal'}};
 const activityDay=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
@@ -134,6 +134,11 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
   const rangeKey=days+':'+(endDate||'latest');
   const [filter,setFilter]=useState('All');
   const [selected,setSelected]=useState(null);
+  const [requestedMetric,setRequestedMetric]=useState('calls');
+  const metricKey=resolveDashboardMetric(requestedMetric,access);
+  if(status==='ready'&&requestedMetric!==metricKey)setRequestedMetric(metricKey);
+  const metricOptions=allowedDashboardMetrics(access);
+  const chartMetric=METRICS.find(metric=>metric.key===metricKey);
   const filterRef=useRef(null);
   const period=status==='ready'?dashboardPeriod(data.daily,days,endDate):null;
   const reportEnd=period?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(period.current.at(-1).date+'T00:00:00Z')):'';
@@ -159,14 +164,14 @@ export default function DashboardView({data,userName,status='ready',refreshing=f
     </header>
     {status==='loading'?<Skeleton/>:status==='error'?<div className="db-panel db-error" role="alert"><AlertCircle size={28}/><h2>Dashboard unavailable</h2><p>{errorMessage||'We could not load the dashboard. Try refreshing.'}</p><button type="button" className="db-refresh" onClick={onRefresh}>Try again</button></div>:<>
       <div className="db-report-toolbar">
-        <div><h2>Reporting period</h2><p>Applies to KPIs and outreach activity{endDate?' · '+period.current[0].date+' to '+endDate:''}</p></div>
+        <div><h2>Reporting period</h2><p>Applies to KPIs and performance overview{endDate?' · '+period.current[0].date+' to '+endDate:''}</p></div>
         <div className="db-report-controls"><SelectionControl options={PERIODS} value={endDate?null:days} onChange={next=>setRange({days:next,endDate:undefined})} label="Activity date range" className="db-period" format={day=>day+'D'}/><CustomRange daily={data.daily} period={period} onApply={setRange}/></div>
       </div>
       <div className="db-kpi-grid">{METRICS.map(definition=><MetricCard key={definition.key} definition={definition} days={days} group={period.group} rangeKey={rangeKey} metric={canView(DASHBOARD_METRIC_MODULES[definition.key])?period.metrics[definition.key]:null} onInspect={()=>onNavigate({module:DASHBOARD_METRIC_MODULES[definition.key],metric:definition.key,range})}/>)}</div>
       {data.role==='bde'&&canView('CONTACTS')&&<DailyCallTarget count={data.daily.at(-1).calls} target={target} onChange={onTargetChange} live={live}/>}
 
       <div className="db-grid">
-        <Panel title="Outreach activity" description={'Calls logged · '+days+' days ending '+reportEnd}>{canView('CONTACTS')?<OutreachChart series={period.series} days={days} rangeKey={rangeKey} group={period.group}/>:<Unavailable/>}</Panel>
+        <Panel title="Performance overview" className="db-performance-panel" description={chartMetric?chartMetric.label+' · '+days+' days ending '+reportEnd:'Selected reporting period'} action={chartMetric&&<select className="db-performance-select" aria-label="Performance metric" value={metricKey} onChange={event=>setRequestedMetric(event.target.value)}>{METRICS.filter(metric=>metricOptions.includes(metric.key)).map(metric=><option key={metric.key} value={metric.key}>{metric.label}</option>)}</select>}>{chartMetric?<OutreachChart metricLabel={chartMetric.label} unit={chartMetric.unit} series={period.seriesByMetric[metricKey]} days={days} rangeKey={rangeKey+':'+metricKey} group={period.group}/>:<Unavailable/>}</Panel>
         <Panel title="Opportunity pipeline" description="Current open opportunities by stage">{data.pipeline===null?<Unavailable/>:<PipelineChart pipeline={data.pipeline} selected={selected} onSelect={setSelected}/>}</Panel>
         </div><div className="db-work-grid"><div className="db-main-stack"><WorkQueue tasks={data.tasks} filter={filter} setFilter={setFilter} onComplete={onComplete} onUndo={onUndo} filterRef={filterRef} editable={access.TASKS.edit} live={live} onInspect={task=>onNavigate({module:'TASKS',id:task.id})}/>
         <Opportunities items={data.opportunities} selected={selected} onSelect={setSelected} onInspect={opportunity=>onNavigate({module:'OPPORTUNITIES',id:opportunity.id})}/>

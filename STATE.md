@@ -15,17 +15,17 @@ Branch `feat/flat-interface-redesign`, base `15fbb1e`. [Specification](docs/flat
 
 Fork/upstream main match; CRM-043 remains reserved. Local GitHub DNS blocked; connector-only implementation. Exact sampled canvas token #F8FAFC; source diff checked; maintainer accepted both previews on 2026-12-02. CI [46834269805](https://github.com/ThunderKhan/crm-vsph/actions/runs/46834269805) SUCCESS on 6c01461 (frontend and backend); responsive and keyboard gates satisfied. Integrated source audit complete. Separate reviewer unavailable; release review and integration pending. Documentation-only handoff; check fresh branch CI before release. No production changes.
 
-### Proposed dashboard enhancement (DRAFT, 2026-12-02)
+### Dashboard enhancement (approved 2026-12-02)
 
-Same milestone/branch; [proposed scope](docs/dashboard-enhancement.md). Planning and draft tickets requested; implementation not yet approved.
+Same milestone/branch; [approved scope](docs/dashboard-enhancement.md). CRM-048 implementation checkpoint; subsequent tickets not started.
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-048](docs/tickets/CRM-048-dashboard-performance-explorer.md) | DRAFT | Approve metric explorer scope |
-| [CRM-049](docs/tickets/CRM-049-dashboard-action-first-work.md) | DRAFT | Approve current-work scope |
-| [CRM-050](docs/tickets/CRM-050-dashboard-pipeline-deadlines.md) | DRAFT | Approve scope; depends on CRM-049 verification |
+| [CRM-048](docs/tickets/CRM-048-dashboard-performance-explorer.md) | IN_REVIEW | Source and tests authored; branch CI and visual acceptance pending |
+| [CRM-049](docs/tickets/CRM-049-dashboard-action-first-work.md) | READY | Next sequential ticket after CRM-048 verification |
+| [CRM-050](docs/tickets/CRM-050-dashboard-pipeline-deadlines.md) | BLOCKED | Depends on CRM-049 verification |
 
-CRM-047 retains historical verification evidence; if extension approved, refresh release audit and CI after all three enhancement gates. No application changes authorized by this planning checkpoint.
+CRM-047 retains historical verification evidence but final release is blocked on CRM-048–050 verification and independent review. CRM-048 source/test changes authored; local Git DNS still fails; CI must verify exact revision. No merge/deployment.
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 

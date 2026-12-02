@@ -1,8 +1,8 @@
 # CRM-047 — Integrated regression and release review
 
-- Status: IN_REVIEW
+- Status: BLOCKED
 - Feature/spec: [flat-interface-redesign.md](../flat-interface-redesign.md)
-- Blocked by: None — CRM-046 verification gate satisfied at 6c01461
+- Blocked by: CRM-048–050 verification and independent release review; historical CRM-046 gate satisfied at 6c01461
 - Owner/session: ChatGPT
 - Branch/base revision: `feat/flat-interface-redesign` / `15fbb1e8562bfb50cdd063871a41991cb389b747`
 - Risk: Standard
@@ -40,9 +40,9 @@ Node 22, frontend locked install, build, scoped lint, relevant existing and new 
 
 ## Proposed milestone extension
 
-See [dashboard enhancement proposal](../dashboard-enhancement.md), CRM-048–050 (DRAFT). Existing release evidence remains valid for its reviewed revision. If approved, final release audit and CI must be refreshed after all enhancement verification gates; no release on old evidence. No implementation or new dependency gate imposed until approval.
+See [dashboard enhancement proposal](../dashboard-enhancement.md), CRM-048–050 (approved 2026-12-02). Existing release evidence remains valid only for its reviewed revision. Final release audit and CI must be refreshed after all enhancement verification gates; no release on old evidence.
 
 ## Handoff
 
-- Next authorized action: Obtain separate reviewer approval, verify latest head CI and open PR only when authorized. No merge/deployment.
+- Next authorized action: Verify CRM-048–050, refresh integrated audit, obtain separate reviewer approval and verify latest head CI; open PR only when authorized. No merge/deployment.
 - Updated: 2026-12-02
