@@ -38,6 +38,10 @@ Node 22, frontend locked install, build, scoped lint, relevant existing and new 
 - Independent review: Pending; separate reviewer unavailable in this session; author self-review does not substitute. Maintainer accepted visual previews and authorized CRM-047, not merge or deployment.
 - Integration: Pending
 
+## Proposed milestone extension
+
+See [dashboard enhancement proposal](../dashboard-enhancement.md), CRM-048–050 (DRAFT). Existing release evidence remains valid for its reviewed revision. If approved, final release audit and CI must be refreshed after all enhancement verification gates; no release on old evidence. No implementation or new dependency gate imposed until approval.
+
 ## Handoff
 
 - Next authorized action: Obtain separate reviewer approval, verify latest head CI and open PR only when authorized. No merge/deployment.
