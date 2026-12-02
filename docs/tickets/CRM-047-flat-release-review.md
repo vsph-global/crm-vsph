@@ -1,0 +1,43 @@
+# CRM-047 — Integrated regression and release review
+
+- Status: BLOCKED
+- Feature/spec: [flat-interface-redesign.md](../flat-interface-redesign.md)
+- Blocked by: CRM-046
+- Owner/session: Unassigned
+- Branch/base revision: `feat/flat-interface-redesign` / `15fbb1e8562bfb50cdd063871a41991cb389b747`
+- Risk: Standard
+
+## Objective and scope
+
+Verify integrated build, tests, scope and preview isolation; independent review and maintainer acceptance.
+
+## Required reading
+
+- [AGENTS.md](../../AGENTS.md), [ENGINEERING.md](../../ENGINEERING.md), [STATE.md](../../STATE.md)
+- [Specification](../flat-interface-redesign.md) and relevant UI skills.
+
+## Out of scope
+
+Backend, API, permissions, data models, other modules, table changes, deployment.
+
+## Acceptance criteria
+
+- [ ] Build/lint/regression evidence recorded
+- [ ] Independent review and maintainer approval resolved
+- [ ] No production deployment without authorization
+
+## Verification plan
+
+Node 22, frontend locked install, build, scoped lint, relevant existing and new Playwright coverage. Test synthetic fixtures only.
+
+## Evidence and review
+
+- Baseline: 15fbb1e8562bfb50cdd063871a41991cb389b747
+- Checks: NOT RUN
+- Independent review: Pending
+- Integration: Pending
+
+## Handoff
+
+- Next authorized action: Verify dependencies before proceeding.
+- Updated: 2026-12-02

@@ -1,0 +1,43 @@
+# CRM-044 — Flat dashboard workspace
+
+- Status: IN_PROGRESS
+- Feature/spec: [flat-interface-redesign.md](../flat-interface-redesign.md)
+- Blocked by: None
+- Owner/session: ChatGPT
+- Branch/base revision: `feat/flat-interface-redesign` / `15fbb1e8562bfb50cdd063871a41991cb389b747`
+- Risk: Standard
+
+## Objective and scope
+
+Apply single canvas and flat KPI/section presentation; reuse populated dashboard preview.
+
+## Required reading
+
+- [AGENTS.md](../../AGENTS.md), [ENGINEERING.md](../../ENGINEERING.md), [STATE.md](../../STATE.md)
+- [Specification](../flat-interface-redesign.md) and relevant UI skills.
+
+## Out of scope
+
+Backend, API, permissions, data models, other modules, table changes, deployment.
+
+## Acceptance criteria
+
+- [ ] Dashboard shell uses slate-50
+- [ ] All KPI and dashboard content panels flat; interactions preserved
+- [ ] Populated/empty/restricted states and responsive browser checks pass
+
+## Verification plan
+
+Node 22, frontend locked install, build, scoped lint, relevant existing and new Playwright coverage. Test synthetic fixtures only.
+
+## Evidence and review
+
+- Baseline: 15fbb1e8562bfb50cdd063871a41991cb389b747
+- Checks: NOT RUN
+- Independent review: Pending
+- Integration: Pending
+
+## Handoff
+
+- Next authorized action: Implement scoped source changes.
+- Updated: 2026-12-02

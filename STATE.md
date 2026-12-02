@@ -1,6 +1,19 @@
 # VSPH CRM — current engineering state
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
+
+## Flat interface redesign (approved 2026-12-02)
+
+Branch `feat/flat-interface-redesign`, base `15fbb1e`. [Specification](docs/flat-interface-redesign.md).
+
+| Ticket | Status | Next action |
+| --- | --- | --- |
+| [CRM-044](docs/tickets/CRM-044-flat-dashboard.md) | IN_PROGRESS | Scoped dashboard and preview |
+| [CRM-045](docs/tickets/CRM-045-flat-contact-detail.md) | IN_PROGRESS | Scoped contact detail and preview |
+| [CRM-046](docs/tickets/CRM-046-flat-responsive-qa.md) | BLOCKED | Verify both workspaces |
+| [CRM-047](docs/tickets/CRM-047-flat-release-review.md) | BLOCKED | Integrated verification and review |
+
+Fork/upstream main match; CRM-043 remains reserved. Local GitHub DNS blocked; connector-only implementation. No production changes.
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 
