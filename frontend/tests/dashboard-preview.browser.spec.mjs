@@ -218,3 +218,24 @@ test('flat dashboard canvas, panels and populated metrics', async ({page}) => {
   await expect(page.locator('.db-kpi-value').first()).not.toHaveText('0');
   await expect(page.locator('.db-opportunity-table tbody tr').first()).toBeVisible();
 });
+
+// CRM-046: flat workspace verification at the narrowest approved viewport.
+for (const width of [360, 768, 1440, 1920]) test('flat admin dashboard geometry and keyboard focus '+width, async ({page}) => {
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/dev/dashboard-preview?role=admin');
+  await expect(page.getByRole('heading',{name:'Welcome back, Maya'})).toBeVisible();
+  const root=page.locator('.db-root');
+  await expect(root.locator('.db-kpi')).toHaveCount(4);
+  expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await page.locator('.db-shell-main').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  const period=page.getByRole('button',{name:'30D',exact:true});
+  await period.focus();
+  await expect(period).toBeFocused();
+  await expect(period).toHaveCSS('outline-style','solid');
+  await page.keyboard.press('Enter');
+  await expect(period).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.db-period .db-selection-indicator')).toHaveCSS('transition-duration','0s');
+  await expect(page.locator('.db-opportunity-table')).toBeVisible();
+});

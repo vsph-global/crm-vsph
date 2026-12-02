@@ -1877,3 +1877,27 @@ test("flat contact detail canvas and content panels", async ({page}) => {
   await expect(page.locator(".cw-properties")).toBeVisible();
   await expect(page.locator(".cw-work-area")).toBeVisible();
 });
+
+// CRM-046: full and long-record detail geometry without changing table semantics.
+for (const width of [360,768,1440,1920]) test('flat contact detail geometry and keyboard focus '+width, async ({page}) => {
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const scenario of ['full','long']) {
+    await page.goto('/dev/contact-preview?scenario='+scenario+'&clean=1');
+    const root=page.locator('.cw-workspace');
+    await expect(root.locator('.cw-identity h1')).toBeVisible();
+    await expect(root.locator('.cw-properties')).toBeVisible();
+    expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    const switcher=root.getByRole('group',{name:'Contact workspace views'});
+    const activity=switcher.getByRole('button',{name:'Activity',exact:true});
+    await activity.focus();
+    await expect(activity).toBeFocused();
+    await expect(activity).toHaveCSS('outline-style','solid');
+    await page.keyboard.press('ArrowRight');
+    await expect(root.getByRole('region',{name:'Opportunities',exact:true})).toBeVisible();
+    await expect(root.locator('.cw-workspace-switch-indicator')).toHaveCSS('transition-duration','0s');
+    await page.keyboard.press('ArrowLeft');
+    await expect(root.getByRole('region',{name:'Activity history',exact:true})).toBeVisible();
+  }
+});

@@ -8,12 +8,12 @@ Branch `feat/flat-interface-redesign`, base `15fbb1e`. [Specification](docs/flat
 
 | Ticket | Status | Next action |
 | --- | --- | --- |
-| [CRM-044](docs/tickets/CRM-044-flat-dashboard.md) | IN_REVIEW | Source authored; runtime checks pending |
-| [CRM-045](docs/tickets/CRM-045-flat-contact-detail.md) | IN_REVIEW | Source authored; runtime checks pending |
-| [CRM-046](docs/tickets/CRM-046-flat-responsive-qa.md) | BLOCKED | Verify both workspaces |
+| [CRM-044](docs/tickets/CRM-044-flat-dashboard.md) | IN_REVIEW | Maintainer visual acceptance; CI pending |
+| [CRM-045](docs/tickets/CRM-045-flat-contact-detail.md) | IN_REVIEW | Maintainer visual acceptance; CI pending |
+| [CRM-046](docs/tickets/CRM-046-flat-responsive-qa.md) | BLOCKED | Branch CI enabled; await verification evidence |
 | [CRM-047](docs/tickets/CRM-047-flat-release-review.md) | BLOCKED | Integrated verification and review |
 
-Fork/upstream main match; CRM-043 remains reserved. Local GitHub DNS blocked; connector-only implementation. Exact sampled canvas token #F8FAFC; source diff checked, runtime and independent review remain pending. No production changes.
+Fork/upstream main match; CRM-043 remains reserved. Local GitHub DNS blocked; connector-only implementation. Exact sampled canvas token #F8FAFC; source diff checked; maintainer accepted both previews on 2026-12-02. Existing dashboard CI enabled for this branch; expanded responsive and keyboard checks authored, runtime and independent review remain pending. No production changes.
 
 Read [AGENTS.md](AGENTS.md) for standing rules, [ENGINEERING.md](ENGINEERING.md) for verification gates, and [ticket workflow](docs/tickets/README.md) for lifecycle and handoff conventions. This file is a short index of current work, not a product spec or substitute for Git, tickets, or test evidence.
 

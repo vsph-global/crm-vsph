@@ -2,7 +2,7 @@ name: CRM dashboard release validation
 on:
   workflow_dispatch:
   push:
-    branches: [feat/dashboard-redesign, fix/dashboard-scroll-overflow]
+    branches: [feat/dashboard-redesign, fix/dashboard-scroll-overflow, feat/flat-interface-redesign]
   pull_request:
     branches: [main]
     paths:
