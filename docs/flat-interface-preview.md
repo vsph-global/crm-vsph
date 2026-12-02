@@ -26,3 +26,7 @@ Source-only checkpoint: direct GitHub clone is blocked by DNS in execution conta
 
 ## CRM-046 verification checkpoint
 Maintainer accepted both previews and requested next ticket. Existing dashboard-release-validation workflow now triggers on this feature branch (no manual dispatch or deployment). Added geometry, keyboard and reduced-motion checks at 360/768/1440/1920 for admin dashboard and full/long contacts. Await CI evidence; no application presentation changes in this checkpoint.
+
+## CRM-047 release review checkpoint
+[CI 46834269805](https://github.com/ThunderKhan/crm-vsph/actions/runs/46834269805) SUCCESS at `6c014613e96847743050a3c8641d4a12d1a7fac0`: frontend and backend jobs succeeded, including dashboard/contact model regression, locked production build and dashboard preview isolation, strict scoped dashboard/contact lint, dashboard preview and mocked authenticated browser workflows, contact browser regression, login browser regression, Prisma validation/build, isolated MySQL migration parity, dashboard HTTP/DB and backend regression. Failure-artifact upload skipped as expected on success. Job/step conclusions verified via GitHub; exact test counts not retrieved.
+The maintainer accepted both previews. See [release audit](flat-interface-release-audit.md) for reviewed scope, remaining gates and rollback. No new application changes in this documentation checkpoint.

@@ -1,9 +1,9 @@
 # CRM-047 — Integrated regression and release review
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [flat-interface-redesign.md](../flat-interface-redesign.md)
-- Blocked by: CRM-046
-- Owner/session: Unassigned
+- Blocked by: None — CRM-046 verification gate satisfied at 6c01461
+- Owner/session: ChatGPT
 - Branch/base revision: `feat/flat-interface-redesign` / `15fbb1e8562bfb50cdd063871a41991cb389b747`
 - Risk: Standard
 
@@ -22,9 +22,9 @@ Backend, API, permissions, data models, other modules, table changes, deployment
 
 ## Acceptance criteria
 
-- [ ] Build/lint/regression evidence recorded
+- [x] Build/lint/regression evidence recorded
 - [ ] Independent review and maintainer approval resolved
-- [ ] No production deployment without authorization
+- [x] No production deployment without authorization
 
 ## Verification plan
 
@@ -33,11 +33,12 @@ Node 22, frontend locked install, build, scoped lint, relevant existing and new 
 ## Evidence and review
 
 - Baseline: 15fbb1e8562bfb50cdd063871a41991cb389b747
-- Checks: NOT RUN
-- Independent review: Pending
+- Checks: [CI 46834269805](https://github.com/ThunderKhan/crm-vsph/actions/runs/46834269805) SUCCESS at `6c014613e96847743050a3c8641d4a12d1a7fac0`: frontend and backend jobs succeeded, including dashboard/contact model regression, locked production build and dashboard preview isolation, strict scoped dashboard/contact lint, dashboard preview and mocked authenticated browser workflows, contact browser regression, login browser regression, Prisma validation/build, isolated MySQL migration parity, dashboard HTTP/DB and backend regression. Failure-artifact upload skipped as expected on success. Job/step conclusions verified via GitHub; exact test counts not retrieved.
+- [Integrated release audit](../flat-interface-release-audit.md): source scope and targeted contrast review complete; documentation-only handoff commit requires fresh branch CI as appropriate.
+- Independent review: Pending; separate reviewer unavailable in this session; author self-review does not substitute. Maintainer accepted visual previews and authorized CRM-047, not merge or deployment.
 - Integration: Pending
 
 ## Handoff
 
-- Next authorized action: Verify dependencies before proceeding.
+- Next authorized action: Obtain separate reviewer approval, verify latest head CI and open PR only when authorized. No merge/deployment.
 - Updated: 2026-12-02
