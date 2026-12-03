@@ -9,6 +9,17 @@ import toast from "react-hot-toast";
 
 const STORAGE_KEY_TEMPLATE = "campaign_email_last_template";
 const STORAGE_KEY_SENDER = "campaign_email_last_sender";
+
+// Read persisted preferences once per mounted composer; subsequent choices
+// update React state and storage together through the existing event handlers.
+function readComposerPreference(key) {
+  if (isDevelopmentPreview()) return "";
+  try {
+    return localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+}
 const MAX_ATTACHMENTS = 5;
 const MAX_ATTACHMENT_MB = 10;
 
@@ -35,7 +46,7 @@ const cache = {
 
 const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
   const [templates, setTemplates] = useState([]);
-  const [templateId, setTemplateId] = useState("");
+  const [templateId, setTemplateId] = useState(() => readComposerPreference(STORAGE_KEY_TEMPLATE));
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [templateForm, setTemplateForm] = useState(EMPTY_TEMPLATE);
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -43,7 +54,7 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
   const [subject, setSubject] = useState("");
   const [bodyHtml, setBodyHtml] = useState("");
   const [senders, setSenders] = useState([]);
-  const [senderEmail, setSenderEmail] = useState("");
+  const [senderEmail, setSenderEmail] = useState(() => readComposerPreference(STORAGE_KEY_SENDER));
 
   const [preview, setPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -66,15 +77,6 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
 
   useEffect(() => {
     if (!isOpen) return;
-    // Restore last-used template and sender.
-    try {
-      const savedTemplate = isDevelopmentPreview() ? null : localStorage.getItem(STORAGE_KEY_TEMPLATE);
-      const savedSender = isDevelopmentPreview() ? null : localStorage.getItem(STORAGE_KEY_SENDER);
-      if (savedTemplate) setTemplateId(savedTemplate);
-      if (savedSender) setSenderEmail(savedSender);
-    } catch {
-      // localStorage may be unavailable in private mode; ignore.
-    }
     let cancelled = false;
 
     (async () => {
@@ -140,7 +142,7 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
       if (!result.success) throw new Error(result.message || "Could not create the template.");
       const created = result.data;
       setTemplates((current) => [...current, created]);
-      setTemplateId(created.email_template_id);
+      persistTemplate(created.email_template_id);
       setSubject(created.subject || "");
       setBodyHtml(created.body_html || "");
       setTemplateForm(EMPTY_TEMPLATE);

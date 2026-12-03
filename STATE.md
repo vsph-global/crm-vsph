@@ -9,7 +9,7 @@ Branch `feat/email-templates-redesign`; base `cdbaca158ff28deaaf966a86395e29d501
 - [CRM-059](docs/tickets/CRM-059-email-template-library.md): IN_REVIEW — CI 47073458639 SUCCESS at ebafdcc; visual/independent review pending · Flat template library and DEV preview
 - [CRM-060](docs/tickets/CRM-060-email-template-preview.md): IN_REVIEW — CI 47075352547 SUCCESS at 647e3d4; visual/independent review pending · Interactive recipient preview
 - [CRM-061](docs/tickets/CRM-061-email-template-studio.md): IN_REVIEW — CI 47080874675 SUCCESS at 8a482fc; visual/independent review pending · Template studio and personalization
-- [CRM-062](docs/tickets/CRM-062-email-template-drafts.md): IN_PROGRESS — implementation and isolated migration CI pending · Draft lifecycle and delivery protection
+- [CRM-062](docs/tickets/CRM-062-email-template-drafts.md): IN_PROGRESS — CI 47083000395 functional/browser/backend/migration gates passed; scoped lint exposed one legacy composer effect finding, remediation committed, fresh CI pending · Draft lifecycle and delivery protection
 - [CRM-063](docs/tickets/CRM-063-email-template-organization.md): BLOCKED — prerequisites · Template organization and reuse
 - [CRM-064](docs/tickets/CRM-064-html-email-redesign.md): BLOCKED — prerequisites · Professional HTML email redesign
 - [CRM-065](docs/tickets/CRM-065-visual-email-editor.md): BLOCKED — prerequisites · Controlled visual editor and safe upgrades
