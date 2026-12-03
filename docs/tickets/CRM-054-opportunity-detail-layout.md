@@ -28,3 +28,6 @@ Opportunity preview, existing opportunity browser suite, scoped lint/build; shar
 ## Handoff
 Next: Implement first slice and verify.
 Updated 2026-12-03.
+
+## Implementation checkpoint
+Opportunity presentation and shared primitives authored; route host and V2 shell scoped to opportunity detail, existing handlers retained. Added four-width browser geometry, disclosure and keyboard tests using existing isolated preview; branch CI trigger and focused lint/unit gate enabled. Local checkout unavailable (GitHub DNS); baseline/red-green, build, lint, browser and visual checks NOT RUN locally. CI pending; dependent tickets remain blocked until verified. Explicit edit button replaces redundant edit menu item; delete stays in overflow. No backend or dependency changes.
