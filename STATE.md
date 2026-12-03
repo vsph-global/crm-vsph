@@ -6,9 +6,9 @@ Last updated: 2026-12-03
 
 Branch `feat/unified-record-detail-redesign`; fork and upstream main match at `cdbaca158ff28deaaf966a86395e29d501f4a55d`. [Specification](docs/record-detail-redesign.md). Local GitHub DNS blocked; connector-only. No PR, merge or deployment authorized.
 
-- [CRM-054](docs/tickets/CRM-054-opportunity-detail-layout.md): IN_PROGRESS — CI 47050560691 failed on one hook dependency warning; correction authored and Opportunities browser gate added; verify fresh CI
-- [CRM-055](docs/tickets/CRM-055-project-detail-layout.md): BLOCKED — CRM-054 automated checkpoint
-- [CRM-056](docs/tickets/CRM-056-campaign-detail-layout.md): BLOCKED — CRM-054 automated checkpoint
+- [CRM-054](docs/tickets/CRM-054-opportunity-detail-layout.md): IN_REVIEW — CI 47052108692 SUCCESS at 3be4334 (333 passing tests); final review pending
+- [CRM-055](docs/tickets/CRM-055-project-detail-layout.md): IN_PROGRESS — project layout authored; fresh CI pending
+- [CRM-056](docs/tickets/CRM-056-campaign-detail-layout.md): READY — shared foundation verified
 - [CRM-057](docs/tickets/CRM-057-record-detail-verification.md): BLOCKED — CRM-054, CRM-055, CRM-056 automated checkpoints
 - [CRM-058](docs/tickets/CRM-058-record-detail-release-review.md): BLOCKED — CRM-057 verification
 

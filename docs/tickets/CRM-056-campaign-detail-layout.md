@@ -1,8 +1,8 @@
 # CRM-056 — Campaign detail layout
 
-- Status: BLOCKED
+- Status: READY
 - Feature/spec: [record-detail-redesign.md](../record-detail-redesign.md)
-- Blocked by: CRM-054 automated checkpoint
+- Blocked by: None — CRM-054 checkpoint verified at 3be4334
 - Owner/session: Unassigned
 - Branch/base revision: feat/unified-record-detail-redesign / cdbaca158ff28deaaf966a86395e29d501f4a55d
 - Risk: Standard
@@ -26,5 +26,5 @@ Campaign preview and existing campaign browser suite; scoped lint/build. No prod
 - Independent review: Pending
 
 ## Handoff
-Next: Await blocking evidence.
+Next: Implement on feature branch after current checkpoint; no dependency on CRM-055.
 Updated 2026-12-03.

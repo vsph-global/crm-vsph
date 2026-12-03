@@ -48,12 +48,14 @@ jobs:
           echo "Contact preview fixture and fault-injection markers absent from production JS"
       - run: npm run lint:contact
         if: always()
-      - name: Unified detail strict lint and opportunity unit tests
+      - name: Unified detail strict lint and module unit tests
         if: github.ref_name == 'feat/unified-record-detail-redesign'
         run: |
-          npx eslint --max-warnings 0 src/components/record-detail src/components/OppDetailView.jsx src/pages/Opportunities.jsx src/components/v2/dashboardLayout.jsx
+          npx eslint --max-warnings 0 src/components/record-detail src/components/OppDetailView.jsx src/pages/Opportunities.jsx src/components/v2/dashboardLayout.jsx src/components/ProjectDetailView.jsx src/pages/Projects.jsx
           npm run test:opportunity-creation
           node --test tests/opportunity-list.test.mjs tests/opportunity-export.test.mjs
+          npm run test:project-creation
+          node --test tests/project-list.test.mjs tests/project-export.test.mjs
       - name: Full repository lint regression gate (legacy findings reported)
         if: always()
         run: |
@@ -84,6 +86,9 @@ jobs:
       - name: Opportunity browser regressions and record layout
         if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
         run: npx playwright test --config=playwright.opportunities.config.mjs
+      - name: Project browser regressions and record layout
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.projects.config.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

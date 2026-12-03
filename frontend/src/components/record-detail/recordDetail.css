@@ -51,6 +51,7 @@
 .crm-record-loading{padding:16px 0;display:grid;gap:20px;color:#475569}
 .crm-record-loading-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .crm-record-loading-grid span{height:36px;border-radius:4px;background:#e2e8f0}
+@media(min-width:1200px){.crm-record-highlights:has(> .crm-record-field:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1199px){.crm-record-highlights{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1023px){.crm-record-body{grid-template-columns:minmax(0,1fr)}.crm-record-context{border-inline-start:0;border-top:1px solid #e2e8f0;padding:12px 0 0}}
 @media(max-width:640px){.crm-record-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.crm-record-fields{grid-template-columns:minmax(0,1fr);gap:16px}.crm-record-actions{width:100%}.crm-record-tabs button{padding-inline:8px}.crm-record-loading-grid{grid-template-columns:1fr}}

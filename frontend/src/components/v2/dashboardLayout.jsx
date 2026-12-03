@@ -12,14 +12,15 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
   const flatAccountDetail = location.pathname === '/v2/accounts' && !!new URLSearchParams(location.search).get('account_id');
 
   const opportunityId = location.pathname === '/v2/opportunities' ? new URLSearchParams(location.search).get('opportunity_id') : null;
-  const flatRecordDetail = Boolean(opportunityId);
+  const projectId = location.pathname === '/v2/projects' ? new URLSearchParams(location.search).get('project_id') : null;
+  const flatRecordDetail = Boolean(opportunityId || projectId);
 
   // Contact and Account details use a fixed shell with scrollable record content.
   // Keep the existing shell contract for unrelated CRM routes.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-    if((contactId||opportunityId)&&mainRef.current)mainRef.current.scrollTop=0;
-  }, [contactId, compactDashboard, flatAccountDetail, opportunityId]);
+    if((contactId||opportunityId||projectId)&&mainRef.current)mainRef.current.scrollTop=0;
+  }, [contactId, compactDashboard, flatAccountDetail, opportunityId, projectId]);
 
   return (
     <div className={contactId||flatRecordDetail
