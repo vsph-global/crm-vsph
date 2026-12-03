@@ -25,7 +25,7 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
   return (
     <div className={contactId||flatRecordDetail
       ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans"
-      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : flatAccountDetail ? "crm-flat-account-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
+      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : flatAccountDetail ? "crm-flat-account-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : `flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans${location.pathname === "/v2/campaigns" ? " crm-campaign-shell" : ""}`}>
       <Navbar onPreviewExit={onPreviewExit} />
       {previewBanner}
       <main ref={mainRef} className={contactId||flatRecordDetail ? "flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : compactDashboard ? "db-shell-main flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : flatAccountDetail ? "flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : "flex-1 min-h-0 overflow-y-auto"}>

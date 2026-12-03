@@ -56,3 +56,19 @@
 @media(max-width:1023px){.crm-record-body{grid-template-columns:minmax(0,1fr)}.crm-record-context{border-inline-start:0;border-top:1px solid #e2e8f0;padding:12px 0 0}}
 @media(max-width:640px){.crm-record-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.crm-record-fields{grid-template-columns:minmax(0,1fr);gap:16px}.crm-record-actions{width:100%}.crm-record-tabs button{padding-inline:8px}.crm-record-loading-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.crm-record-workspace button,.crm-record-workspace a{transition:none!important;animation:none!important}}
+
+/* Campaign selection is local state, not a URL query. Scope the same shell to its detail host only. */
+.crm-campaign-shell:has(>main>div>.crm-campaign-detail-host){height:100dvh;width:100%;min-width:0;background:var(--color-crm-flat-workspace);position:relative}
+.crm-campaign-shell:has(>main>div>.crm-campaign-detail-host)>main{min-width:0;min-height:0;overscroll-behavior-y:contain}
+.crm-campaign-shell:has(>main>div>.crm-campaign-detail-host)>main>div{width:100%;max-width:1600px;margin-inline:auto;padding:16px 16px 32px;min-width:0}
+@media(min-width:640px){.crm-campaign-shell:has(>main>div>.crm-campaign-detail-host)>main>div{padding-inline:24px}}
+@media(min-width:1024px){.crm-campaign-shell:has(>main>div>.crm-campaign-detail-host)>main>div{padding-inline:28px}}
+.crm-campaign-detail-host{min-width:0}
+.crm-record-related-list{list-style:none;padding:0;margin:0}
+.crm-record-related-list li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 0;border-bottom:1px solid #e2e8f0;min-width:0;overflow-wrap:anywhere}
+.crm-record-related-list li>div{min-width:0;flex:1;display:grid;gap:4px}
+.crm-record-related-list strong{font-weight:600;color:#1e293b}
+.crm-record-related-list span{font-size:12px;color:#475569}
+.crm-record-related-list li>span{max-width:40%;text-align:right}
+.crm-record-empty{padding:24px 0;text-align:center;color:#475569}
+@media(max-width:480px){.crm-record-related-list li{flex-direction:column;gap:4px}.crm-record-related-list li>span{max-width:100%;text-align:left}}

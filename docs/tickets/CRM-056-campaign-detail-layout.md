@@ -1,9 +1,9 @@
 # CRM-056 — Campaign detail layout
 
-- Status: READY
+- Status: IN_PROGRESS
 - Feature/spec: [record-detail-redesign.md](../record-detail-redesign.md)
 - Blocked by: None — CRM-054 checkpoint verified at 3be4334
-- Owner/session: Unassigned
+- Owner/session: ChatGPT
 - Branch/base revision: feat/unified-record-detail-redesign / cdbaca158ff28deaaf966a86395e29d501f4a55d
 - Risk: Standard
 
@@ -26,5 +26,8 @@ Campaign preview and existing campaign browser suite; scoped lint/build. No prod
 - Independent review: Pending
 
 ## Handoff
-Next: Implement on feature branch after current checkpoint; no dependency on CRM-055.
+Next: Verify fresh CI, then integrated QA.
 Updated 2026-12-03.
+
+## Implementation checkpoint
+Shared flat record header, four highlights, permission-filtered tabs, disclosure group, 300px context and responsive relationship rows; preserve count helper and distinct zero/unavailable/restricted labels, existing relationship data (no invented links/status), confirmed-delete helper, edit/contact modal and Activity. Campaigns retains local selection (no URL changes); CSS :has on campaign-only shell with direct detail-host selector and scroll reset on entry, leaving listing and email history untouched. Keyed record mount and response-ID guard prevent stale results. Six focused browser cases added (four widths, count/role states, forms), existing suite plus campaign unit/email-history gates added without dropping previous checks. No backend, dependencies or schema changes. Local checkout/runtime unavailable; fresh CI pending and independent/visual review outstanding.

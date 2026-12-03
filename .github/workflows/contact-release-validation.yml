@@ -51,11 +51,13 @@ jobs:
       - name: Unified detail strict lint and module unit tests
         if: github.ref_name == 'feat/unified-record-detail-redesign'
         run: |
-          npx eslint --max-warnings 0 src/components/record-detail src/components/OppDetailView.jsx src/pages/Opportunities.jsx src/components/v2/dashboardLayout.jsx src/components/ProjectDetailView.jsx src/pages/Projects.jsx
+          npx eslint --max-warnings 0 src/components/record-detail src/components/OppDetailView.jsx src/pages/Opportunities.jsx src/components/v2/dashboardLayout.jsx src/components/ProjectDetailView.jsx src/pages/Projects.jsx src/components/CampaignDetailView.jsx src/pages/Campaigns.jsx
           npm run test:opportunity-creation
           node --test tests/opportunity-list.test.mjs tests/opportunity-export.test.mjs
           npm run test:project-creation
           node --test tests/project-list.test.mjs tests/project-export.test.mjs
+          npm run test:campaign-creation
+          node --test tests/campaign-list.test.mjs tests/campaign-export.test.mjs tests/campaign-email-history.test.mjs tests/campaign-email-history-export.test.mjs
       - name: Full repository lint regression gate (legacy findings reported)
         if: always()
         run: |
@@ -89,6 +91,9 @@ jobs:
       - name: Project browser regressions and record layout
         if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
         run: npx playwright test --config=playwright.projects.config.mjs
+      - name: Campaign browser regressions and record layout
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.campaigns.config.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
