@@ -129,3 +129,27 @@ test("studio copy action does not insert or dirty the template",async({page,cont
  await expect(dialog.getByText("No unsaved changes",{exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();await expect(dialog).toHaveCount(0);
 });
+
+test("save incomplete draft, preview, validate promotion and mark ready",async({page})=>{
+ await page.goto(url+"&drafts=1");await page.getByRole("button",{name:"Drafts",exact:true}).click();
+ await expect(page.getByText("Blank draft",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"New Template",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"New email template"});
+ await dialog.getByRole("button",{name:"Save draft",exact:true}).click();await expect(dialog).toHaveCount(0);
+ await expect(page.getByText("Untitled template",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Preview Untitled template",exact:true}).click();
+ const preview=page.getByRole("dialog",{name:"Full-screen recipient preview"});await expect(preview.getByText("Empty email",{exact:true})).toBeVisible();await preview.getByRole("button",{name:"Close preview"}).click();
+ await page.getByRole("button",{name:"Edit Untitled template",exact:true}).click();
+ const edit=page.getByRole("dialog",{name:"Edit template"});await edit.getByRole("button",{name:"Mark ready",exact:true}).click();await expect(edit.getByText("Enter a subject.",{exact:true})).toBeVisible();
+ await edit.getByLabel("Subject *",{exact:true}).fill("Ready subject");await edit.getByLabel("Email body (HTML) *",{exact:true}).fill("<p>Ready</p>");
+ await edit.getByRole("button",{name:"Mark ready",exact:true}).click();await expect(edit).toHaveCount(0);
+ await expect(page.getByText("Untitled template",{exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Ready",exact:true}).click();await expect(page.getByText("Untitled template",{exact:true})).toBeVisible();
+});
+test("default demotion requires explicit confirmation and clears default",async({page})=>{
+ await page.goto(url);await page.getByRole("button",{name:"Edit Welcome New Client",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"Edit template"});page.once("dialog",p=>p.dismiss());await dialog.getByRole("button",{name:"Save draft",exact:true}).click();await expect(dialog.getByLabel("Set as default template")).toBeChecked();
+ page.once("dialog",p=>p.accept());await dialog.getByRole("button",{name:"Save draft",exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByRole("button",{name:"Drafts",exact:true}).click();await expect(page.getByText("Welcome New Client",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Default",exact:true}).click();await expect(page.getByText("No matching templates",{exact:true})).toBeVisible();
+});

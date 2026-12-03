@@ -27,3 +27,14 @@ test("empty, error/retry, write failure and viewer fixtures",async()=>{
  assert.equal((await s.request("POST","/api/email-templates",{})).message,"Simulated preview failure");
  const v=createEmailTemplatesPreviewStore({viewer:true});assert.equal((await v.request("DELETE","/api/email-templates/preview-template-1")).success,false);
 });
+
+test("draft fixtures remain hidden from delivery lists until promoted",async()=>{
+ const store=createEmailTemplatesPreviewStore({drafts:true});
+ const list=await store.request("GET","/api/email-templates");assert.ok(list.data.every(t=>t.status==="READY"));
+ const all=await store.request("GET","/api/email-templates?include_drafts=1");assert.equal(all.data.filter(t=>t.status==="DRAFT").length,2);
+ const created=await store.request("POST","/api/email-templates",{status:"DRAFT"});assert.equal(created.success,true);assert.equal(created.data.name,"Untitled template");
+ const id=created.data.email_template_id;assert.equal((await store.request("PUT","/api/email-templates/"+id,{status:"READY"})).success,false);
+ assert.equal((await store.request("PUT","/api/email-templates/"+id,{is_default:true})).success,false);
+ assert.equal((await store.request("PUT","/api/email-templates/"+id,{status:"READY",subject:"S",body_html:"<p>Hi</p>"})).success,true);
+ assert.ok((await store.request("GET","/api/email-templates")).data.some(t=>t.email_template_id===id));
+});

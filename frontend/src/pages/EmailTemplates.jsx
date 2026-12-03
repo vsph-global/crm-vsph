@@ -17,6 +17,7 @@ const EmailTemplates = ({initialView="list"} = {}) => {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
   const [onlyDefault, setOnlyDefault] = useState(false);
+  const [statusFilter,setStatusFilter]=useState("all");
   const [view,setView]=useState(initialView==="preview"?"preview":"list");
   const [selectedId,setSelectedId]=useState(null);
   const [fullPreview,setFullPreview]=useState(null);
@@ -31,7 +32,7 @@ const EmailTemplates = ({initialView="list"} = {}) => {
     setLoading(true);
     setLoadError("");
     try {
-      const res = await api.get("/api/email-templates");
+      const res = await api.get("/api/email-templates?include_drafts=1");
       if (!res.success || !Array.isArray(res.data)) throw new Error("Unable to load templates.");
       setTemplates(res.data);
     } catch {
@@ -68,7 +69,7 @@ const EmailTemplates = ({initialView="list"} = {}) => {
     }
   };
 
-  const filtered = filterTemplates(templates, { search, sort, onlyDefault });
+  const filtered = filterTemplates(templates, { search, sort, onlyDefault,status:statusFilter });
   const selected=filtered.find(t=>t.email_template_id===selectedId)||filtered[0];
   const fullscreenRecord=fullPreview&&templates.find(t=>t.email_template_id===fullPreview);
   const showFullPreview=id=>{setSelectedId(id);setFullPreview(id);};
@@ -91,8 +92,10 @@ const EmailTemplates = ({initialView="list"} = {}) => {
       </header>
 
       <div className="et-tabs" aria-label="Template filter">
-        <button type="button" aria-pressed={!onlyDefault} onClick={()=>setOnlyDefault(false)}>All templates</button>
-        <button type="button" aria-pressed={onlyDefault} onClick={()=>setOnlyDefault(true)}>Default</button>
+        <button type="button" aria-pressed={!onlyDefault&&statusFilter==="all"} onClick={()=>{setOnlyDefault(false);setStatusFilter("all");}}>All templates</button>
+        <button type="button" aria-pressed={onlyDefault} onClick={()=>{setOnlyDefault(true);setStatusFilter("all");}}>Default</button>
+        <button type="button" aria-pressed={!onlyDefault&&statusFilter==="READY"} onClick={()=>{setOnlyDefault(false);setStatusFilter("READY");}}>Ready</button>
+        <button type="button" aria-pressed={!onlyDefault&&statusFilter==="DRAFT"} onClick={()=>{setOnlyDefault(false);setStatusFilter("DRAFT");}}>Drafts</button>
       </div>
       <div className="et-toolbar">
         <label className="et-search"><Search size={17} aria-hidden="true"/>
@@ -114,19 +117,19 @@ const EmailTemplates = ({initialView="list"} = {}) => {
         {loading ? <div className="et-state" role="status"><span className="et-spinner" aria-hidden="true"/> Loading templates…</div>
         :loadError ? <div className="et-state"><p role="alert">{loadError}</p><button type="button" className="et-button" onClick={fetchTemplates}><RefreshCw size={16} aria-hidden="true"/> Retry</button></div>
         :filtered.length===0 ? <div className="et-state">
-          <Mail size={28} aria-hidden="true"/><strong>{search||onlyDefault?"No matching templates":"No templates yet"}</strong>
-          <p>{search||onlyDefault?"Try another search or clear the filter.":"Create your first reusable email template."}</p>
-          {search||onlyDefault?<button type="button" className="et-button" onClick={()=>{setSearch("");setOnlyDefault(false);}}>Clear search and filters</button>:canCreate&&<button type="button" className="et-button et-primary" onClick={openCreate}><Plus size={16} aria-hidden="true"/> New Template</button>}
+          <Mail size={28} aria-hidden="true"/><strong>{search||onlyDefault||statusFilter!=="all"?"No matching templates":"No templates yet"}</strong>
+          <p>{search||onlyDefault||statusFilter!=="all"?"Try another search or clear the filter.":"Create your first reusable email template."}</p>
+          {search||onlyDefault||statusFilter!=="all"?<button type="button" className="et-button" onClick={()=>{setSearch("");setOnlyDefault(false);setStatusFilter("all");}}>Clear search and filters</button>:canCreate&&<button type="button" className="et-button et-primary" onClick={openCreate}><Plus size={16} aria-hidden="true"/> New Template</button>}
         </div>:view==="preview"?<div className="et-split">
           <nav className="et-split-list" aria-label="Select a template to preview">
-            {filtered.map(t=><button type="button" key={t.email_template_id} className="et-select-template" aria-pressed={selected?.email_template_id===t.email_template_id} onClick={()=>setSelectedId(t.email_template_id)}><Mail size={17} aria-hidden="true"/><span><strong>{t.name}</strong><small>{t.subject||"(No subject)"}</small>{t.is_default&&<small className="et-default">Default template</small>}</span></button>)}
+            {filtered.map(t=><button type="button" key={t.email_template_id} className="et-select-template" aria-pressed={selected?.email_template_id===t.email_template_id} onClick={()=>setSelectedId(t.email_template_id)}><Mail size={17} aria-hidden="true"/><span><strong>{t.name}</strong><small>{t.subject||"(No subject)"}</small>{t.status==="DRAFT"?<small className="et-draft-label">Draft · Not sendable</small>:t.is_default&&<small className="et-default">Default template</small>}</span></button>)}
           </nav>
           {selected&&<div className="et-split-detail"><TemplatePreview record={selected} onExpand={()=>showFullPreview(selected.email_template_id)} extraActions={canEdit?<button type="button" className="et-button" onClick={()=>openEdit(selected)}><Edit2 size={16} aria-hidden="true"/> Edit template</button>:null}/></div>}
         </div>:<table className="et-table" aria-label="Email templates">
           <colgroup><col className="et-col-name"/><col className="et-col-subject"/><col className="et-col-date"/><col className="et-col-actions"/></colgroup>
           <thead><tr><th scope="col">Template name</th><th scope="col">Subject</th><th scope="col">Last modified</th><th scope="col" className="et-action-cell">Actions</th></tr></thead>
           <tbody>{filtered.map(t=><tr key={t.email_template_id}>
-            <td className="et-name-cell"><div className="et-identity"><Mail size={19} aria-hidden="true"/><div><span className="et-name">{t.name}</span>{t.is_default&&<span className="et-default">Default template</span>}</div></div></td>
+            <td className="et-name-cell"><div className="et-identity"><Mail size={19} aria-hidden="true"/><div><span className="et-name">{t.name}</span>{t.status==="DRAFT"?<span className="et-draft-label">Draft · Not sendable</span>:t.is_default&&<span className="et-default">Default template</span>}</div></div></td>
             <td className="et-subject-cell"><span className="et-mobile-label" aria-hidden="true">Subject</span><span className="et-field-value">{t.subject||"—"}</span></td>
             <td className="et-date-cell"><span className="et-mobile-label" aria-hidden="true">Last modified</span><span className="et-field-value">{formatTemplateDate(t.updated_at)}</span></td>
             <td className="et-action-cell"><div className="et-row-actions">

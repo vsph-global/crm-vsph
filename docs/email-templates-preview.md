@@ -9,3 +9,6 @@ Use ?clean=1&view=preview to start split mode. List rows have Preview actions op
 
 ## CRM-061 studio
 Open New Template or an existing Edit action on the same DEV route. Full-screen source studio defaults to HTML source; Live preview renders beside the source on wide screens and stacks on smaller screens. Preview draft preserves the previous full-preview path. Search all ten grouped variables, select Subject/HTML source/Plain text explicitly or focus the field to set target, insert at the selection, or copy. Sample rendering is debounced for live edits. Save validation, default flag, failed-write recovery and dirty close/reload/navigation protection remain; no saved drafts until CRM-062. Source HTML is never rewritten. No visual block builder until CRM-065.
+
+## CRM-062 saved drafts
+Use ?clean=1&drafts=1. The library requests include_drafts=1; delivery selectors use the default ready-only list. Save draft permits blank/partial content (blank name becomes Untitled template); Mark ready validates name, subject, HTML. Default demotion requires explicit confirmation and removes the default. Existing ready templates and historical campaign records remain intact. Preview fixtures are in memory; actual persistence requires the additive migration. No production migration or real email was performed.

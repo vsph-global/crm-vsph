@@ -1,3 +1,4 @@
+import { isReadyTemplate } from "./template/templateLibrary.js";
 import { isDevelopmentPreview } from "../utils/session.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Loader2, Mail, Plus, Paperclip, Send, X } from "lucide-react";
@@ -28,7 +29,6 @@ const EMPTY_TEMPLATE = { name: "", subject: "", body_html: "" };
 
 // Module-level cache so reopening the composer doesn't refetch the same data.
 const cache = {
-  templates: null,
   senders: null,
   recipients: null,
 };
@@ -78,16 +78,16 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
     let cancelled = false;
 
     (async () => {
-      // Use cache if available, otherwise fetch.
-      if (cache.templates) {
-        setTemplates(cache.templates);
-      } else {
-        const templateResult = await api.get("/api/email-templates");
-        if (cancelled) return;
-        if (templateResult.success) {
-          cache.templates = templateResult.data || [];
-          setTemplates(cache.templates);
-        }
+      // Eligibility may change between composer sessions; never cache templates.
+      try {
+        const templateResult=await api.get("/api/email-templates");
+        if(cancelled)return;
+        const ready=templateResult.success?(templateResult.data||[]).filter(isReadyTemplate):[];
+        setTemplates(ready);
+      }catch{
+        if(cancelled)return;
+        setTemplates([]);
+        setError("Could not load ready templates.");
       }
       if (cache.senders) {
         setSenders(cache.senders);
@@ -120,7 +120,7 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
 
   const applyTemplate = (id) => {
     persistTemplate(id);
-    const template = templates.find((item) => item.email_template_id === id);
+    const template = templates.find((item) => item.email_template_id === id && isReadyTemplate(item));
     if (template) {
       setSubject(template.subject || "");
       setBodyHtml(template.body_html || "");
@@ -325,6 +325,7 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
       const result = await api.post("/api/campaigns/emails/test", {
         subject,
         body_html: bodyHtml,
+        template_id: templateId || undefined,
         sender_email: senderEmail,
         attachments: attachments.length ? attachmentPayload() : undefined,
       });
@@ -395,6 +396,7 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
               className="w-full px-3 py-2.5 border border-slate-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vsph-core-blue"
             >
               <option value="">No template — write from scratch</option>
+              {templateId&&!templates.some(t=>t.email_template_id===templateId)&&<option value={templateId} disabled>Selected template unavailable — choose another</option>}
               {templates.map((template) => (
                 <option key={template.email_template_id} value={template.email_template_id}>
                   {template.name}

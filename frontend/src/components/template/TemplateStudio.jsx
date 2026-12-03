@@ -10,6 +10,7 @@ import TemplatePreview from "./TemplatePreview.jsx";
 
 export default function TemplateStudio({record,canWrite,onClose,onSaved}){
  const [form,setForm]=useState(()=>templateDraft(record));
+ const savedDraft=record?.status==="DRAFT";
  const [errors,setErrors]=useState({}),[saveError,setSaveError]=useState(""),[saving,setSaving]=useState(false);
  const [mode,setMode]=useState("source"),[target,setTarget]=useState("body_html");
  const [initial]=useState(()=>JSON.stringify(templateDraft(record)));
@@ -57,33 +58,35 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
  const field=key=>({id:"template-"+key,name:key,value:form[key],onChange:e=>change(key,e.target.value),"aria-invalid":Boolean(errors[key]),"aria-describedby":errors[key]?"template-error-"+key:undefined});
  const error=key=>errors[key]?<p role="alert" id={"template-error-"+key}>{errors[key]}</p>:null;
  const switchMode=next=>{setMode(next);if(next==="source"&&mode==="preview")focusField(lastField.current);};
- const save=async event=>{
+ const save=async (event,status="READY")=>{
   event.preventDefault();
   if(lock.current||!canWrite)return;
-  const validation=templateErrors(form);setErrors(validation);setSaveError("");
+  const validation=status==="READY"?templateErrors(form):{};setErrors(validation);setSaveError("");
   if(Object.keys(validation).length){setMode("source");focusField(Object.keys(validation)[0]);return;}
+  if(status==="DRAFT"&&(record?.is_default||form.is_default)&&!window.confirm("Save as draft and remove its default designation?"))return;
   lock.current=true;setSaving(true);
   try{
-   const res=record?await api.put("/api/email-templates/"+record.email_template_id,form):await api.post("/api/email-templates",form);
+   const payload={...form,status,is_default:status==="DRAFT"?false:form.is_default};
+   const res=record?await api.put("/api/email-templates/"+record.email_template_id,payload):await api.post("/api/email-templates",payload);
    if(!res.success)throw Error(res.message||"Failed to save template.");
-   toast.success(record?"Template updated.":"Template created.");onSaved();
+   toast.success(status==="DRAFT"?"Draft saved.":savedDraft?"Template marked ready.":record?"Template updated.":"Template created.");onSaved();
   }catch(err){setSaveError(err.message||"Failed to save template.");}
   finally{lock.current=false;setSaving(false);}
  };
  return <CreationSurface isOpen expanded variant="email-studio" title={record?"Edit template":"New email template"} busy={saving} onClose={requestClose}
   headerActions={<p>Email Template Studio · Saving does not send email</p>}
-  footer={<><span className="et-studio-save-state" role="status">{saving?"Saving template…":dirty?"Unsaved changes":"No unsaved changes"}</span><button type="button" className="et-button" disabled={saving} onClick={requestClose}>Cancel</button><button type="submit" className="et-button et-primary" form="template-form" disabled={saving||!canWrite}>{saving?"Saving…":record?"Update template":"Create template"}</button></>}>
+  footer={<><span className="et-studio-save-state" role="status">{saving?"Saving template…":dirty?"Unsaved changes":"No unsaved changes"}</span><button type="button" className="et-button" disabled={saving} onClick={requestClose}>Cancel</button><button type="button" className="et-button" disabled={saving||!canWrite} onClick={event=>void save(event,"DRAFT")}>Save draft</button><button type="submit" className="et-button et-primary" form="template-form" disabled={saving||!canWrite}>{saving?"Saving…":savedDraft?"Mark ready":record?"Update template":"Create template"}</button></>}>
   <div className="et-studio-toolbar">
    <div className="et-studio-modes" role="group" aria-label="Studio view">
     <button type="button" className="et-button" disabled={saving} aria-pressed={mode==="source"} onClick={()=>switchMode("source")}><Code2 size={16} aria-hidden="true"/> HTML source</button>
     <button type="button" className="et-button" disabled={saving} aria-pressed={mode==="live"} onClick={()=>switchMode("live")}><Columns2 size={16} aria-hidden="true"/> Live preview</button>
     <button type="button" className="et-button" disabled={saving} aria-pressed={mode==="preview"} onClick={()=>switchMode(mode==="preview"?"source":"preview")}><Eye size={16} aria-hidden="true"/> {mode==="preview"?"Return to editing":"Preview draft"}</button>
    </div>
-   <span>Preview uses sample data only.</span>
+   <span>{savedDraft?"Saved draft · Not available for delivery":"Preview uses sample data only."}</span>
   </div>
   {saveError&&<div role="alert" className="creation-account-error et-studio-error">{saveError}</div>}
   <div className="et-studio-layout" data-mode={mode}>
-   <form ref={formRef} id="template-form" onSubmit={save} noValidate hidden={mode==="preview"}>
+   <form ref={formRef} id="template-form" onSubmit={event=>void save(event,"READY")} noValidate hidden={mode==="preview"}>
     <fieldset disabled={saving||!canWrite} inert={saving||undefined} className="et-studio-fields">
      <div className="et-studio-main">
       <h3>Template details</h3>
@@ -92,7 +95,7 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
       <h3>Message content</h3>
       <div className="creation-field"><label htmlFor="template-body_html">Email body (HTML) *</label><textarea {...field("body_html")} onFocus={handleFieldFocus} onSelect={handleFieldSelect} aria-required="true" rows={12} className="font-mono" spellCheck={false} placeholder="Enter HTML source"/>{error("body_html")}</div>
       <div className="creation-field"><label htmlFor="template-body_text">Plain text body (optional)</label><textarea {...field("body_text")} onFocus={handleFieldFocus} onSelect={handleFieldSelect} rows={5} placeholder="Plain text fallback for email clients"/></div>
-      <label className="template-default"><input type="checkbox" checked={form.is_default} onChange={e=>change("is_default",e.target.checked)}/> Set as default template</label>
+      <label className="template-default"><input type="checkbox" checked={form.is_default} onChange={e=>change("is_default",e.target.checked)}/> Set as default template</label><p className="et-preview-notice">Only ready templates can be default or used for delivery. Saving as draft does not send email.</p>
      </div>
      <aside className="et-studio-variables"><TemplateVariables target={target} onTargetChange={setTarget} onInsert={insert}/></aside>
     </fieldset>

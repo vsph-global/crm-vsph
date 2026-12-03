@@ -292,7 +292,7 @@ export default function ConDetailView({ isOpen, onClose, contactId, onChanged, n
   useEffect(()=>{
     if(mode!=="email")return;
     let active=true;
-    api.get("/api/email-templates").then(result=>{if(!result.success||!Array.isArray(result.data))throw new Error("Could not load templates.");if(active){setEmailTemplates(result.data);setTemplateError("");}}).catch(error=>{if(active)setTemplateError(error.message||"Could not load templates.");});
+    api.get("/api/email-templates").then(result=>{if(!result.success||!Array.isArray(result.data))throw new Error("Could not load templates.");if(active){setEmailTemplates(result.data.filter(t=>t.status===undefined||t.status==="READY"));setTemplateError("");}}).catch(error=>{if(active)setTemplateError(error.message||"Could not load templates.");});
     return ()=>{active=false;};
   },[mode]);
   const canAssignCampaign = canEdit && hasModule("CAMPAIGNS") && canDoAction("CAMPAIGNS","VIEW");

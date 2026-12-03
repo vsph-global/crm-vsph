@@ -313,13 +313,13 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       const previous=templateRecords.find(t=>t.email_template_id===key);
       if(method!=="POST"&&!previous)return fail("Template not found.");
       if(method==="DELETE"){templateRecords=templateRecords.filter(t=>t.email_template_id!==key);return ok(null);}
-      const record={...previous,email_template_id:key,name:String(payload.name||"").trim(),subject:String(payload.subject||"").trim(),body_html:String(payload.body_html||"").trim(),body_text:payload.body_text?String(payload.body_text).trim():null,is_default:Boolean(payload.is_default)};
-      if(!record.name||!record.subject||!record.body_html)return fail("Template fields required.");
+      const record={...previous,email_template_id:key,name:String(payload.name||"").trim(),subject:String(payload.subject||"").trim(),body_html:String(payload.body_html||"").trim(),body_text:payload.body_text?String(payload.body_text).trim():null,is_default:Boolean(payload.is_default),status:payload.status??previous?.status??"READY"};
+      if(record.status==="DRAFT"){if(record.is_default)return fail("A draft cannot be the default template.");record.name=record.name||"Untitled template";}else if(!record.name||!record.subject||!record.body_html)return fail("Template fields required.");
       if(record.is_default)templateRecords=templateRecords.map(t=>({...t,is_default:false}));
       templateRecords=[record,...templateRecords.filter(t=>t.email_template_id!==key)];return ok(record);
     }
     if (method==="GET") {
-      if(templatePreview&&path==="/api/email-templates")return ok(templateRecords);
+      if(templatePreview&&path==="/api/email-templates")return ok(params.include_drafts==="1"?templateRecords:templateRecords.filter(t=>t.status!=="DRAFT"));
       if(path==="/api/email-templates")return ok([{email_template_id:"preview-template",name:"Follow-up",subject:"Hello {{contact_firstname}}",body_text:"Thank you, {{contact_firstname}}.",body_html:"<p>Thank you, {{contact_firstname}}.</p>"},{email_template_id:"preview-security-template",name:"Isolated HTML",subject:"Safe preview",body_text:"Isolated template",body_html:"<!doctype html><!-- <body style=\"background:red\"> --><html><head><meta http-equiv=\"refresh\" content=\"0;url=https://tracking.example.test/redirect\"></head><body style=\"background:#f1f5f9;padding:0\"><p>Isolated template</p><img src=\"https://app.vsph.in/vsph-logo-email.png\" alt=\"VSPH logo\"><img src=\"https://tracking.example.test/pixel\" alt=\"External image\"><a href=\"https://tracking.example.test/link\">Disabled link</a><script>throw new Error(\"Unsafe script\")</script><style>body{background-image:url(https://tracking.example.test/css)}</style></body></html>"},longPreviewTemplate]);
       if(entryRoute)return entryContact?paginate(entries.filter(e=>e.contact_fk===entryContact.contact_id&&!e.entry_deleted_at),params):fail("Contact not found");
       if(path==="/api/contacts/filter-options"){
