@@ -185,3 +185,52 @@ test("synthetic composer send with attachment refreshes history without real del
  await page.getByRole("button",{name:"Send email",exact:true}).click();await page.getByRole("checkbox",{name:/Select all shown/}).check();await page.getByRole("button",{name:"Send to 1 contact",exact:true}).click();await expect(page.getByText("Confirm send",{exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Send to 1 contact",exact:true}).last().click();await expect(page.getByRole("button",{name:"Synthetic attachment regression",exact:true})).toBeVisible();await expect(page.getByText("Showing 1–20 of 25 emails",{exact:true})).toBeVisible();
 });
+
+for(const width of [360,768,1440,1920])test("campaign record workspace matches flat geometry at "+width,async({page})=>{
+ await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:"reduce"});await page.goto(path+"?clean=1");
+ await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+ const workspace=page.locator(".crm-record-workspace");
+ await expect(workspace.getByRole("heading",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await expect(workspace).toHaveCSS("background-color","rgb(248, 250, 252)");
+ await expect(page.locator(".crm-campaign-shell")).toHaveCSS("background-color","rgb(248, 250, 252)");
+ const context=workspace.getByRole("complementary",{name:"Record context"});
+ const body=await workspace.locator(".crm-record-body").boundingBox(),sidebar=await context.boundingBox();
+ expect(body).not.toBeNull();expect(sidebar).not.toBeNull();
+ if(width>=1024){expect(Math.abs(sidebar.width-300)).toBeLessThan(2);expect(sidebar.x).toBeGreaterThan(body.x);}else expect(Math.abs(sidebar.x-body.x)).toBeLessThan(2);
+ const highlights=workspace.locator(".crm-record-highlights");
+ await expect(highlights.locator(".crm-record-field")).toHaveCount(4);
+ expect(await highlights.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(width>=1200?4:width<=640?2:3);
+ const details=workspace.getByRole("button",{name:"Details",exact:true});
+ const section=workspace.getByRole("button",{name:"Campaign information"});await expect(section).toHaveAttribute("aria-expanded","true");
+ await section.click();await expect(section).toHaveAttribute("aria-expanded","false");await section.click();await expect(section).toHaveAttribute("aria-expanded","true");
+ await details.focus();await page.keyboard.press("ArrowRight");await expect(workspace.getByRole("button",{name:"Contacts (2)",exact:true})).toBeFocused();
+ await expect(workspace.getByText("Demo Contact",{exact:true})).toBeVisible();
+ await page.keyboard.press("ArrowRight");await expect(workspace.getByRole("button",{name:"Opportunities (3)",exact:true})).toBeFocused();
+ await expect(workspace.getByText("Demo opportunity 1",{exact:true})).toBeVisible();
+ await page.keyboard.press("End");await expect(workspace.getByRole("button",{name:"Activity",exact:true})).toBeFocused();await expect(workspace.getByText("No activity yet",{exact:true})).toBeVisible();
+ await page.keyboard.press("Home");await expect(details).toBeFocused();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ expect(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+ await workspace.getByRole("button",{name:"Back to campaigns"}).click();
+ await expect(page.getByRole("button",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await expect(page.locator(".crm-campaign-detail-host")).toHaveCount(0);
+});
+test("campaign detail distinguishes zero, unavailable and restricted relationships",async({page})=>{
+ await page.goto(path+"?clean=1");await page.getByRole("button",{name:"AMC",exact:true}).click();
+ const workspace=page.locator(".crm-record-workspace");
+ await workspace.getByRole("button",{name:"Contacts (0)",exact:true}).click();await expect(workspace.getByText("No contacts linked to this campaign.",{exact:true})).toBeVisible();
+ await workspace.getByRole("button",{name:"Opportunities (0)",exact:true}).click();await expect(workspace.getByText("No opportunities linked to this campaign.",{exact:true})).toBeVisible();
+ await page.goto(path+"?clean=1&relationships=unavailable");await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+ await workspace.getByRole("button",{name:"Contacts (Unavailable)",exact:true}).click();await expect(workspace.getByText("Contacts unavailable.",{exact:true})).toBeVisible();
+ await workspace.getByRole("button",{name:"Opportunities (Unavailable)",exact:true}).click();await expect(workspace.getByText("Opportunities unavailable.",{exact:true})).toBeVisible();
+ await page.goto(path+"?clean=1&readonly=1");await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+ await expect(workspace.locator(".crm-record-highlights").getByText("Restricted",{exact:true})).toHaveCount(2);
+ await expect(workspace.getByRole("button",{name:/^Contacts \(/})).toHaveCount(0);await expect(workspace.getByRole("button",{name:/^Opportunities \(/})).toHaveCount(0);
+ await expect(workspace.getByRole("button",{name:"Activity",exact:true})).toHaveCount(0);
+ await expect(workspace.getByRole("button",{name:"Edit Campaign",exact:true})).toHaveCount(0);await expect(workspace.getByRole("button",{name:"New Contact",exact:true})).toHaveCount(0);await expect(workspace.getByRole("button",{name:"Campaign actions",exact:true})).toHaveCount(0);
+});
+test("campaign detail existing forms open and cancel without writes",async({page})=>{
+ await page.goto(path+"?clean=1");await page.getByRole("button",{name:"Enterprise outreach",exact:true}).click();
+ await page.getByRole("button",{name:"New Contact",exact:true}).click();const contact=page.getByRole("dialog",{name:"New contact"});await expect(contact).toBeVisible();await contact.getByRole("button",{name:"Cancel",exact:true}).click();await expect(contact).toHaveCount(0);
+ await page.getByRole("button",{name:"Edit Campaign",exact:true}).click();const edit=page.getByRole("dialog",{name:"Edit campaign"});await expect(edit).toBeVisible();await edit.getByRole("button",{name:"Cancel",exact:true}).click();await expect(edit).toHaveCount(0);
+});
