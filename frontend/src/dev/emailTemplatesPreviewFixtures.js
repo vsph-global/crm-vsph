@@ -1,4 +1,5 @@
 // EMAIL_TEMPLATES_DEV_FIXTURE — synthetic data only; never imported by production.
+import { redesignedBuiltIns, redesignedStarters } from './redesignedEmailTemplateFixtures.js';
 const entries=[
 ["Welcome New Client","Welcome to {{company_name}}!","Welcome aboard. We look forward to working with you."],
 ["Account Created","Your {{company_name}} account is ready","Your account is ready to use."],
@@ -22,8 +23,12 @@ const clone=value=>structuredClone(value);
 const categories=["ONBOARDING","ACCOUNT_SECURITY","SALES_OUTREACH","CLIENT_RELATIONS","SALES_OUTREACH","SALES_OUTREACH","FINANCE","OPERATIONS","SALES_OUTREACH","MARKETING","ACCOUNT_SECURITY","OPERATIONS","SALES_OUTREACH","OPERATIONS","CLIENT_RELATIONS"];
 export const EMAIL_TEMPLATE_PREVIEW_SESSION=Object.freeze({vsph_user_id:"preview-template-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"});
 const sample=(entry,i)=>({email_template_id:"preview-template-"+(i+1),name:entry[0],subject:entry[1],body_html:'<!doctype html><html><body style="margin:0"><table width="100%" role="presentation"><tr><td style="background:#00255A;color:#fff;padding:24px">VSPH</td></tr><tr><td style="padding:24px"><h1>'+entry[0]+'</h1>'+(entry[2]?'<p>Hello {{contact_firstname}},</p><p>'+entry[2]+'</p><p>{{employee_name}}</p>':'')+'</td></tr></table></body></html>',body_text:entry[2]||null,is_default:i===0,status:"READY",category:categories[i]??"UNCATEGORIZED",created_at:"2026-11-24T00:00:00Z",updated_at:new Date(Date.UTC(2026,11,1)-i*86400000).toISOString()});
-export function createEmailTemplatesPreviewStore({empty=false,failFirst=false,failSave=false,viewer=false,long=false,previewCases=false,drafts=false}={}){
-  let records=empty?[]:entries.map(sample),sequence=records.length+1,failList=failFirst,failWrite=failSave;
+export function createEmailTemplatesPreviewStore({empty=false,failFirst=false,failSave=false,viewer=false,long=false,previewCases=false,drafts=false,starters=false}={}){
+  let records=empty?[]:entries.map((entry,i)=>{
+    const record=sample(entry,i),design=redesignedBuiltIns.find(t=>t.name===record.name);
+    return design?{...record,subject:design.subject,body_html:design.html,body_text:design.text,category:design.category,is_default:design.is_default}:record;
+  }),sequence=records.length+1,failList=failFirst,failWrite=failSave;
+  if(starters&&!empty)records.push(...redesignedStarters.map((design,i)=>({...sample([design.name,design.subject,design.text],301+i),body_html:design.html,body_text:design.text,category:design.category,status:"DRAFT",is_default:false})));
   if(long&&!empty)records.push(sample(["An unusually long reusable email template name ".repeat(6),"A subject containing very long content ".repeat(10),"Long body ".repeat(200)],100));
   if(drafts&&!empty){
     records.push({...sample(["Blank draft","",""],201),status:"DRAFT",body_html:"",body_text:null});

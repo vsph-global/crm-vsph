@@ -1,322 +1,246 @@
+// CRM-064: source catalog for new/empty-tenant seeding only. Existing records are never rewritten here.
 export const LOGO_URL = "https://app.vsph.in/vsph-logo-email.png";
 export const COMPANY_NAME = "VSPH";
 export const COMPANY_TAGLINE = "Innovation. Technology. People.";
-export const COMPANY_WEBSITE = "vsph.in";
-export const FOOTER_TEXT = "You are receiving this because you subscribed at vsph.in.";
+export const COMPANY_WEBSITE = "https://vsph.in/";
+export const FOOTER_TEXT = "VSPH | Innovation. Technology. People.";
 
-export const header = () => `
-  <tr>
-    <td align="center" style="background:#001B44;padding:30px 20px;">
-      <a href="${COMPANY_WEBSITE}" style="text-decoration:none;">
-        <img src="${LOGO_URL}" alt="${COMPANY_NAME}" style="width:200px;height:auto;display:block;" border="0">
-      </a>
-    </td>
-  </tr>
-`;
+function escapeHtml(value){return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+export function header(){return `<tr><td bgcolor="#00255A" style="background:#00255A;padding:22px 24px;border-bottom:4px solid #50C0E8"><img src="${LOGO_URL}" alt="${COMPANY_NAME}" width="148" style="display:block;width:148px;max-width:100%;height:auto;border:0"></td></tr>`;}
 
-export const footer = () => `
-  <tr>
-    <td style="background:#001B44;padding:30px 20px;text-align:center;">
-      <p style="margin:0 0 8px 0;font-size:16px;font-weight:700;color:#ffffff;">VSPH</p>
-      <p style="margin:0 0 6px 0;font-size:13px;color:#94a3b8;">${COMPANY_TAGLINE}</p>
-      <p style="margin:0 0 6px 0;font-size:13px;color:#94a3b8;"><a href="${COMPANY_WEBSITE}" style="color:#60a5fa;text-decoration:none;">${COMPANY_WEBSITE}</a></p>
-      <p style="margin:0;font-size:11px;color:#475569;">&copy; 2026 VSPH. All rights reserved.</p>
-    </td>
-  </tr>
-`;
+export function footer(){return `<tr><td bgcolor="#F1F2F2" style="background:#F1F2F2;padding:20px 24px;border-top:1px solid #D5DEE7;color:#334155;font:14px/1.6 Arial,sans-serif"><strong style="color:#00255A">${COMPANY_NAME}</strong><br>${COMPANY_TAGLINE}</td></tr>`;}
 
-export const wrapper = (title, bodyHtml, bodyText) => `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title}</title>
-</head>
-<body style="margin:0;padding:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f1f5f9;">
-  <table width="100%" cellpadding="0" cellspacing="0">
-    <tr>
-      <td align="center" style="padding:20px;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0, 0, 0, 0.1);">
-          ${header()}
-          <tr>
-            <td style="padding:32px 24px;color:#1e293b;line-height:1.6;">
-              ${bodyHtml}
-            </td>
-          </tr>
-          ${footer()}
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+export function wrapper(title,bodyHtml){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1e293b"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background:#ffffff">${header()}<tr><td style="padding:28px 24px;color:#1e293b;font:16px/1.65 Arial,Helvetica,sans-serif;overflow-wrap:break-word">${bodyHtml}</td></tr>${footer()}</table></body></html>`;}
 
-export const btn = (label, url) => `
-  <table width="100%" cellpadding="0" cellspacing="0">
-    <tr>
-      <td align="center" style="padding:24px 0;">
-        <table cellpadding="0" cellspacing="0">
-          <tr>
-            <td bgcolor="#2563eb" style="border-radius:8px;">
-              <a href="${url}" style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">${label}</a>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-`;
+export function btn(label,url){if(!["https://app.vsph.in/","https://vsph.in/"].includes(url))throw new Error("Unsupported built-in email destination");return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td bgcolor="#00255A" style="background:#00255A;border-radius:4px"><a href="${url}" style="display:inline-block;border:1px solid #00255A;padding:12px 20px;color:#ffffff;font:600 16px/1.4 Arial,sans-serif;text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;}
 
-export const line = (text, color="#334155", size="16px", weight="400") => `
-  <p style="margin:0 0 14px 0;font-size:${size};color:${color};font-weight:${weight};line-height:1.6;">${text}</p>
-`;
+export function line(text,color="#334155",size="16px",weight="400"){return `<p style="margin:0 0 16px;color:${color};font-size:${size};font-weight:${weight};line-height:1.65">${escapeHtml(text)}</p>`;}
 
-export const heading = (text, size="24px") => `
-  <h1 style="margin:0 0 16px 0;font-size:${size};color:#0f172a;font-weight:700;line-height:1.3;">${text}</h1>
-`;
+export function heading(text,size="28px"){return `<h1 style="margin:0 0 20px;color:#00255A;font-size:${size};font-weight:700;line-height:1.25">${escapeHtml(text)}</h1>`;}
 
-export const emailTemplates = [
-  {
-    name: "Welcome New Client",
-    subject: "Welcome to {{company_name}}!",
-    html: wrapper(
-      "Welcome to {{company_name}}!",
-      `${heading("Welcome to {{company_name}}!", "28px")}
-      ${line("Hello {{contact_name}},", "#334155", "17px", "500")}
-      ${line("We&rsquo;re excited to have you on board. Your CRM account is ready and waiting for you.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Welcome to {{company_name}}!\n\nHello {{contact_name}},\n\nWe're excited to have you on board. Your CRM account is ready and waiting for you.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Welcome to {{company_name}}!\n\nHello {{contact_name}},\n\nWe're excited to have you on board. Your CRM account is ready and waiting for you.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: true,
-  },
-  {
-    name: "Follow Up",
-    subject: "Following up - {{company_name}}",
-    html: wrapper(
-      "Following up",
-      `${heading("Following up", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("I wanted to follow up on our recent conversation at {{company_name}}. Do you have any questions or need any assistance?")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Following up - {{company_name}}\n\nHi {{contact_name}},\n\nI wanted to follow up on our recent conversation at {{company_name}}. Do you have any questions or need any assistance?\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Following up - {{company_name}}\n\nHi {{contact_name}},\n\nI wanted to follow up on our recent conversation at {{company_name}}. Do you have any questions or need any assistance?\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Meeting Request",
-    subject: "Meeting Request - {{company_name}}",
-    html: wrapper(
-      "Meeting Request",
-      `${heading("Meeting Request", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("{{employee_name}} from {{company_name}} would like to schedule a meeting with you to discuss how we can help you achieve your goals.")}
-      ${line("Please let us know a convenient time, and we&rsquo;ll send over a calendar invite.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Meeting Request - {{company_name}}\n\nHi {{contact_name}},\n\n{{employee_name}} from {{company_name}} would like to schedule a meeting with you to discuss how we can help you achieve your goals.\n\nPlease let us know a convenient time, and we'll send over a calendar invite.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Meeting Request - {{company_name}}\n\nHi {{contact_name}},\n\n{{employee_name}} from {{company_name}} would like to schedule a meeting with you to discuss how we can help you achieve your goals.\n\nPlease let us know a convenient time, and we'll send over a calendar invite.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Meeting Confirmation",
-    subject: "Your meeting is confirmed - {{company_name}}",
-    html: wrapper(
-      "Meeting Confirmation",
-      `${heading("Your meeting is confirmed", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("Great news! Your meeting with {{employee_name}} from {{company_name}} has been confirmed.")}
-      ${line("We look forward to speaking with you soon.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Your meeting is confirmed - {{company_name}}\n\nHi {{contact_name}},\n\nGreat news! Your meeting with {{employee_name}} from {{company_name}} has been confirmed.\n\nWe look forward to speaking with you soon.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Your meeting is confirmed - {{company_name}}\n\nHi {{contact_name}},\n\nGreat news! Your meeting with {{employee_name}} from {{company_name}} has been confirmed.\n\nWe look forward to speaking with you soon.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Invoice / Payment Reminder",
-    subject: "Invoice Reminder from {{company_name}}",
-    html: wrapper(
-      "Invoice Reminder",
-      `${heading("Invoice Reminder", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("This is a friendly reminder that your invoice from {{company_name}} is due soon. Please review the attached invoice and make the payment at your earliest convenience.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Invoice Reminder from {{company_name}}\n\nHi {{contact_name}},\n\nThis is a friendly reminder that your invoice from {{company_name}} is due soon. Please review the attached invoice and make the payment at your earliest convenience.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Invoice Reminder from {{company_name}}\n\nHi {{contact_name}},\n\nThis is a friendly reminder that your invoice from {{company_name}} is due soon. Please review the attached invoice and make the payment at your earliest convenience.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Project Update",
-    subject: "Project Update - {{company_name}}",
-    html: wrapper(
-      "Project Update",
-      `${heading("Project Update", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("Here&rsquo;s the latest update on your project with {{company_name}}. We&rsquo;re making great progress and will share more details soon.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Project Update - {{company_name}}\n\nHi {{contact_name}},\n\nHere's the latest update on your project with {{company_name}}. We're making great progress and will share more details soon.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Project Update - {{company_name}}\n\nHi {{contact_name}},\n\nHere's the latest update on your project with {{company_name}}. We're making great progress and will share more details soon.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Task Assignment",
-    subject: "New task assigned - {{company_name}}",
-    html: wrapper(
-      "New Task Assigned",
-      `${heading("New Task Assigned", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("A new task has been assigned to you by {{employee_name}} from {{company_name}}. Please check your dashboard for details.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `New task assigned - {{company_name}}\n\nHi {{contact_name}},\n\nA new task has been assigned to you by {{employee_name}} from {{company_name}}. Please check your dashboard for details.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `New task assigned - {{company_name}}\n\nHi {{contact_name}},\n\nA new task has been assigned to you by {{employee_name}} from {{company_name}}. Please check your dashboard for details.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Account Created",
-    subject: "Your {{company_name}} account is ready",
-    html: wrapper(
-      "Account Created",
-      `${heading("Your account is ready", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("Great news! Your {{company_name}} CRM account has been created successfully. You can now log in and start managing your contacts, accounts, and opportunities.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Your {{company_name}} account is ready\n\nHi {{contact_name}},\n\nGreat news! Your {{company_name}} CRM account has been created successfully. You can now log in and start managing your contacts, accounts, and opportunities.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Your {{company_name}} account is ready\n\nHi {{contact_name}},\n\nGreat news! Your {{company_name}} CRM account has been created successfully. You can now log in and start managing your contacts, accounts, and opportunities.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Password Reset",
-    subject: "Reset your {{company_name}} password",
-    html: wrapper(
-      "Password Reset",
-      `${heading("Reset your password", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("We received a request to reset your password for your {{company_name}} account. Click the button below to create a new password.")}
-      ${btn("Reset Password", "{{company_website}}/v2/login/client")}
-      ${line("If you didn&rsquo;t request this, you can safely ignore this email.", "#64748b", "14px", "400")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Reset your {{company_name}} password\n\nHi {{contact_name}},\n\nWe received a request to reset your password for your {{company_name}} account. Click the link below to create a new password.\n\nReset Password: {{company_website}}/v2/login/client\n\nIf you didn't request this, you can safely ignore this email.\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Reset your {{company_name}} password\n\nHi {{contact_name}},\n\nWe received a request to reset your password for your {{company_name}} account. Click the link below to create a new password.\n\nReset Password: {{company_website}}/v2/login/client\n\nIf you didn't request this, you can safely ignore this email.\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Thank You",
-    subject: "Thank you - {{company_name}}",
-    html: wrapper(
-      "Thank You",
-      `${heading("Thank you", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("Thank you for choosing {{company_name}}. We appreciate your trust and look forward to serving you.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Thank you - {{company_name}}\n\nHi {{contact_name}},\n\nThank you for choosing {{company_name}}. We appreciate your trust and look forward to serving you.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Thank you - {{company_name}}\n\nHi {{contact_name}},\n\nThank you for choosing {{company_name}}. We appreciate your trust and look forward to serving you.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Introduction / Cold Outreach",
-    subject: "Introduction from {{company_name}}",
-    html: wrapper(
-      "Introduction from {{company_name}}",
-      `${heading("Hello from {{company_name}}", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("I&rsquo;m {{employee_name}} from {{company_name}}. I&rsquo;d love to introduce you to our CRM platform and show you how we can help streamline your sales and customer management.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Introduction from {{company_name}}\n\nHi {{contact_name}},\n\nI'm {{employee_name}} from {{company_name}}. I'd love to introduce you to our CRM platform and show you how we can help streamline your sales and customer management.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Introduction from {{company_name}}\n\nHi {{contact_name}},\n\nI'm {{employee_name}} from {{company_name}}. I'd love to introduce you to our CRM platform and show you how we can help streamline your sales and customer management.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Proposal / Quote",
-    subject: "Your proposal from {{company_name}}",
-    html: wrapper(
-      "Your Proposal",
-      `${heading("Your Proposal from {{company_name}}", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("Please find attached our proposal for your review. We&rsquo;ve tailored it to meet your specific needs and look forward to discussing the next steps with you.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Your proposal from {{company_name}}\n\nHi {{contact_name}},\n\nPlease find attached our proposal for your review. We've tailored it to meet your specific needs and look forward to discussing the next steps with you.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Your proposal from {{company_name}}\n\nHi {{contact_name}},\n\nPlease find attached our proposal for your review. We've tailored it to meet your specific needs and look forward to discussing the next steps with you.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Contract / Agreement",
-    subject: "Contract for your review - {{company_name}}",
-    html: wrapper(
-      "Contract for Review",
-      `${heading("Contract for Your Review", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("Please find the contract from {{company_name}} attached for your review and signature. Let us know if you have any questions.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `Contract for your review - {{company_name}}\n\nHi {{contact_name}},\n\nPlease find the contract from {{company_name}} attached for your review and signature. Let us know if you have any questions.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `Contract for your review - {{company_name}}\n\nHi {{contact_name}},\n\nPlease find the contract from {{company_name}} attached for your review and signature. Let us know if you have any questions.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Feedback Request",
-    subject: "We value your feedback - {{company_name}}",
-    html: wrapper(
-      "We value your feedback",
-      `${heading("We value your feedback", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("At {{company_name}}, we&rsquo;re always looking to improve. Could you take a moment to share your feedback about your experience with us?")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `We value your feedback - {{company_name}}\n\nHi {{contact_name}},\n\nAt {{company_name}}, we're always looking to improve. Could you take a moment to share your feedback about your experience with us?\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `We value your feedback - {{company_name}}\n\nHi {{contact_name}},\n\nAt {{company_name}}, we're always looking to improve. Could you take a moment to share your feedback about your experience with us?\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
-  {
-    name: "Newsletter / Update",
-    subject: "News from {{company_name}}",
-    html: wrapper(
-      "News from {{company_name}}",
-      `${heading("News from {{company_name}}", "28px")}
-      ${line("Hi {{contact_name}},", "#334155", "17px", "500")}
-      ${line("Here&rsquo;s what&rsquo;s new at {{company_name}}. We&rsquo;ve been working hard to bring you new features and improvements to make your CRM experience even better.")}
-      ${btn("Visit Our Website", "{{company_website}}")}
-      ${line("Best regards,", "#334155", "15px", "500")}
-      ${line("{{employee_name}}<br>{{employee_email}}", "#64748b", "14px", "400")}`,
-      `News from {{company_name}}\n\nHi {{contact_name}},\n\nHere's what's new at {{company_name}}. We've been working hard to bring you new features and improvements to make your CRM experience even better.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`
-    ),
-    text: `News from {{company_name}}\n\nHi {{contact_name}},\n\nHere's what's new at {{company_name}}. We've been working hard to bring you new features and improvements to make your CRM experience even better.\n\nVisit Our Website: {{company_website}}\n\nBest regards,\n{{employee_name}}\n{{employee_email}}`,
-    is_default: false,
-  },
+function makeTemplate([name,subject,category,kicker,title,paragraphs,cta]){const greeting="Hello {{contact_firstname}},";const body=`${line(kicker,"#0069C8","14px","700")}${heading(title)}${line(greeting)}${paragraphs.map(p=>line(p)).join("")}${cta?btn(...cta):""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse"><tr><td style="border-top:1px solid #D5DEE7;padding-top:18px;color:#334155;font:15px/1.6 Arial,sans-serif">Kind regards,<br><strong style="color:#00255A">{{employee_name}}</strong><br>{{employee_email}}</td></tr></table>`;return {name,subject,category,html:wrapper(title,body),text:[kicker,title,greeting,...paragraphs,...(cta?[`${cta[0]}: ${cta[1]}`]:[]),"Kind regards,\n{{employee_name}}\n{{employee_email}}",FOOTER_TEXT].join("\n\n"),is_default:name==="Welcome New Client"};}
+
+const definitions = [
+  [
+    "Welcome New Client",
+    "Welcome to {{company_name}}!",
+    "ONBOARDING",
+    "Welcome aboard",
+    "Welcome to {{company_name}}!",
+    [
+      "Welcome aboard. We look forward to working with you.",
+      "If you have questions about getting started, reply to this email and we will help you with the next steps."
+    ],
+    null
+  ],
+  [
+    "Follow Up",
+    "Following up - {{company_name}}",
+    "SALES_OUTREACH",
+    "Following up",
+    "Following up",
+    [
+      "I wanted to follow up on our recent conversation at {{company_name}}.",
+      "Are there any questions we can answer or next steps you would like to discuss?"
+    ],
+    null
+  ],
+  [
+    "Meeting Request",
+    "Meeting Request - {{company_name}}",
+    "SALES_OUTREACH",
+    "Meeting request",
+    "A time to connect",
+    [
+      "I would like to arrange a conversation about your priorities and how {{company_name}} can help.",
+      "Please reply with a convenient date, time and time zone. We can confirm the details together."
+    ],
+    null
+  ],
+  [
+    "Meeting Confirmation",
+    "Your meeting is confirmed - {{company_name}}",
+    "OPERATIONS",
+    "Meeting confirmation",
+    "Your meeting is confirmed",
+    [
+      "We look forward to speaking with you.",
+      "Please refer to the meeting invitation for the agreed time and joining details. Reply if you need to reschedule."
+    ],
+    null
+  ],
+  [
+    "Invoice / Payment Reminder",
+    "Invoice Reminder from {{company_name}}",
+    "FINANCE",
+    "Payment reminder",
+    "A reminder about your invoice",
+    [
+      "This is a reminder to review your outstanding invoice from {{company_name}}.",
+      "Please use the payment instructions on your invoice. If you have already paid or need clarification, reply so we can reconcile the details."
+    ],
+    null
+  ],
+  [
+    "Project Update",
+    "Project Update - {{company_name}}",
+    "OPERATIONS",
+    "Project update",
+    "An update on your project",
+    [
+      "We would like to keep you informed about your project with {{company_name}}.",
+      "Reply with any questions, priorities or items you would like us to address in the next update."
+    ],
+    null
+  ],
+  [
+    "Task Assignment",
+    "New task assigned - {{company_name}}",
+    "OPERATIONS",
+    "Task assignment",
+    "A new task has been assigned",
+    [
+      "A task has been assigned to you by {{employee_name}}.",
+      "Open your CRM workspace to review the task, its deadline and any instructions. Reply if you need clarification."
+    ],
+    [
+      "Open CRM",
+      "https://app.vsph.in/"
+    ]
+  ],
+  [
+    "Account Created",
+    "Your {{company_name}} account is ready",
+    "ACCOUNT_SECURITY",
+    "Account access",
+    "Your account is ready",
+    [
+      "Your {{company_name}} CRM account has been created.",
+      "Use your authorized sign-in method to access your workspace. If you cannot sign in, contact your administrator."
+    ],
+    [
+      "Open CRM",
+      "https://app.vsph.in/"
+    ]
+  ],
+  [
+    "Password Reset",
+    "Password reset assistance - {{company_name}}",
+    "ACCOUNT_SECURITY",
+    "Account security",
+    "Need help resetting your password?",
+    [
+      "If you need to reset your {{company_name}} password, contact your authorized administrator through your usual support channel.",
+      "Never send your password or verification codes by email. This message does not contain a password-reset link."
+    ],
+    null
+  ],
+  [
+    "Thank You",
+    "Thank you - {{company_name}}",
+    "CLIENT_RELATIONS",
+    "Thank you",
+    "Thank you",
+    [
+      "Thank you for your time and for choosing {{company_name}}.",
+      "We appreciate the opportunity to work with you. Please reach out if there is anything else we can help with."
+    ],
+    null
+  ],
+  [
+    "Introduction / Cold Outreach",
+    "Introduction from {{company_name}}",
+    "SALES_OUTREACH",
+    "Introduction",
+    "Hello from {{company_name}}",
+    [
+      "I am {{employee_name}} from {{company_name}}. I would like to introduce our services and learn more about your priorities.",
+      "If this is relevant to your work, reply and we can arrange a conversation."
+    ],
+    [
+      "Explore VSPH",
+      "https://vsph.in/"
+    ]
+  ],
+  [
+    "Proposal / Quote",
+    "Your proposal from {{company_name}}",
+    "SALES_OUTREACH",
+    "Proposal",
+    "Your proposal for review",
+    [
+      "We would welcome your feedback on the proposal from {{company_name}}.",
+      "Please review the proposal provided separately or with this message. Reply with questions or changes you would like us to discuss."
+    ],
+    null
+  ],
+  [
+    "Contract / Agreement",
+    "Contract for your review - {{company_name}}",
+    "SALES_OUTREACH",
+    "Agreement review",
+    "Your agreement for review",
+    [
+      "Please review the agreement provided by {{company_name}}.",
+      "Use the agreed signing process and reply if anything needs clarification before you proceed."
+    ],
+    null
+  ],
+  [
+    "Feedback Request",
+    "We value your feedback - {{company_name}}",
+    "CLIENT_RELATIONS",
+    "Feedback",
+    "We value your feedback",
+    [
+      "We would appreciate your feedback about your experience with {{company_name}}.",
+      "What worked well, and what could we improve? Reply with any suggestions you would like to share."
+    ],
+    null
+  ],
+  [
+    "Newsletter / Update",
+    "News from {{company_name}}",
+    "MARKETING",
+    "Company news",
+    "News from {{company_name}}",
+    [
+      "We would like to share news and updates from {{company_name}}.",
+      "Visit our website for more information, or reply with topics you would like to hear about."
+    ],
+    [
+      "Visit VSPH",
+      "https://vsph.in/"
+    ]
+  ]
 ];
+const starters = [
+  [
+    "Employee onboarding starter",
+    "Welcome to the team - {{company_name}}",
+    "ONBOARDING",
+    "Employee onboarding",
+    "Welcome to the team",
+    [
+      "We look forward to working with you at {{company_name}}.",
+      "Your administrator will provide access instructions and onboarding details separately. Contact them if you need assistance."
+    ],
+    null
+  ],
+  [
+    "Organization onboarding starter",
+    "Getting started with {{company_name}}",
+    "ONBOARDING",
+    "Organization onboarding",
+    "Getting your organization started",
+    [
+      "Welcome to {{company_name}}. We look forward to helping your organization get started.",
+      "Please coordinate with your designated administrator to confirm your workspace, access and onboarding next steps."
+    ],
+    null
+  ]
+];
+
+export const emailTemplates = definitions.map(makeTemplate);
+// Proposed examples, not seeded and not connected to authentication or invitation delivery.
+export const emailTemplateStarterExamples = starters.map(makeTemplate);

@@ -39,7 +39,7 @@ test("split and full-screen recipient preview preserve safe sample/raw and devic
  await expect(dialog.locator("iframe")).toHaveAttribute("sandbox","");
  await dialog.getByRole("button",{name:"Raw variables",exact:true}).click();await expect(frame.getByText("Hello {{contact_firstname}},",{exact:true})).toBeVisible();
  await dialog.getByRole("button",{name:"Mobile",exact:true}).click();await expect(dialog.locator(".et-email-document")).toHaveAttribute("data-device","mobile");
- await dialog.getByRole("button",{name:"Plain text",exact:true}).click();await expect(dialog.getByText("Welcome aboard. We look forward to working with you.",{exact:true})).toBeVisible();
+ await dialog.getByRole("button",{name:"Plain text",exact:true}).click();await expect(dialog.locator("pre").filter({hasText:"Welcome aboard. We look forward to working with you."})).toBeVisible();
  await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
  await page.getByRole("group",{name:"Library view"}).getByRole("button",{name:"Preview",exact:true}).click();
  const picker=page.getByRole("navigation",{name:"Select a template to preview"});
@@ -183,4 +183,29 @@ test("import source leaves subject and plain text intact and rejects invalid fil
  await expect(dialog.getByLabel("Subject *",{exact:true})).toHaveValue("Original subject");await expect(dialog.getByLabel("Plain text body (optional)",{exact:true})).toHaveValue("Original text");
  await dialog.getByLabel("Category",{exact:true}).selectOption("MARKETING");await dialog.getByRole("button",{name:"Create template",exact:true}).click();await expect(dialog).toHaveCount(0);
  await page.getByLabel("Filter by category").selectOption("MARKETING");await expect(page.getByText("Imported example",{exact:true})).toBeVisible();
+});
+
+
+test("all redesigned built-ins and onboarding examples render inside the isolated preview",async({page})=>{
+ const names=["Welcome New Client","Follow Up","Meeting Request","Meeting Confirmation","Invoice / Payment Reminder","Project Update","Task Assignment","Account Created","Password Reset","Thank You","Introduction / Cold Outreach","Proposal / Quote","Contract / Agreement","Feedback Request","Newsletter / Update"];
+ await page.goto(url+"&starters=1");
+ for(const name of names){
+  await page.getByRole("button",{name:"Preview "+name,exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Full-screen recipient preview"});
+  const frame=dialog.frameLocator("iframe");
+  await expect(frame.getByRole("heading",{level:1})).toBeVisible();
+  await expect(frame.getByText("Hello Alex,",{exact:true})).toBeVisible();
+  await expect(frame.locator("table").first()).toHaveAttribute("width","100%");
+  await dialog.getByRole("button",{name:"Mobile",exact:true}).click();
+  expect(await frame.locator("body").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await dialog.getByRole("button",{name:"Plain text",exact:true}).click();
+  await expect(dialog.locator("pre")).toContainText("Hello Alex,");
+  await dialog.getByRole("button",{name:"Close preview"}).click();
+ }
+ for(const name of ["Employee onboarding starter","Organization onboarding starter"]){
+  await page.getByRole("button",{name:"Preview "+name,exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Full-screen recipient preview"});
+  await expect(dialog.frameLocator("iframe").getByRole("heading",{level:1})).toBeVisible();
+  await dialog.getByRole("button",{name:"Close preview"}).click();
+ }
 });

@@ -10,8 +10,8 @@ Branch `feat/email-templates-redesign`; base `cdbaca158ff28deaaf966a86395e29d501
 - [CRM-060](docs/tickets/CRM-060-email-template-preview.md): IN_REVIEW — CI 47075352547 SUCCESS at 647e3d4; visual/independent review pending · Interactive recipient preview
 - [CRM-061](docs/tickets/CRM-061-email-template-studio.md): IN_REVIEW — CI 47080874675 SUCCESS at 8a482fc; visual/independent review pending · Template studio and personalization
 - [CRM-062](docs/tickets/CRM-062-email-template-drafts.md): IN_REVIEW — CI 47087139482 SUCCESS at 815ec80; visual/independent review pending · Draft lifecycle and delivery protection
-- [CRM-063](docs/tickets/CRM-063-email-template-organization.md): IN_PROGRESS — categories/reuse implementation and fresh CI pending · Template organization and reuse
-- [CRM-064](docs/tickets/CRM-064-html-email-redesign.md): BLOCKED — prerequisites · Professional HTML email redesign
+- [CRM-063](docs/tickets/CRM-063-email-template-organization.md): IN_REVIEW — CI 47088963463 SUCCESS at ac006ac; visual/independent review pending · Template organization and reuse
+- [CRM-064](docs/tickets/CRM-064-html-email-redesign.md): IN_PROGRESS — catalog, rendering tests and DEV fixtures implemented; exact-head CI pending · Professional HTML email redesign
 - [CRM-065](docs/tickets/CRM-065-visual-email-editor.md): BLOCKED — prerequisites · Controlled visual editor and safe upgrades
 - [CRM-066](docs/tickets/CRM-066-email-template-release-review.md): BLOCKED — prerequisites · Integrated QA and release review
 
