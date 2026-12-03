@@ -9,15 +9,15 @@ import { EMAIL_TEMPLATE_PREVIEW_SESSION, createEmailTemplatesPreviewStore } from
 
 const options=new URLSearchParams(window.location.search);
 const viewer=options.get("role")==="viewer";
-const store=createEmailTemplatesPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",failSave:options.get("failSave")==="1",long:options.get("long")==="1",viewer});
+const store=createEmailTemplatesPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",failSave:options.get("failSave")==="1",long:options.get("long")==="1",previewCases:options.get("cases")==="1",viewer});
 configurePreviewIdentity(viewer?{...EMAIL_TEMPLATE_PREVIEW_SESSION,vsph_user_role:"USER",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(["CONTACTS"]),vsph_user_actions:JSON.stringify({CONTACTS:["VIEW"]})}:EMAIL_TEMPLATE_PREVIEW_SESSION);
 configurePreviewApi(store.request);
 function Banner(){return <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 bg-crm-flat-workspace border-b border-slate-200 text-sm">
   <span><strong>Email templates preview</strong> · Synthetic data · Local in-memory changes only</span>
-  <div className="flex flex-wrap gap-3">{[["?clean=1","Clean view"],["?empty=1","Empty"],["?error=1","Error"],["?role=viewer","Viewer"],["?failSave=1","Fail save"],["?long=1","Long content"],["/dev/email-templates-preview","Reset"]].map(([href,label])=><a key={href} className="text-vsph-core-blue underline" href={href}>{label}</a>)}</div>
+  <div className="flex flex-wrap gap-3">{[["?clean=1","Clean view"],["?view=preview","Split preview"],["?empty=1","Empty"],["?error=1","Error"],["?role=viewer","Viewer"],["?failSave=1","Fail save"],["?long=1","Long content"],["?view=preview&cases=1","Preview edge cases"],["/dev/email-templates-preview","Reset"]].map(([href,label])=><a key={href} className="text-vsph-core-blue underline" href={href}>{label}</a>)}</div>
 </div>}
 function OutsideScope(){return <section><h1>Outside the email templates preview</h1><Link to="/v2/email-templates">Return to email templates</Link></section>}
 export default function EmailTemplatesPreview(){
-  const [router]=useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={options.get("clean")==="1"?null:<Banner/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/email-templates",element:<EmailTemplates/>},{path:"*",element:<OutsideScope/>}]}],{initialEntries:["/v2/email-templates"]}));
+  const [router]=useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={options.get("clean")==="1"?null:<Banner/>} onPreviewExit={()=>window.location.assign("/")}/><Toaster position="top-right"/></>,children:[{path:"/v2/email-templates",element:<EmailTemplates initialView={options.get("view")}/>},{path:"*",element:<OutsideScope/>}]}],{initialEntries:["/v2/email-templates"]}));
   return <RouterProvider router={router}/>;
 }

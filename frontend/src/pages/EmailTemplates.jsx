@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Plus, Edit2, Trash2, Code2, Search, X, Mail, ChevronDown, Copy, RefreshCw,
+  Plus, Edit2, Trash2, Code2, Search, X, Mail, ChevronDown, Copy, RefreshCw, Eye, List, Columns2,
 } from "lucide-react";
 import Button from "../components/ui/Button";
 import CreationSurface from "../components/ui/CreationSurface";
 import { canDoAction } from "../utils/modules";
 import { templateDraft, templateErrors, insertTemplateVariable } from "../components/template/templateDraft.js";
 import { filterTemplates, formatTemplateDate } from "../components/template/templateLibrary.js";
+import TemplatePreview from "../components/template/TemplatePreview.jsx";
 import "./emailTemplates.css";
 import { api } from "../utils/api";
 import toast from "react-hot-toast";
@@ -24,12 +25,16 @@ const VARIABLES = [
   { key: "{{current_date}}", label: "Current Date" },
 ];
 
-const EmailTemplates = () => {
+const EmailTemplates = ({initialView="list"} = {}) => {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
   const [onlyDefault, setOnlyDefault] = useState(false);
+  const [view,setView]=useState(initialView==="preview"?"preview":"list");
+  const [selectedId,setSelectedId]=useState(null);
+  const [fullPreview,setFullPreview]=useState(null);
+  const [draftPreview,setDraftPreview]=useState(false);
   const [loadError, setLoadError] = useState("");
   const [deleting, setDeleting] = useState(null);
   const deleteLock = useRef(false);
@@ -59,7 +64,7 @@ const EmailTemplates = () => {
     if(record?!canEdit:!canCreate)return;
     const draft=templateDraft(record);
     initial.current=JSON.stringify(draft);
-    setEditing(record);setForm(draft);setErrors({});setSaveError("");setFormOpen(true);
+    setDraftPreview(false);setEditing(record);setForm(draft);setErrors({});setSaveError("");setFormOpen(true);
   };
   const openCreate=()=>openForm(null),openEdit=record=>openForm(record);
   const closeForm=()=>{setFormOpen(false);setEditing(null);};
@@ -74,7 +79,7 @@ const EmailTemplates = () => {
     if(lock.current||(editing?!canEdit:!canCreate))return;
     const validation=templateErrors(form);
     setErrors(validation);setSaveError("");
-    if(Object.keys(validation).length){document.getElementById("template-"+Object.keys(validation)[0])?.focus();return;}
+    if(Object.keys(validation).length){setDraftPreview(false);requestAnimationFrame(()=>document.getElementById("template-"+Object.keys(validation)[0])?.focus());return;}
     lock.current=true;setSaving(true);
     try {
       const res=editing?await api.put("/api/email-templates/"+editing.email_template_id,form):await api.post("/api/email-templates",form);
@@ -103,6 +108,9 @@ const EmailTemplates = () => {
   };
 
   const filtered = filterTemplates(templates, { search, sort, onlyDefault });
+  const selected=filtered.find(t=>t.email_template_id===selectedId)||filtered[0];
+  const fullscreenRecord=fullPreview&&templates.find(t=>t.email_template_id===fullPreview);
+  const showFullPreview=id=>{setSelectedId(id);setFullPreview(id);};
   const copyVariable = async (key) => {
     try { await navigator.clipboard.writeText(key); toast.success("Variable copied."); }
     catch { toast.error("Unable to copy. Select the variable text to copy it manually."); }
@@ -153,6 +161,10 @@ const EmailTemplates = () => {
             <option value="default">Default first</option><option value="name">Name A–Z</option><option value="updated">Recently updated</option>
           </select>
         </label>
+        <div className="et-view-switch" role="group" aria-label="Library view">
+          <button type="button" className="et-button" aria-pressed={view==="list"} onClick={()=>setView("list")}><List size={16} aria-hidden="true"/> List</button>
+          <button type="button" className="et-button" aria-pressed={view==="preview"} onClick={()=>setView("preview")}><Columns2 size={16} aria-hidden="true"/> Preview</button>
+        </div>
       </div>
 
       <div className="et-list" aria-busy={loading}>
@@ -162,27 +174,35 @@ const EmailTemplates = () => {
           <Mail size={28} aria-hidden="true"/><strong>{search||onlyDefault?"No matching templates":"No templates yet"}</strong>
           <p>{search||onlyDefault?"Try another search or clear the filter.":"Create your first reusable email template."}</p>
           {search||onlyDefault?<button type="button" className="et-button" onClick={()=>{setSearch("");setOnlyDefault(false);}}>Clear search and filters</button>:canCreate&&<button type="button" className="et-button et-primary" onClick={openCreate}><Plus size={16} aria-hidden="true"/> New Template</button>}
+        </div>:view==="preview"?<div className="et-split">
+          <nav className="et-split-list" aria-label="Select a template to preview">
+            {filtered.map(t=><button type="button" key={t.email_template_id} className="et-select-template" aria-pressed={selected?.email_template_id===t.email_template_id} onClick={()=>setSelectedId(t.email_template_id)}><Mail size={17} aria-hidden="true"/><span><strong>{t.name}</strong><small>{t.subject||"(No subject)"}</small>{t.is_default&&<small className="et-default">Default template</small>}</span></button>)}
+          </nav>
+          {selected&&<div className="et-split-detail"><TemplatePreview record={selected} onExpand={()=>showFullPreview(selected.email_template_id)} extraActions={canEdit?<button type="button" className="et-button" onClick={()=>openEdit(selected)}><Edit2 size={16} aria-hidden="true"/> Edit template</button>:null}/></div>}
         </div>:<table className="et-table" aria-label="Email templates">
-          <colgroup><col style={{width:"34%"}}/><col style={{width:"41%"}}/><col style={{width:"16%"}}/><col style={{width:"9%"}}/></colgroup>
+          <colgroup><col className="et-col-name"/><col className="et-col-subject"/><col className="et-col-date"/><col className="et-col-actions"/></colgroup>
           <thead><tr><th scope="col">Template name</th><th scope="col">Subject</th><th scope="col">Last modified</th><th scope="col" className="et-action-cell">Actions</th></tr></thead>
           <tbody>{filtered.map(t=><tr key={t.email_template_id}>
             <td className="et-name-cell"><div className="et-identity"><Mail size={19} aria-hidden="true"/><div><span className="et-name">{t.name}</span>{t.is_default&&<span className="et-default">Default template</span>}</div></div></td>
             <td className="et-subject-cell"><span className="et-mobile-label" aria-hidden="true">Subject</span><span className="et-field-value">{t.subject||"—"}</span></td>
             <td className="et-date-cell"><span className="et-mobile-label" aria-hidden="true">Last modified</span><span className="et-field-value">{formatTemplateDate(t.updated_at)}</span></td>
             <td className="et-action-cell"><div className="et-row-actions">
+              <button type="button" className="et-icon" aria-label={"Preview "+t.name} title={"Preview "+t.name} onClick={()=>showFullPreview(t.email_template_id)}><Eye size={17} aria-hidden="true"/></button>
               {canEdit&&<button type="button" className="et-icon" aria-label={"Edit "+t.name} title={"Edit "+t.name} onClick={()=>openEdit(t)}><Edit2 size={16} aria-hidden="true"/></button>}
               {canDelete&&<button type="button" className="et-icon et-danger" disabled={deleting!==null} aria-label={"Delete "+t.name} title={"Delete "+t.name} onClick={()=>deleteTemplate(t.email_template_id,t.name)}>{deleting===t.email_template_id?<span className="et-spinner" aria-hidden="true"/>:<Trash2 size={16} aria-hidden="true"/>}</button>}
-              {!canEdit&&!canDelete&&<span aria-hidden="true">—</span>}
             </div></td>
           </tr>)}</tbody>
         </table>}
       </div>
       {!loading&&!loadError&&<p className="et-footer" role="status">Showing {filtered.length} of {templates.length} templates</p>}
 
+      {fullscreenRecord&&<TemplatePreview record={fullscreenRecord} fullscreen onClose={()=>setFullPreview(null)}/>}
       {formOpen&&<CreationSurface isOpen expanded title={editing?"Edit template":"New email template"} busy={saving} onClose={requestClose}
         headerActions={<p>Reusable content · saving does not send email</p>}
         footer={<><Button type="button" variant="secondary" disabled={saving} onClick={requestClose}>Cancel</Button><Button type="submit" form="template-form" disabled={saving}>{saving?"Saving…":editing?"Update template":"Create template"}</Button></>}>
-        <form id="template-form" onSubmit={saveTemplate} noValidate>
+        <div className="et-draft-preview-toolbar"><button type="button" className="et-button" disabled={saving} aria-pressed={draftPreview} onClick={()=>setDraftPreview(v=>!v)}><Eye size={16} aria-hidden="true"/> {draftPreview?"Return to editing":"Preview draft"}</button><span>Preview does not save or send.</span></div>
+        {draftPreview&&<TemplatePreview record={form} draft/>}
+        <form id="template-form" onSubmit={saveTemplate} noValidate hidden={draftPreview}>
           {saveError&&<div role="alert" className="creation-account-error">{saveError}</div>}
           <fieldset disabled={saving} inert={saving||undefined} className="template-editor">
             <div className="template-main">

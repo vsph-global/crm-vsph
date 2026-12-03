@@ -1,9 +1,9 @@
 # CRM-060 — Interactive recipient preview
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Email template redesign](../email-templates-redesign.md)
-- Blocked by: CRM-059
-- Owner/session: Unassigned
+- Blocked by: CRM-059 — green CI at ebafdcc; maintainer explicitly authorized progression.
+- Owner/session: Email template implementation session
 - Branch/base revision: feat/email-templates-redesign / cdbaca158ff28deaaf966a86395e29d501f4a55d
 - Risk: High
 
@@ -33,11 +33,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: NOT RUN
-- Acceptance evidence: Pending
+- Checks: NOT RUN locally (connector-only); fresh branch CI pending.
+- Acceptance evidence: list eye action and split selection, synthetic/raw and HTML/text, fullscreen dialog and focus restoration, blank/partial unsaved preview, bounded client-side rendering with existing sandbox/CSP, security and viewport regression tests authored; verification pending. Preview is an approximation, not send validation; unknown tokens retained with warning. No server or DB changes.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
-- Next authorized action: Await prerequisites and maintainer progression.
+- Next authorized action: Verify fresh CI, maintainer visual review and independent review before progressing.
 - Updated: 2026-12-03

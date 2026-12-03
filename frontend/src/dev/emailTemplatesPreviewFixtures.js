@@ -21,9 +21,14 @@ const entries=[
 const clone=value=>structuredClone(value);
 export const EMAIL_TEMPLATE_PREVIEW_SESSION=Object.freeze({vsph_user_id:"preview-template-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"});
 const sample=(entry,i)=>({email_template_id:"preview-template-"+(i+1),name:entry[0],subject:entry[1],body_html:'<!doctype html><html><body style="margin:0"><table width="100%" role="presentation"><tr><td style="background:#00255A;color:#fff;padding:24px">VSPH</td></tr><tr><td style="padding:24px"><h1>'+entry[0]+'</h1>'+(entry[2]?'<p>Hello {{contact_firstname}},</p><p>'+entry[2]+'</p><p>{{employee_name}}</p>':'')+'</td></tr></table></body></html>',body_text:entry[2]||null,is_default:i===0,created_at:"2026-11-24T00:00:00Z",updated_at:new Date(Date.UTC(2026,11,1)-i*86400000).toISOString()});
-export function createEmailTemplatesPreviewStore({empty=false,failFirst=false,failSave=false,viewer=false,long=false}={}){
+export function createEmailTemplatesPreviewStore({empty=false,failFirst=false,failSave=false,viewer=false,long=false,previewCases=false}={}){
   let records=empty?[]:entries.map(sample),sequence=records.length+1,failList=failFirst,failWrite=failSave;
   if(long&&!empty)records.push(sample(["An unusually long reusable email template name ".repeat(6),"A subject containing very long content ".repeat(10),"Long body ".repeat(200)],100));
+  if(previewCases&&!empty){
+    records.push({...sample(["Blank preview example","",""],101),body_html:"",body_text:null});
+    records.push({...sample(["Unsafe markup example","Inspect {{unknown_variable}}",""],102),body_html:'<html><head><meta http-equiv="refresh" content="0;url=https://preview-probe.invalid/refresh"><style>body{background-image:url(https://preview-probe.invalid/css)}</style></head><body><p>Safe visible message</p><script>parent.postMessage("unsafe-executed","*")</script><img src="https://preview-probe.invalid/pixel" onerror="parent.postMessage(\'unsafe-executed\',\'*\')"><a href="https://preview-probe.invalid/link">Unsafe destination</a><form action="https://preview-probe.invalid/form"><input></form><iframe src="https://preview-probe.invalid/frame"></iframe></body></html>'});
+    records.push({...sample(["Oversized preview example","Bounded render",""],103),body_html:"x".repeat(1024*1024+1)});
+  }
   const ok=data=>({success:true,data:clone(data)});
   const bad=message=>({success:false,message});
   async function request(method,endpoint,data){

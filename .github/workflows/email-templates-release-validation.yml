@@ -28,7 +28,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: node --test tests/email-template-library.test.mjs tests/template-creation.test.mjs
+      - run: node --test tests/email-template-library.test.mjs tests/template-creation.test.mjs tests/template-recipient-preview.test.mjs
       - run: npm run test:creation-release
       - run: npm run build
       - name: Production fixture exclusion
