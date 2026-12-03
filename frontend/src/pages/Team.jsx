@@ -231,7 +231,7 @@ const Team = () => {
         {view === 'members' && <section aria-label="Members" className="team-section team-directory">
           <div className="team-section-heading">
             <h2 className="text-sidebar text-lg font-semibold">Employees</h2>
-            {!loading && !directoryError && <span className="text-xs text-secondary">{counts.all} total</span>}
+            
           </div>
           <div className="team-directory-toolbar">
             <div className="team-search">
@@ -335,7 +335,7 @@ const Team = () => {
                         </td>
                         <td role="cell" className="team-member-department px-5 py-4 text-slate-600 text-xs">
                           <span className="team-mobile-label" aria-hidden="true">Department</span>
-                          {employee.user_department?.replace(/_/g, ' ') || '—'}
+                          <span>{employee.user_department?.replace(/_/g, ' ') || '—'}</span>
                         </td>
                         <td role="cell" className="team-member-access px-5 py-4">
                           <span className="team-mobile-label" aria-hidden="true">Module access</span>

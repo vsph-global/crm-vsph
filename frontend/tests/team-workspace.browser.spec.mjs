@@ -53,6 +53,10 @@ test('phone reflows directory without scrolling and honors reduced motion',async
   const table=page.getByRole('table',{name:'Employee directory'});
   await expect(table.getByRole('rowheader').filter({hasText:'Jordan Lee'})).toBeVisible();
   await expect(table.getByRole('columnheader',{name:'Department'})).toBeAttached();
+  const snapshot=await table.ariaSnapshot();
+  expect(snapshot).toContain('table "Employee directory"');
+  expect(snapshot).toContain('columnheader "Department"');
+  expect(snapshot).toContain('rowheader');
   const region=page.locator('.team-directory-table');
   expect(await region.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
