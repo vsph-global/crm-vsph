@@ -7,8 +7,8 @@ Last updated: 2026-12-03
 Branch `feat/email-templates-redesign`; base `cdbaca158ff28deaaf966a86395e29d501f4a55d`. [Spec](docs/email-templates-redesign.md). CRM-054–058 reserved by parallel unified record detail milestone; allocated CRM-059–066. Connector-only (local GitHub DNS blocked). No PR, merge or deployment.
 
 - [CRM-059](docs/tickets/CRM-059-email-template-library.md): IN_REVIEW — CI 47073458639 SUCCESS at ebafdcc; visual/independent review pending · Flat template library and DEV preview
-- [CRM-060](docs/tickets/CRM-060-email-template-preview.md): IN_PROGRESS — maintainer authorized; implementation and fresh CI pending · Interactive recipient preview
-- [CRM-061](docs/tickets/CRM-061-email-template-studio.md): BLOCKED — prerequisites · Template studio and personalization
+- [CRM-060](docs/tickets/CRM-060-email-template-preview.md): IN_REVIEW — CI 47075352547 SUCCESS at 647e3d4; visual/independent review pending · Interactive recipient preview
+- [CRM-061](docs/tickets/CRM-061-email-template-studio.md): IN_PROGRESS — maintainer authorized; studio implementation and fresh CI pending · Template studio and personalization
 - [CRM-062](docs/tickets/CRM-062-email-template-drafts.md): BLOCKED — prerequisites · Draft lifecycle and delivery protection
 - [CRM-063](docs/tickets/CRM-063-email-template-organization.md): BLOCKED — prerequisites · Template organization and reuse
 - [CRM-064](docs/tickets/CRM-064-html-email-redesign.md): BLOCKED — prerequisites · Professional HTML email redesign

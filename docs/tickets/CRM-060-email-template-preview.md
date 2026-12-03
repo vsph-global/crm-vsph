@@ -1,6 +1,6 @@
 # CRM-060 — Interactive recipient preview
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Email template redesign](../email-templates-redesign.md)
 - Blocked by: CRM-059 — green CI at ebafdcc; maintainer explicitly authorized progression.
 - Owner/session: Email template implementation session
@@ -33,11 +33,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: NOT RUN locally (connector-only); fresh branch CI pending.
-- Acceptance evidence: list eye action and split selection, synthetic/raw and HTML/text, fullscreen dialog and focus restoration, blank/partial unsaved preview, bounded client-side rendering with existing sandbox/CSP, security and viewport regression tests authored; verification pending. Preview is an approximation, not send validation; unknown tokens retained with warning. No server or DB changes.
+- Checks: CI [47075352547](https://github.com/ThunderKhan/crm-vsph/actions/runs/47075352547) SUCCESS at 647e3d4; both jobs passed. Local runtime NOT RUN.
+- Acceptance evidence: list eye action and split selection, synthetic/raw and HTML/text, fullscreen dialog and focus restoration, blank/partial unsaved preview, bounded client-side rendering with existing sandbox/CSP, security and viewport regression tests authored; automated verification passed. Preview is an approximation, not send validation; unknown tokens retained with warning. No server or DB changes.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
-- Next authorized action: Verify fresh CI, maintainer visual review and independent review before progressing.
+- Next authorized action: Maintainer explicitly authorized CRM-061 after green CI; visual and independent review remain pending.
 - Updated: 2026-12-03

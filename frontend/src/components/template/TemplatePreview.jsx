@@ -6,7 +6,7 @@ import {prepareTemplatePreview} from "./templatePreviewData.js";
 function Choice({label,options,value,onChange}){
  return <div className="et-preview-choice" role="group" aria-label={label}>{options.map(([key,name,Icon])=><button type="button" key={key} aria-pressed={value===key} onClick={()=>onChange(key)}>{Icon&&<Icon size={15} aria-hidden="true"/>}{name}</button>)}</div>;
 }
-export default function TemplatePreview({record,fullscreen=false,onClose,onExpand,extraActions,draft=false}){
+export default function TemplatePreview({record,fullscreen=false,onClose,onExpand,extraActions,draft=false,debounceMs=0}){
  const [device,setDevice]=useState("desktop"),[format,setFormat]=useState("html"),[personalization,setPersonalization]=useState("sample");
  const [attempt,setAttempt]=useState(0),[prepared,setPrepared]=useState(null);
  const dialog=useRef(null),closeButton=useRef(null),retryFocus=useRef(false),statusRef=useRef(null);
@@ -23,9 +23,9 @@ export default function TemplatePreview({record,fullscreen=false,onClose,onExpan
    }catch(error){if(active)setPrepared({input,error:error?.message||"Unable to prepare preview."});}
   }
   // Defer parsing until the UI can paint the loading state; abort stale logo work.
-  const timer=setTimeout(()=>void prepare(),0);
+  const timer=setTimeout(()=>void prepare(),debounceMs);
   return ()=>{active=false;clearTimeout(timer);controller.abort();};
- },[input]);
+ },[input,debounceMs]);
  useLayoutEffect(()=>{
   if(!fullscreen)return;
   const node=dialog.current,trigger=document.activeElement;

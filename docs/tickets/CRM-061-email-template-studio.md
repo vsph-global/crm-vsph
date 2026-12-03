@@ -1,9 +1,9 @@
 # CRM-061 — Template studio and personalization
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Email template redesign](../email-templates-redesign.md)
-- Blocked by: CRM-060
-- Owner/session: Unassigned
+- Blocked by: CRM-060 — green CI at 647e3d4; maintainer authorized progression.
+- Owner/session: Email template implementation session
 - Branch/base revision: feat/email-templates-redesign / cdbaca158ff28deaaf966a86395e29d501f4a55d
 - Risk: Standard
 
@@ -31,11 +31,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: NOT RUN
-- Acceptance evidence: Pending
+- Checks: NOT RUN locally (connector-only); fresh branch CI pending.
+- Acceptance evidence: Scoped full-screen source studio, grouped searchable shared variables, selection-aware insertion into three fields, optional debounced live split view and full preview, dirty close/reload/navigation protection, save lock, failure visibility, existing API and validation unchanged; browser/unit regression tests authored. Fresh CI and visual review pending.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
-- Next authorized action: Await prerequisites and maintainer progression.
+- Next authorized action: Verify fresh CI and visual/independent review before progressing.
 - Updated: 2026-12-03
