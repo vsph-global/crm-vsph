@@ -6,6 +6,7 @@ import Projects from "../pages/Projects";
 import {configurePreviewApi} from "../utils/api";
 import {configurePreviewIdentity} from "../utils/session";
 import {PROJECT_PREVIEW_SESSION,createProjectsPreviewStore} from "./projectsPreviewFixtures.js";
+import { withRecordDetailScenario } from "./recordDetailPreviewScenarios.js";
 const options=new URLSearchParams(window.location.search);
 const relationshipAccess=options.get("readonly")==="1"?"none":options.get("relationships")||"all";
 const grants={PROJECTS:["VIEW"],...(relationshipAccess==="contacts"?{CONTACTS:["VIEW"]}:relationshipAccess==="opportunities"?{OPPORTUNITIES:["VIEW"]}:{})};
@@ -16,7 +17,7 @@ const holdSearch=options.get("holdSearch")==="1"?()=>new Promise(resolve=>{
 }):null;
 const store=createProjectsPreviewStore({holdSearch,empty:options.get("empty")==="1",failFirst:options.get("error")==="1",relationshipAccess,failDeleteId:options.get("failDelete")==="1"?"preview-project-2":""});
 configurePreviewIdentity(restricted?{...PROJECT_PREVIEW_SESSION,vsph_user_role:"SALES",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(Object.keys(grants)),vsph_user_actions:JSON.stringify(grants)}:PROJECT_PREVIEW_SESSION);
-configurePreviewApi(store.request);
+configurePreviewApi(withRecordDetailScenario(store.request,"project",options.get("recordState")));
 function Banner(){return <div className="flex flex-wrap gap-3 items-center justify-between px-4 py-2 bg-white border-b border-slate-200 text-sm"><span><strong>Projects preview</strong> · Synthetic data · create/edit writes disabled</span><div className="flex gap-3"><a href="?clean=1">Clean view</a><a href="?empty=1">Empty</a><a href="?error=1">Error</a><a href="?readonly=1">Read only</a></div></div>;}
 function OutsideScope(){return <section><h1>Outside Projects preview</h1><Link to="/v2/projects">Return to projects</Link></section>;}
 export default function ProjectsPreview(){

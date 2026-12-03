@@ -7,3 +7,6 @@ http://localhost:5173/dev/projects-preview?clean=1&project_id=preview-project-1 
 
 ## Campaigns
 http://localhost:5173/dev/campaigns-preview?clean=1 — select Enterprise outreach for 2 contacts / 3 total opportunities; AMC has zero; Service introduction has no owner. Append `&relationships=unavailable` or `&readonly=1` for count states. Open and cancel Edit Campaign and New Contact without writes; test all visible tabs, back breadcrumb, 360/768/1440/1920 and email-history/list return. No live delivery. Campaign detail selection remains local, not a new deep link. Runtime acceptance pending.
+
+## Integrated stress cases (CRM-057)
+Append `&recordState=long`, `&recordState=minimal`, `&recordState=error` or `&recordState=loading` to the three record 1 preview URLs above (for campaigns, select Enterprise outreach). Error is one-shot: Retry for Opportunity, back and reopen for Project/Campaign. Loading is controlled by the development-only browser event `window.dispatchEvent(new Event("record-detail-preview-release"))`. Capture 360/768/1440/1920 screenshots and check scroll, focus, long wrapping, missing values, and read-only roles. CI uploads record-detail-visual-evidence; manual acceptance remains outstanding.
