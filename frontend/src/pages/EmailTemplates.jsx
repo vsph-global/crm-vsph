@@ -161,7 +161,7 @@ const EmailTemplates = ({initialView="list"} = {}) => {
       {!loading&&!loadError&&<p className="et-footer" role="status">Showing {filtered.length} of {templates.length} templates</p>}
 
       {fullscreenRecord&&<TemplatePreview record={fullscreenRecord} fullscreen onClose={()=>setFullPreview(null)}/>}
-      {formOpen&&<TemplateStudio record={editing} canWrite={editing?canEdit:canCreate} onClose={closeForm} onSaved={onSaved}/>}
+      {formOpen&&<TemplateStudio record={editing} canWrite={editing?canEdit:canCreate} canCreate={canCreate} onClose={closeForm} onSaved={onSaved}/>}
 
 
     </section>

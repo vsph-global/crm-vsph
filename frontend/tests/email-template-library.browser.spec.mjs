@@ -209,3 +209,44 @@ test("all redesigned built-ins and onboarding examples render inside the isolate
   await dialog.getByRole("button",{name:"Close preview"}).click();
  }
 });
+
+test("visual blocks create, persist, reopen and allow explicit source fallback",async({page})=>{
+ await page.goto(url+"&visual=1");await page.getByRole("button",{name:"New Template",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"New email template"});
+ await dialog.getByLabel("Template name *",{exact:true}).fill("Visual test");await dialog.getByLabel("Subject *",{exact:true}).fill("Visual subject");
+ await dialog.getByRole("button",{name:"Visual editor",exact:true}).click();
+ await dialog.getByLabel("Block 1 text",{exact:true}).fill("Visual heading");
+ await dialog.getByLabel("Block type",{exact:true}).selectOption("cta");await dialog.getByRole("button",{name:"Add block",exact:true}).click();
+ await dialog.getByLabel("Block 3 URL",{exact:true}).fill("javascript:alert(1)");await expect(dialog.getByRole("button",{name:"Create template",exact:true})).toBeDisabled();
+ await dialog.getByLabel("Block 3 URL",{exact:true}).fill("https://vsph.in/");
+ await expect(dialog.frameLocator("iframe").getByRole("heading",{name:"Visual heading"})).toBeVisible();
+ await dialog.getByRole("button",{name:"Create template",exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByRole("button",{name:"Edit Visual test",exact:true}).click();const edit=page.getByRole("dialog",{name:"Edit template"});
+ await edit.getByRole("button",{name:"Visual editor",exact:true}).click();await expect(edit.getByLabel("Block 1 text",{exact:true})).toHaveValue("Visual heading");
+ await edit.getByRole("button",{name:"HTML source",exact:true}).click();await expect(edit.getByLabel("Email body (HTML) *",{exact:true})).toHaveValue(/vsph-visual-v1/);
+ await edit.getByRole("button",{name:"Cancel",exact:true}).click();
+});
+test("explicit upgrade previews before and after; original default remains and upgraded copy is draft",async({page})=>{
+ await page.goto(url);await page.getByRole("button",{name:"Edit Welcome New Client",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"Edit template"});
+ await dialog.getByRole("button",{name:"Visual editor",exact:true}).click();
+ await expect(dialog.getByRole("region",{name:"Original template comparison"})).toBeVisible();
+ await expect(dialog.getByRole("region",{name:"Draft recipient preview"})).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"Export original HTML",exact:true})).toBeVisible();
+ page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Save upgraded copy as draft",exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByRole("button",{name:"Drafts",exact:true}).click();await expect(page.getByText("Welcome New Client (visual draft)",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Default",exact:true}).click();await expect(page.getByText("Welcome New Client",{exact:true})).toBeVisible();
+});
+test("mobile visual editor and cancelled upgrade preserve original source",async({page})=>{
+ await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});await page.goto(url);
+ await page.getByRole("button",{name:"Edit Welcome New Client",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"Edit template"});
+ const original=await dialog.getByLabel("Email body (HTML) *",{exact:true}).inputValue();
+ await dialog.getByRole("button",{name:"Visual editor",exact:true}).click();
+ await dialog.getByLabel("Block 1 text",{exact:true}).fill("A different draft");
+ expect(await dialog.locator(".creation-body").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ page.once("dialog",d=>d.accept());await dialog.getByRole("button",{name:"Return to original",exact:true}).click();
+ await expect(dialog.getByLabel("Email body (HTML) *",{exact:true})).toHaveValue(original);
+ await expect(dialog.getByLabel("Set as default template")).toBeChecked();
+ await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+});

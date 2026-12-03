@@ -176,3 +176,17 @@
 @media(min-width:769px) and (max-width:1100px){.et-table col.et-col-actions{width:26%!important}.et-table col.et-col-subject{width:29%!important}}
 @media(max-width:768px){.et-table .et-name-cell{padding-right:0}.et-table .et-action-cell{position:static;grid-column:1/-1;justify-self:end}.et-category-filter{margin-left:0}}
 @media(max-width:480px){.et-category-filter select{max-width:none}.et-source-heading h3{flex-basis:100%}}
+
+/* CRM-065 controlled editor; keep functional surfaces flat and stack on narrow screens. */
+.et-studio-layout[data-mode=visual]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.et-studio-layout[data-mode=visual] .et-studio-fields{grid-template-columns:minmax(0,1fr)}
+.et-studio-layout[data-mode=visual] .et-studio-preview{border-left:1px solid var(--et-line)}
+.et-visual-editor{display:grid;gap:14px;min-width:0}
+.et-visual-add,.et-visual-block header,.et-visual-block header>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.et-visual-add label,.et-visual-token{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.et-visual-editor select{border:1px solid var(--et-control);border-radius:5px;background:transparent;padding:8px;max-width:100%}
+.et-visual-block{display:grid;gap:10px;padding:12px 0;border-top:1px solid var(--et-line);min-width:0}
+.et-visual-block header strong{font-size:14px;color:var(--et-ink)}
+.et-visual-block .et-button{justify-self:start}
+.et-studio-preview>section[aria-label="Original template comparison"]{display:grid;gap:12px;margin-bottom:16px}
+@media(max-width:1000px){.et-studio-layout[data-mode=visual]{grid-template-columns:minmax(0,1fr)}.et-studio-layout[data-mode=visual] .et-studio-preview{border-left:0;border-top:1px solid var(--et-line)}}

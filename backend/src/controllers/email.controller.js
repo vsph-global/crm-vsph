@@ -1,4 +1,4 @@
-import { writeTemplate, duplicateTemplate } from "../lib/templateWrites.js";
+import { writeTemplate, duplicateTemplate, createVisualUpgrade } from "../lib/templateWrites.js";
 import { normalizeTemplateInput, TEMPLATE_CATEGORIES } from "../lib/templateLifecycle.js";
 import { prisma } from "../lib/prisma.js";
 import { prepareContactEmail } from "../lib/contact-email.js";
@@ -121,7 +121,7 @@ export const updateEmailTemplate = async (req, res) => {
   try {
     const { id } = req.params;
     const data=normalizeTemplateInput(req.body||{});
-    const updated=await writeTemplate(prisma,req.user.tenantFk,{id,data});
+    const updated=await writeTemplate(prisma,req.user.tenantFk,{id,data,expected:req.body?.expected});
 
     return res.status(200).json({ success: true, message: "Template updated.", data: updated });
   } catch (error) {
@@ -158,6 +158,19 @@ export const duplicateEmailTemplate=async(req,res)=>{
  }catch(error){
   if(error.status&&error.status<500)return res.status(error.status).json({success:false,message:error.message});
   console.error("Duplicate email template failed:",error.code||"write-error");
+  return res.status(500).json({success:false,message:"Server Error"});
+ }
+};
+
+/** POST /api/email-templates/:id/visual-upgrade — separate, non-default draft. */
+export const upgradeEmailTemplate=async(req,res)=>{
+ try{
+  const data=normalizeTemplateInput(req.body||{});
+  const copy=await createVisualUpgrade(prisma,req.user.tenantFk,req.params.id,data,req.body?.expected);
+  return res.status(201).json({success:true,message:"Visual upgrade saved as draft. Original preserved.",data:copy});
+ }catch(error){
+  if(error.status&&error.status<500)return res.status(error.status).json({success:false,message:error.message});
+  console.error("Create visual upgrade failed:",error.code||"write-error");
   return res.status(500).json({success:false,message:"Server Error"});
  }
 };

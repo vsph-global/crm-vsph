@@ -1,3 +1,4 @@
+import {renderVisualBlocks} from "../src/lib/visualTemplate.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -151,6 +152,14 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal((await request(admin,"GET","/api/email-templates?category=INVALID")).status,400);
     assert.equal((await request(admin,"GET","/api/email-templates?category=ONBOARDING")).body.data.some(t=>t.email_template_id===originalId),true);
     assert.equal((await request(admin,"GET","/api/email-templates?category=FINANCE")).body.data.some(t=>t.email_template_id===originalId),false);
+    const upgradePath="/api/email-templates/"+originalId+"/visual-upgrade";
+    const snapshot=Object.fromEntries(["name","subject","body_html","body_text","status","category","is_default","updated_at"].map(k=>[k,classified.body.data[k]??null]));
+    const upgradePayload={name:"Visual upgrade",subject:"Visual",...renderVisualBlocks([{type:"paragraph",text:"Visual"}]),expected:snapshot,is_default:true,status:"READY"};
+    assert.equal((await request(restricted,"POST",upgradePath,upgradePayload)).status,403);
+    const foreignUpgrade=await request(previewForeign,"POST",upgradePath,upgradePayload);assert.ok([403,404].includes(foreignUpgrade.status));
+    const upgrade=await request(admin,"POST",upgradePath,upgradePayload);assert.equal(upgrade.status,201);assert.equal(upgrade.body.data.status,"DRAFT");assert.equal(upgrade.body.data.is_default,false);assert.notEqual(upgrade.body.data.email_template_id,originalId);
+    assert.equal((await request(admin,"GET","/api/email-templates/"+originalId)).body.data.body_html,classified.body.data.body_html);
+    assert.equal((await request(admin,"POST",upgradePath,{...upgradePayload,expected:{...snapshot,subject:"stale"}})).status,409);
     const duplicatePath="/api/email-templates/"+originalId+"/duplicate";
     assert.equal((await request(restricted,"POST",duplicatePath,{})).status,403);
     assert.equal((await request(previewForeign,"POST",duplicatePath,{})).status,404);

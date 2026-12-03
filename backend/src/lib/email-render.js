@@ -1,3 +1,7 @@
+import {readVisualBlocks,VISUAL_PREFIX} from "./visualTemplate.js";
+export const isVisualEmail=(html,text)=>typeof html==="string"&&html.startsWith(VISUAL_PREFIX)&&readVisualBlocks({body_html:html,body_text:text})!==null;
+export const stripVisualMetadata=html=>"<!doctype html>"+html.slice(html.indexOf("-->",VISUAL_PREFIX.length)+3);
+export const escapeVisualValue=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 /** Replace {{variable}} placeholders in subject/body. */
 export const interpolate = (text, vars) =>
   String(text || "").replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? "");
@@ -45,7 +49,7 @@ export const renderEmail = ({ subject, bodyHtml, bodyText, contact, sender, comp
   const vars = emailVars({ contact, sender, companyName });
   return {
     subject: interpolate(subject, vars),
-    html: interpolate(bodyHtml, vars),
+    html: isVisualEmail(bodyHtml,bodyText)?interpolate(stripVisualMetadata(bodyHtml),Object.fromEntries(Object.entries(vars).map(([key,value])=>[key,escapeVisualValue(value)]))):interpolate(bodyHtml, vars),
     text: interpolate(bodyText || htmlToText(bodyHtml), vars),
   };
 };

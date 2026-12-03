@@ -11,8 +11,8 @@ Branch `feat/email-templates-redesign`; base `cdbaca158ff28deaaf966a86395e29d501
 - [CRM-061](docs/tickets/CRM-061-email-template-studio.md): IN_REVIEW — CI 47080874675 SUCCESS at 8a482fc; visual/independent review pending · Template studio and personalization
 - [CRM-062](docs/tickets/CRM-062-email-template-drafts.md): IN_REVIEW — CI 47087139482 SUCCESS at 815ec80; visual/independent review pending · Draft lifecycle and delivery protection
 - [CRM-063](docs/tickets/CRM-063-email-template-organization.md): IN_REVIEW — CI 47088963463 SUCCESS at ac006ac; visual/independent review pending · Template organization and reuse
-- [CRM-064](docs/tickets/CRM-064-html-email-redesign.md): IN_PROGRESS — catalog implemented; initial CI 47095523307 frontend PASS/backend FAIL (2 notification regressions); shared CTA compatibility remediated, fresh CI pending · Professional HTML email redesign
-- [CRM-065](docs/tickets/CRM-065-visual-email-editor.md): BLOCKED — prerequisites · Controlled visual editor and safe upgrades
+- [CRM-064](docs/tickets/CRM-064-html-email-redesign.md): IN_REVIEW — CI 47100929367 SUCCESS at a83dd22; visual/independent review pending · Professional HTML email redesign
+- [CRM-065](docs/tickets/CRM-065-visual-email-editor.md): IN_PROGRESS — controlled blocks, explicit draft-copy upgrade and snapshot guards implemented; fresh CI pending · Controlled visual editor and safe upgrades
 - [CRM-066](docs/tickets/CRM-066-email-template-release-review.md): BLOCKED — prerequisites · Integrated QA and release review
 
 ## Contact detail redesign (approved 2026-12-02)
