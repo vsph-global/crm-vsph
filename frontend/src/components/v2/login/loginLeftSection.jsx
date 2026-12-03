@@ -2,21 +2,32 @@ import React from 'react';
 
 const LoginLeftSection = () => {
     return (
-        <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#031A3D] p-10 md:flex lg:p-14">
-            {/* Brand */}
-            <div className="relative z-10 flex items-center gap-3">
-                <img src="/vsph-logo-white.png" alt="VSPH" className="h-12 w-auto object-contain" />
-            </div>
-
-            {/* Message */}
-            <div className="relative z-10 my-10">
-                <h1 className="mb-2 text-5xl font-bold leading-[1.1] tracking-tight text-white lg:text-[3.5rem]">
-                    Building What's Next.
-                </h1>
-                <p className="text-[16px] leading-relaxed text-white/70 max-w-md">
-                    VSPH CRM
-                </p>
-            </div>
+        <div className="relative w-1/2 flex-col overflow-hidden bg-[#F4F7FC] p-10 md:flex lg:p-14">
+            {/* Abstract line art background */}
+            <div
+                className="pointer-events-none absolute inset-0 opacity-100"
+                style={{
+                    backgroundImage: `
+                        radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+                        radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.15) 0%, transparent 40%),
+                        radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.1) 0%, transparent 50%)
+                    `,
+                }}
+            />
+            <div
+                className="pointer-events-none absolute inset-0 opacity-60"
+                style={{
+                    backgroundImage: `
+                        repeating-linear-gradient(
+                            45deg,
+                            transparent,
+                            transparent 2px,
+                            rgba(226, 232, 240, 0.5) 2px,
+                            rgba(226, 232, 240, 0.5) 4px
+                        )
+                    `,
+                }}
+            />
         </div>
     )
 }
