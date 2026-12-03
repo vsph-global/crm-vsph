@@ -7,3 +7,5 @@ CRM-068: `?long=1&clean=1` adds a synthetic long name/email and full module list
 CRM-069: `?failWrite=1&slow=1&clean=1` exercises failed writes and busy feedback; `?failResend=1` and `?warnResend=1` exercise resend failure and email delivery warnings. Synthetic memory only; no real email is sent.
 
 CRM-070: `?grants=1&clean=1` supplies explicit empty Tasks action grants; `?failInvite=1&slow=1&clean=1` exercises invitation failure and retry, `?warnInvite=1&role=owner&clean=1` exercises the terminal synthetic invitation receipt, and `?failWrite=1&grants=1&slow=1&clean=1` exercises access save failure. No actual invitation transport or database is used.
+
+CRM-071: open Work progress from the Team preview. `?unassignedWork=1&clean=1` includes an unassigned group; `?emptyWork=1` contains zero tasks; `?failWork=1&slowWork=1` exercises loading and retry; `?refreshWork=1` changes the fixture on refresh; `?personalWork=1` returns the wrong scope to verify rejection. Work metrics load independently of Members; no backend writes or live data.

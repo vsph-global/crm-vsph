@@ -15,6 +15,7 @@ import { memberStatus, memberCounts, filterMembers } from '../components/team/me
 import { memberLifecycleOptions, lifecyclePatch, mergeLifecycleResult } from '../components/team/memberLifecycle.js'
 import MemberActions from '../components/team/MemberActions'
 import MemberLifecycleDialog from '../components/team/MemberLifecycleDialog'
+import TeamWorkProgress from '../components/team/TeamWorkProgress'
 import './teamWorkspace.css'
 
 const roleLabel = (employee) =>
@@ -26,7 +27,6 @@ const Team = () => {
   const canManage = ['ORG_ADMIN', 'ORG_SUPER_ADMIN'].includes(actorRole)
 
   const [employees, setEmployees] = useState([])
-  const [work, setWork] = useState(null)
   const [view, setView] = useState('members')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -48,14 +48,10 @@ const Team = () => {
     const sequence = ++loadSequence.current
     try {
       setDirectoryError('')
-      const [res, metrics] = await Promise.all([
-        api.get('/api/organization/employees'),
-        api.get('/api/dashboard/metrics').catch(() => null),
-      ])
+      const res = await api.get('/api/organization/employees')
       if (sequence !== loadSequence.current) return false
       if (res.success && Array.isArray(res.data)) setEmployees(res.data)
       else setDirectoryError(res.message || 'Could not load employees')
-      if (metrics?.success) setWork(metrics.data?.work || null)
       return Boolean(res.success && Array.isArray(res.data))
     } catch (err) {
       console.error('Error fetching employees:', err)
@@ -202,66 +198,7 @@ const Team = () => {
           </div>
         )}
 
-        {view === 'work' && <section aria-label="Work progress" className="team-progress">
-        {!work && <p role="status" className="team-message">Work metrics are unavailable or still loading.</p>}
-        {work && (
-          <div className="team-metrics">
-            {[
-              { label: 'Total tasks', value: work.total },
-              { label: 'To do', value: work.byStatus?.TODO || 0 },
-              { label: 'In progress', value: work.byStatus?.IN_PROGRESS || 0 },
-              { label: 'Blocked', value: work.byStatus?.BLOCKED || 0 },
-              { label: 'Overdue', value: work.overdue },
-              { label: 'Avg progress', value: `${work.averageProgress}%` },
-            ].map((tile) => (
-              <div key={tile.label} className="team-metric">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-secondary">{tile.label}</p>
-                <p className="text-xl font-bold text-sidebar mt-1">{tile.value}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {work?.byUser?.length > 0 && (
-          <div className="team-section">
-            <div className="team-section-heading">
-              <h2 className="text-sidebar text-lg font-semibold">Work progress</h2>
-            </div>
-            <div className="team-table-scroll" tabIndex={0} role="region" aria-label="Work progress table, scroll horizontally if needed">
-              <table className="team-table team-work-table" aria-label="Work progress by person">
-                <thead>
-                  <tr className="team-table-head">
-                    <th scope="col" className="px-5 py-3 font-semibold">Person</th>
-                    <th scope="col" className="px-5 py-3 font-semibold">Tasks</th>
-                    <th scope="col" className="px-5 py-3 font-semibold">Completed</th>
-                    <th scope="col" className="px-5 py-3 font-semibold">Overdue</th>
-                    <th scope="col" className="px-5 py-3 font-semibold">Average progress</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {work.byUser.map((row) => (
-                    <tr key={row.user_id || 'unassigned'} className="hover:bg-vsph-light-blue/20">
-                      <td className="px-5 py-3 font-semibold text-sidebar">{row.user_name}</td>
-                      <td className="px-5 py-3 text-slate-600">{row.total}</td>
-                      <td className="px-5 py-3 text-slate-600">{row.completed}</td>
-                      <td className="px-5 py-3 text-slate-600">{row.overdue}</td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="h-1.5 w-28 rounded-full bg-slate-200 overflow-hidden">
-                            <div className="h-full rounded-full bg-vsph-core-blue" style={{ width: `${row.averageProgress}%` }} />
-                          </div>
-                          <span className="text-xs font-semibold text-slate-600">{row.averageProgress}%</span>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        </section>}
+        {view === 'work' && <TeamWorkProgress />}
 
         {operationNotice && <div className="team-operation-notice" role="alert"><span>{operationNotice}</span><button type="button" className="team-more" aria-label="Dismiss operation message" onClick={()=>setOperationNotice('')}><X size={16} aria-hidden="true"/></button></div>}
         {view === 'members' && <section aria-label="Members" className="team-section team-directory">

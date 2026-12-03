@@ -32,6 +32,8 @@ if(options.get('grants')==='1'){
  const jordan=employees.find(e=>e.user_id==='fixture-data');
  if(jordan){jordan.modules=['TASKS','CONTACTS'];jordan.moduleActions={TASKS:[],CONTACTS:['VIEW']};}
 }
+let failWork=options.get('failWork')==='1';
+let refreshCount=0;
 let failInvite=options.get('failInvite')==='1';
 const warnInvite=options.get('warnInvite')==='1';
 let failFirst = options.get('error') === '1';
@@ -48,7 +50,17 @@ configurePreviewApi(async (method, endpoint, data) => {
     if (failFirst) { failFirst = false; throw Error('Synthetic directory failure'); }
     return {success:true,data:structuredClone(employees)};
   }
-  if (method === 'GET' && endpoint === '/api/dashboard/metrics') return {success:true,data:{work:{total:4,byStatus:{TODO:1,COMPLETED:3,IN_PROGRESS:0,BLOCKED:0},overdue:1,averageProgress:0,byUser:[{user_id:'fixture-data',user_name:'Jordan Lee',total:3,completed:2,overdue:1,averageProgress:0},{user_id:'fixture-admin',user_name:'Alex Morgan',total:1,completed:1,overdue:0,averageProgress:0}]}}};
+  if (method === 'GET' && endpoint === '/api/dashboard/metrics') {
+    if(options.get('slowWork')==='1')await new Promise(resolve=>setTimeout(resolve,650));
+    if(failWork){failWork=false;throw Error('Synthetic work metrics failure');}
+    const scope=options.get('personalWork')==='1'?'PERSONAL':'ORGANIZATION';
+    if(options.get('emptyWork')==='1')return {success:true,data:{work:{scope,total:0,byStatus:{TODO:0,COMPLETED:0,IN_PROGRESS:0,BLOCKED:0},overdue:0,averageProgress:0,byUser:[]}}};
+    const unassigned=options.get('unassignedWork')==='1';
+    const changed=options.get('refreshWork')==='1'&&refreshCount++>0;
+    const jordan={user_id:'fixture-data',user_name:'Jordan Lee',total:3,completed:2,overdue:changed?0:1,averageProgress:changed?20:0};
+    const second={user_id:unassigned?null:'fixture-admin',user_name:unassigned?'Unassigned':'Alex Morgan',total:1,completed:1,overdue:0,averageProgress:0};
+    return {success:true,data:{work:{scope,total:4,byStatus:{TODO:changed?0:1,COMPLETED:3,IN_PROGRESS:changed?1:0,BLOCKED:0},overdue:changed?0:1,averageProgress:changed?15:0,byUser:[jordan,second]}}};
+  }
   if (method === 'POST' && endpoint === '/api/organization/employees/invite') {
     if (!inviteRoles(role).includes(data.role)) throw Error('Role not permitted');
     if (slow) await new Promise(resolve=>setTimeout(resolve,500));
@@ -78,7 +90,7 @@ configurePreviewApi(async (method, endpoint, data) => {
   }
   throw Error('Unsupported synthetic Team operation');
 });
-function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['?long=1','Long content'],['?failWrite=1','Write failure'],['?warnResend=1','Delivery warning'],['?grants=1','Explicit grants'],['?warnInvite=1','Invite warning'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
+function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['?long=1','Long content'],['?failWrite=1','Write failure'],['?warnResend=1','Delivery warning'],['?grants=1','Explicit grants'],['?warnInvite=1','Invite warning'],['?emptyWork=1','No tasks'],['?failWork=1','Work error'],['?unassignedWork=1','Unassigned work'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
 function Outside(){return <section><h1>Outside the Team preview</h1><Link to="/v2/team">Return to Team</Link></section>}
 export default function TeamWorkspacePreview(){
   const [router] = useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={options.get('clean')==='1'?null:<Banner/>} onPreviewExit={()=>window.location.assign('/')}/><Toaster position="top-right"/></>,children:[{path:'/v2/team',element:<OrgGuard><Team/></OrgGuard>},{path:'*',element:<Outside/>}]}],{initialEntries:['/v2/team']}));

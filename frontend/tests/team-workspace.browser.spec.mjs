@@ -304,3 +304,62 @@ test('owner admin selections are stored, not effective restrictions; invite warn
  await expect(row.getByText('All modules (admin)',{exact:true})).toBeVisible();
  await expect(row.getByText('Stored: Dashboard only',{exact:true})).toBeVisible();
 });
+
+test('organization work distinguishes task completion from recorded progress and keeps unassigned tasks',async({page},testInfo)=>{
+ await page.setViewportSize({width:1280,height:800});
+ await page.goto('/dev/team-preview?clean=1&unassignedWork=1');
+ await page.getByRole('button',{name:'Work progress',exact:true}).click();
+ const work=page.getByRole('region',{name:'Work progress',exact:true});
+ const counts=work.locator('.team-metrics'),rates=work.locator('.team-work-rates');
+ await expect(counts.locator('.team-metric').filter({hasText:'Total tasks'}).locator('dd')).toHaveText('4');
+ await expect(counts.locator('.team-metric').filter({hasText:'Completed'}).locator('dd')).toHaveText('3');
+ await expect(counts.locator('.team-metric').filter({hasText:'Overdue'}).locator('dd')).toHaveText('1');
+ await expect(rates.locator('div').filter({hasText:'Completion rate'}).locator('dd')).toHaveText('75%');
+ await expect(rates.locator('div').filter({hasText:'Average recorded progress'}).locator('dd')).toHaveText('0%');
+ await expect(work.getByText('3 of 4 tasks completed')).toBeVisible();
+ const table=work.getByRole('table',{name:'Work progress by person'});
+ const jordan=table.getByRole('row').filter({hasText:'Jordan Lee'});
+ await expect(jordan.getByRole('cell').nth(3)).toHaveText('67%');
+ await expect(jordan.getByRole('cell').nth(4)).toHaveText('0%');
+ const unassigned=table.getByRole('row').filter({hasText:'Unassigned'});
+ await expect(unassigned.getByRole('cell').nth(0)).toHaveText('1');
+ await expect(unassigned.getByRole('cell').nth(3)).toHaveText('100%');
+ await page.screenshot({path:testInfo.outputPath('team-work-accurate.png')});
+ for(const width of [768,390,320]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  const scroll=work.getByRole('region',{name:'Work progress table, scroll horizontally if needed'});
+  await expect(scroll).toBeVisible();
+  await scroll.focus();await expect(scroll).toBeFocused();
+  if(width===320)expect(await scroll.evaluate(e=>e.scrollWidth>e.clientWidth)).toBeTruthy();
+ }
+ await page.screenshot({path:testInfo.outputPath('team-work-mobile.png')});
+});
+test('work loading, failure, retry and refresh are isolated from member directory',async({page})=>{
+ await page.goto('/dev/team-preview?clean=1&failWork=1&slowWork=1&refreshWork=1');
+ const members=page.getByRole('table',{name:'Employee directory'});
+ await expect(members.getByText('Jordan Lee',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Work progress',exact:true}).click();
+ await expect(page.getByText('Loading work metrics...')).toBeVisible();
+ await expect(page.getByRole('alert')).toContainText('Could not load organization work metrics.');
+ await expect(page.getByRole('table',{name:'Work progress by person'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Retry work metrics'}).click();
+ await expect(page.getByRole('table',{name:'Work progress by person'})).toBeVisible();
+ await expect(page.locator('.team-metric').filter({hasText:'Overdue'}).locator('dd')).toHaveText('1');
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();
+ await expect(page.locator('.team-metric').filter({hasText:'Overdue'}).locator('dd')).toHaveText('0');
+ await expect(page.locator('.team-work-rates dd').last()).toHaveText('15%');
+ await page.getByRole('button',{name:'Members',exact:true}).click();
+ await expect(members.getByText('Jordan Lee',{exact:true})).toBeVisible();
+});
+test('empty organization work has no invented rates and wrong scope fails closed',async({page})=>{
+ await page.goto('/dev/team-preview?clean=1&emptyWork=1');
+ await page.getByRole('button',{name:'Work progress',exact:true}).click();
+ await expect(page.getByText('No tasks yet. Work progress will appear when tasks are created.')).toBeVisible();
+ await expect(page.locator('.team-work-rates dd')).toHaveText(['—','—']);
+ await expect(page.getByRole('table',{name:'Work progress by person'})).toHaveCount(0);
+ await page.goto('/dev/team-preview?clean=1&personalWork=1');
+ await page.getByRole('button',{name:'Work progress',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('Could not load organization work metrics.');
+ await expect(page.locator('.team-metrics')).toHaveCount(0);
+});

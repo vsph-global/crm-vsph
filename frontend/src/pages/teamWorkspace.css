@@ -111,3 +111,32 @@
 @keyframes team-menu-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 @container (max-width:992px){.team-row-actions{justify-content:flex-start}.team-more{width:44px;min-height:44px}.team-resend{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.team-more,.team-resend,.team-action-popover button{transition:none}.team-action-popover:popover-open{animation:none}.team-more:active:not(:disabled),.team-resend:active:not(:disabled){transform:none}}
+
+/* Work progress: factual counts, separate progress measures and a contained comparison. */
+.team-progress{min-width:0;container-type:inline-size}
+.team-work-heading{align-items:flex-start;flex-wrap:wrap;margin-bottom:24px}
+.team-work-heading p,.team-work-note{font-size:12px;color:#526176;line-height:1.6}
+.team-work-refresh{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 12px;border:1px solid #8495a8;border-radius:6px;color:#334155;font-size:13px;background:transparent;transition:background-color 100ms,color 100ms}
+.team-work-refresh:not(:disabled):hover{background:#e2e8f0;color:var(--color-vsph-core-blue)}
+.team-progress .team-metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-bottom:0;padding-block:0 20px}
+.team-metric dt,.team-work-rates dt{font-size:12px;color:#526176;font-weight:500}
+.team-metric dd{font-size:24px;font-weight:650;color:var(--color-vsph-navy);margin-top:4px;font-variant-numeric:tabular-nums}
+.team-work-rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-block:20px;border-bottom:1px solid var(--color-border)}
+.team-work-rates>div{min-width:0}
+.team-work-rates dd{font-size:30px;font-weight:650;color:var(--color-vsph-navy);font-variant-numeric:tabular-nums}
+.team-work-rates p{font-size:12px;color:#526176;margin-top:4px}
+.team-work-rates .team-work-rate{max-width:240px;margin-block:6px}
+.team-work-rates .team-work-rate>span:last-child{display:none}
+.team-work-rate{display:flex;gap:8px;align-items:center;min-width:100px;font-variant-numeric:tabular-nums}
+.team-work-track{height:6px;flex:1;min-width:36px;border-radius:4px;background:#dbe3ed;overflow:hidden}
+.team-work-track>span{display:block;height:100%;background:var(--color-vsph-core-blue);border-radius:4px}
+.team-work-numeric{text-align:right;font-variant-numeric:tabular-nums}
+.team-work-table{min-width:740px}
+.team-work-table thead th:last-child{text-align:right}
+.team-work-table .team-work-person{font-weight:600;color:var(--color-vsph-navy);max-width:240px;overflow-wrap:anywhere}
+.team-progress .team-overdue{color:#b91c1c;font-weight:600}
+.team-work-note{margin-block:10px 24px}
+.team-work-scroll:focus-visible{outline-offset:-2px}
+@container (max-width:650px){.team-progress .team-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}}
+@container (max-width:360px){.team-progress .team-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.team-work-rates{grid-template-columns:minmax(0,1fr);gap:18px}}
+@media(prefers-reduced-motion:reduce){.team-work-refresh{transition:none}}
