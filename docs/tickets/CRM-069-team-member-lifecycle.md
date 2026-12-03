@@ -1,6 +1,6 @@
 # CRM-069 — Permission-aware employee lifecycle management
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Team workspace redesign](../team-workspace-redesign.md)
 - Blocked by: CRM-068
 - Owner/session: Team lifecycle implementation session
@@ -34,7 +34,7 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 ## Evidence and review
 - Baseline: 0d3ad023208be5df82091e01169bebfb086db55f
 - Dependency: CRM-068 CI 47157458378 SUCCESS; maintainer authorized CRM-069.
-- Checks: NOT RUN at submission; local GitHub DNS blocked. Focused helper and browser tests added, red/green execution pending CI.
+- Checks: [CI 47162119365](https://github.com/ThunderKhan/crm-vsph/actions/runs/47162119365) at 24d920f completed SUCCESS (frontend and backend jobs). Includes lifecycle permission, mutation failure, focus, warning, responsive browser checks and existing regression gates. Human screenshot inspection and independent review remain pending.
 - Decisions: native Popover API for unclipped disclosure, ordinary buttons rather than ARIA menu, existing CreationSurface instant dialog, inline resend; retain server invitation revocation semantics. Compatibility beyond Chromium pending integrated QA.
 - Skills: emil-design-eng, security-best-practices (React/Express/general reference sections inspected), test-driven-development; existing table-fixes and accessibility guidance.
 - Acceptance evidence: Pending
@@ -42,5 +42,5 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Verify fresh CI, source and rendered screenshots; resolve failures before CRM-070.
+- Next authorized action: Maintainer authorized CRM-070 after verified successful CI; retain independent and visual review for integrated acceptance.
 - Updated: 2026-12-03

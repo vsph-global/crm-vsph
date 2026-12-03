@@ -2,7 +2,7 @@ import {useRef,useState} from "react";
 import {Loader2} from "lucide-react";
 import CreationSurface from "../ui/CreationSurface";
 import Button from "../ui/Button";
-import ModulePicker from "../ModulePicker";
+import TeamGrantEditor from "../team/TeamGrantEditor";
 import PermissionReview from "../team/PermissionReview";
 import {employeeGrants,grantPayload,equalGrants,mayManageEmployee} from "../team/accessDraft.js";
 import {currentOrgRole} from "../../utils/modules";
@@ -26,12 +26,12 @@ function AccessForm({isOpen,onClose,employee,onSaved}){
   }catch(err){setError(err.message||"Could not update access");}
   finally{lock.current=false;setSaving(false);}
  }
- return <CreationSurface isOpen={isOpen} expanded busy={saving} onClose={close} title={"Module access · "+employee.user_name} headerActions={<p>{employee.user_email}</p>}
- footer={<><Button type="button" variant="secondary" disabled={saving} onClick={close}>Cancel</Button><Button type="submit" form="employee-access-form" disabled={saving||!dirty}>{saving?<><Loader2 size={16} className="animate-spin mr-2"/>Saving...</>:"Save access"}</Button></>}>
+ return <CreationSurface isOpen={isOpen} expanded variant="team" busy={saving} onClose={close} title={"Module access · "+employee.user_name} headerActions={<p>{employee.user_email}</p>}
+ footer={<><Button type="button" variant="secondary" disabled={saving} onClick={close}>Cancel</Button><Button type="submit" form="employee-access-form" disabled={saving||!dirty}>{saving?<><Loader2 size={16} className="animate-spin mr-2" aria-hidden="true"/>Saving...</>:"Save access"}</Button></>}>
  <form id="employee-access-form" onSubmit={save}>
- {error&&<div role="alert" className="creation-account-error">{error}</div>}
+ {error&&<div role="alert" className="team-dialog-error">{error}</div>}
  <fieldset className="team-creation-layout" disabled={saving} inert={saving||undefined}>
- <div className="team-creation-main"><h3 className="text-sm font-semibold text-vsph-navy">Module grants</h3><ModulePicker value={grants} onChange={setGrants} disabled={saving}/><p className="creation-help">Employees need View and Edit on Tasks to update their own progress.</p></div>
+ <div className="team-creation-main"><TeamGrantEditor grants={grants} onChange={setGrants} disabled={saving} heading="Module grants"/></div>
  <PermissionReview grants={grants} role={employee.user_role}/>
  </fieldset></form></CreationSurface>;
 }

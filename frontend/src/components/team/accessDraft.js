@@ -17,3 +17,11 @@ export function equalGrants(a,b){
   const keys=Object.keys(a);
   return keys.length===Object.keys(b).length&&keys.every(key=>Array.isArray(b[key])&&a[key].length===b[key].length&&a[key].every(action=>b[key].includes(action)));
 }
+
+// Describes stored selections, not server authorization. Admin roles bypass
+// module/action restrictions; explicit empty action arrays are still grants.
+export function describeGrantDraft(grants,role){
+ const count=grantSummary(grants);
+ const full=equalGrants(grants,allGrants());
+ return {...count,mode:full?'full':count.modules===0?'dashboard':'custom',admin:role==='ADMIN'};
+}

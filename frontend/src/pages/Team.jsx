@@ -364,7 +364,7 @@ const Team = () => {
                         <td role="cell" className="team-member-access px-5 py-4">
                           <span className="team-mobile-label" aria-hidden="true">Module access</span>
                           <div className="flex flex-wrap items-center gap-x-2">
-                            <span className="text-xs text-slate-600">{accessLabel(employee)}</span>
+                            <span className="text-xs text-slate-600">{employee.user_role==='ADMIN' && employee.modules!==null && !employee.user_is_tenant_owner ? <><span className="block">All modules (admin)</span><span className="block">Stored: {accessLabel(employee)}</span></> : accessLabel(employee)}</span>
                             {mayManageEmployee(currentOrgRole(),employee) && (
                               <button
                                 aria-label={'Manage access for '+employee.user_name}

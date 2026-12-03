@@ -37,7 +37,7 @@ jobs:
         if: always()
       - name: Scoped Team lint
         if: always()
-        run: npx eslint --max-warnings 0 src/pages/Team.jsx src/components/team/memberDirectory.js src/components/team/memberLifecycle.js src/components/team/MemberActions.jsx src/components/team/MemberLifecycleDialog.jsx src/dev/TeamWorkspacePreview.jsx src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
+        run: npx eslint --max-warnings 0 src/pages/Team.jsx src/components/team/memberDirectory.js src/components/team/memberLifecycle.js src/components/team/MemberActions.jsx src/components/team/MemberLifecycleDialog.jsx src/components/team/TeamGrantEditor.jsx src/components/team/PermissionReview.jsx src/components/team/accessDraft.js src/components/modals/InviteEmployeeModal.jsx src/components/modals/EmployeeAccessModal.jsx src/components/ModulePicker.jsx src/dev/TeamWorkspacePreview.jsx src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
       - name: Full repository lint regression gate
         if: always()
         run: |

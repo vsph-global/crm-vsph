@@ -28,6 +28,12 @@ if (options.get('long') === '1' && employees.length) {
   long.user_email = 'synthetic-long-address-for-responsive-testing-without-truncation@example.invalid';
   employees.push(long);
 }
+if(options.get('grants')==='1'){
+ const jordan=employees.find(e=>e.user_id==='fixture-data');
+ if(jordan){jordan.modules=['TASKS','CONTACTS'];jordan.moduleActions={TASKS:[],CONTACTS:['VIEW']};}
+}
+let failInvite=options.get('failInvite')==='1';
+const warnInvite=options.get('warnInvite')==='1';
 let failFirst = options.get('error') === '1';
 let failWrite = options.get('failWrite') === '1';
 let failResend = options.get('failResend') === '1';
@@ -45,10 +51,12 @@ configurePreviewApi(async (method, endpoint, data) => {
   if (method === 'GET' && endpoint === '/api/dashboard/metrics') return {success:true,data:{work:{total:4,byStatus:{TODO:1,COMPLETED:3,IN_PROGRESS:0,BLOCKED:0},overdue:1,averageProgress:0,byUser:[{user_id:'fixture-data',user_name:'Jordan Lee',total:3,completed:2,overdue:1,averageProgress:0},{user_id:'fixture-admin',user_name:'Alex Morgan',total:1,completed:1,overdue:0,averageProgress:0}]}}};
   if (method === 'POST' && endpoint === '/api/organization/employees/invite') {
     if (!inviteRoles(role).includes(data.role)) throw Error('Role not permitted');
+    if (slow) await new Promise(resolve=>setTimeout(resolve,500));
+    if (failInvite) {failInvite=false;throw Error('Synthetic invitation failure');}
     if (employees.some(e => e.user_email === data.email)) throw Error('Employee already exists');
     const added = row('fixture-new-'+(++sequence),data.name || data.email,data.role,data.department,false,data.modules,true);
     added.user_email = data.email; added.moduleActions = data.permissions;
-    employees.push(added); return {success:true,data:{userId:added.user_id}};
+    employees.push(added); return {success:true,data:{userId:added.user_id,...(warnInvite?{devInvitationUrl:'https://example.invalid/invite/synthetic-only'}:{})},warnings:warnInvite?['Synthetic invitation delivery failure']:[]};
   }
   const match = /^\/api\/organization\/employees\/([^/]+)(\/resend-invite)?$/.exec(endpoint);
   const target = match && employees.find(e => e.user_id === match[1]);
@@ -70,7 +78,7 @@ configurePreviewApi(async (method, endpoint, data) => {
   }
   throw Error('Unsupported synthetic Team operation');
 });
-function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['?long=1','Long content'],['?failWrite=1','Write failure'],['?warnResend=1','Delivery warning'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
+function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['?long=1','Long content'],['?failWrite=1','Write failure'],['?warnResend=1','Delivery warning'],['?grants=1','Explicit grants'],['?warnInvite=1','Invite warning'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
 function Outside(){return <section><h1>Outside the Team preview</h1><Link to="/v2/team">Return to Team</Link></section>}
 export default function TeamWorkspacePreview(){
   const [router] = useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={options.get('clean')==='1'?null:<Banner/>} onPreviewExit={()=>window.location.assign('/')}/><Toaster position="top-right"/></>,children:[{path:'/v2/team',element:<OrgGuard><Team/></OrgGuard>},{path:'*',element:<Outside/>}]}],{initialEntries:['/v2/team']}));

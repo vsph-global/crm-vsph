@@ -1,10 +1,10 @@
 # CRM-070 — Invitation and module access experience
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Team workspace redesign](../team-workspace-redesign.md)
 - Blocked by: CRM-069
-- Owner/session: Unassigned
-- Branch/base revision: feat/team-workspace-redesign / c1ba89e410441495523825d1004b58c6cd645aa7
+- Owner/session: Team invitation/access implementation session
+- Branch/base revision: feat/team-workspace-redesign / 24d920fc41eb4daad1bd7c08e70325b0b9290c87
 - Risk: High
 
 ## Objective
@@ -21,20 +21,26 @@ Refine existing dialogs, preserve permission review, dirty guard, grants and ser
 No unrelated routes, API/schema changes, live email, production data or deployment. 
 
 ## Acceptance criteria
-- [ ] User-facing behavior described in scope is demonstrated.
-- [ ] Existing authorization and data contracts preserved; negative and failure cases covered.
-- [ ] Applicable regression, accessibility and responsive checks recorded.
+- [ ] Team-only flat dialogs and responsive permission matrix, labeled controls, live permission review and reduced motion.
+- [ ] Admin/owner invitation role restrictions preserved; admin effective access distinguished from stored grants.
+- [ ] Full, dashboard-only and explicit action grants (including existing empty action arrays) remain distinct; no change to grant toggle/payload semantics.
+- [ ] Draft discard guard, single-submit lock, error retry, authoritative PATCH response and immediate reopen verified.
+- [ ] Invitation receipt distinguishes creation from delivery failure, preserves development-only copy and cannot resend through submit.
+- [ ] Synthetic-only desktop and mobile browser tests, focused unit tests, build/lint and backend CI; review evidence recorded.
 
 ## Verification plan
 Node 22, focused frontend tests, scoped lint, production build and fixture exclusion, Playwright synthetic preview, existing full frontend checks and backend CI. Inspect screenshots; no production writes. Rollback by scoped revert.
 
 ## Evidence and review
-- Baseline: c1ba89e410441495523825d1004b58c6cd645aa7
-- Checks: NOT RUN; await dependencies.
+- Baseline: 24d920fc41eb4daad1bd7c08e70325b0b9290c87
+- Dependency: CRM-069 CI 47162119365 SUCCESS; maintainer authorized CRM-070.
+- Checks: NOT RUN at submission; local GitHub DNS blocked. Added grant review unit checks and isolated browser scenarios; red/green runtime execution awaits CI.
+- Decisions: opt-in CreationSurface Team variant, explicit All modules/Dashboard only preset controls, stored versus effective admin access in table and review; retain native discard confirmation and existing last-action removal behavior. No changes to auth, backend or shared default picker visuals.
+- Skills: interface-design, better-motion, better-accessibility, react-best-practices, prior security review and table-fixes guidance.
 - Acceptance evidence: Pending
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Wait for verified dependencies and explicit implementation authorization.
+- Next authorized action: Verify fresh CI and rendered desktop/mobile invitation and access screenshots before CRM-071.
 - Updated: 2026-12-03

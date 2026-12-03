@@ -6,7 +6,7 @@ const ALL_ACTIONS = MODULE_ACTIONS.map((action) => action.code)
  * value: { CONTACTS: ["VIEW", "EDIT"], TASKS: ["VIEW"] }
  * A missing key means the module is not granted.
  */
-const ModulePicker = ({ value = {}, onChange, disabled = false }) => {
+const ModulePicker = ({ value = {}, onChange, disabled = false, variant = 'default' }) => {
   const setGrant = (code, actions) => {
     const next = { ...value }
     if (!actions.length) delete next[code]
@@ -28,7 +28,7 @@ const ModulePicker = ({ value = {}, onChange, disabled = false }) => {
   }
 
   return (
-    <div className="space-y-2">
+    <div className={variant === 'team' ? 'team-grant-list' : 'space-y-2'}>
       {CRM_MODULES.map((module) => {
         const enabled = Boolean(value[module.code])
         const actions = value[module.code] || []
@@ -36,11 +36,11 @@ const ModulePicker = ({ value = {}, onChange, disabled = false }) => {
           <div
             key={module.code}
             role="group" aria-label={module.label+" permissions"}
-            className={`rounded-lg border px-3 py-2.5 transition-colors ${
+            className={variant === 'team' ? 'team-grant-row' : `rounded-lg border px-3 py-2.5 transition-colors ${
               enabled ? 'border-vsph-core-blue bg-[#F7FBFF]' : 'border-slate-200 bg-white'
             }`}
           >
-            <label className="flex items-center gap-2 text-sm font-semibold text-vsph-navy cursor-pointer">
+            <label className={variant === 'team' ? 'team-grant-module' : 'flex items-center gap-2 text-sm font-semibold text-vsph-navy cursor-pointer'}>
               <input
                 type="checkbox"
                 checked={enabled}
@@ -49,12 +49,13 @@ const ModulePicker = ({ value = {}, onChange, disabled = false }) => {
                 className="accent-vsph-core-blue"
               />
               {module.label}
+              {variant === 'team' && <span className="team-grant-count" aria-hidden="true">{enabled ? actions.length + ' / ' + ALL_ACTIONS.length : 'Not granted'}</span>}
             </label>
-            <div className="mt-2 ml-6 flex flex-wrap gap-x-4 gap-y-1.5">
+            <div className={variant === 'team' ? 'team-grant-actions' : 'mt-2 ml-6 flex flex-wrap gap-x-4 gap-y-1.5'}>
               {MODULE_ACTIONS.map((action) => (
                 <label
                   key={action.code}
-                  className={`flex items-center gap-1.5 text-xs ${
+                  className={variant === 'team' ? 'team-grant-action' : `flex items-center gap-1.5 text-xs ${
                     enabled ? 'text-slate-700 cursor-pointer' : 'text-slate-400 cursor-not-allowed'
                   }`}
                 >
@@ -62,6 +63,7 @@ const ModulePicker = ({ value = {}, onChange, disabled = false }) => {
                     type="checkbox"
                     checked={actions.includes(action.code)}
                     disabled={disabled || !enabled}
+                    aria-label={action.label}
                     onChange={() => toggleAction(module.code, action.code)}
                     className="accent-vsph-core-blue"
                   />
