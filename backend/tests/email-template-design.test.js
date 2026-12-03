@@ -19,3 +19,12 @@ test("contact and campaign render every design with equivalent visible plain tex
  for(const t of catalog){const campaign=renderEmail({subject:t.subject,bodyHtml:t.html,bodyText:t.text,contact,sender,companyName:"Demo Company"});const direct=await prepareContactEmail({draft:{to:contact.email,template_id:"synthetic",template_vars:{contact_firstname:"Alex",contact_lastname:"Morgan",contact_name:"Alex Morgan",contact_email:contact.email,employee_name:sender.name,employee_email:sender.email,company_name:"Demo Company"}},user:{email:sender.email,tenantFk:"test"},findTemplate:async()=>({subject:t.subject,body_html:t.html,body_text:t.text,status:"READY"})});
  assert.equal(direct.subject,campaign.subject);assert.equal(direct.html,campaign.html);assert.equal(direct.text,campaign.text);assert.doesNotMatch(campaign.html+campaign.text,/\\{\\{\\w+\\}\\}/);assert.match(campaign.html,/Hello Alex,/);assert.match(campaign.text,/Hello Alex,/);for(const paragraph of campaign.text.split("\n\n").slice(0,-2)){if(paragraph.includes("https://"))continue;assert.ok(campaign.html.includes(paragraph.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")),t.name+": "+paragraph);}}
 });
+
+
+test("shared notification button preserves configured sign-in and token URLs while rejecting unsafe destinations",()=>{
+ const tokenUrl="https://crm.example.test/accept-invite?token=abc%20123&source=mail";
+ assert.ok(btn("Activate & sign in",tokenUrl).includes('href="https://crm.example.test/accept-invite?token=abc%20123&amp;source=mail"'));
+ assert.ok(btn("Activate & sign in",tokenUrl).includes("Activate &amp; sign in"));
+ for(const url of ["https://example.test/login","http://localhost:5173/v2/login/client","http://127.0.0.1:5173/accept-invite?token=synthetic"]){assert.ok(btn("Open",url).includes('href="'+url+'"'));}
+ for(const url of ["javascript:alert(1)","data:text/html,evil","//evil.example","http://evil.example/login","https://user:pass@example.test/","https://example.test/\nlogin"]){assert.throws(()=>btn("Open",url));}
+});

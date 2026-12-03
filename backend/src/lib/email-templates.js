@@ -12,13 +12,26 @@ export function footer(){return `<tr><td bgcolor="#F1F2F2" style="background:#F1
 
 export function wrapper(title,bodyHtml){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1e293b"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background:#ffffff">${header()}<tr><td style="padding:28px 24px;color:#1e293b;font:16px/1.65 Arial,Helvetica,sans-serif;overflow-wrap:break-word">${bodyHtml}</td></tr>${footer()}</table></body></html>`;}
 
-export function btn(label,url){if(!["https://app.vsph.in/","https://vsph.in/"].includes(url))throw new Error("Unsupported built-in email destination");return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td bgcolor="#00255A" style="background:#00255A;border-radius:4px"><a href="${url}" style="display:inline-block;border:1px solid #00255A;padding:12px 20px;color:#ffffff;font:600 16px/1.4 Arial,sans-serif;text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;}
+export function btn(label,url){const href=notificationHref(url);return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td bgcolor="#00255A" style="background:#00255A;border-radius:4px"><a href="${href}" style="display:inline-block;border:1px solid #00255A;padding:12px 20px;color:#ffffff;font:600 16px/1.4 Arial,sans-serif;text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;}
 
 export function line(text,color="#334155",size="16px",weight="400"){return `<p style="margin:0 0 16px;color:${color};font-size:${size};font-weight:${weight};line-height:1.65">${escapeHtml(text)}</p>`;}
 
 export function heading(text,size="28px"){return `<h1 style="margin:0 0 20px;color:#00255A;font-size:${size};font-weight:700;line-height:1.25">${escapeHtml(text)}</h1>`;}
 
-function makeTemplate([name,subject,category,kicker,title,paragraphs,cta]){const greeting="Hello {{contact_firstname}},";const body=`${line(kicker,"#0069C8","14px","700")}${heading(title)}${line(greeting)}${paragraphs.map(p=>line(p)).join("")}${cta?btn(...cta):""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse"><tr><td style="border-top:1px solid #D5DEE7;padding-top:18px;color:#334155;font:15px/1.6 Arial,sans-serif">Kind regards,<br><strong style="color:#00255A">{{employee_name}}</strong><br>{{employee_email}}</td></tr></table>`;return {name,subject,category,html:wrapper(title,body),text:[kicker,title,greeting,...paragraphs,...(cta?[`${cta[0]}: ${cta[1]}`]:[]),"Kind regards,\n{{employee_name}}\n{{employee_email}}",FOOTER_TEXT].join("\n\n"),is_default:name==="Welcome New Client"};}
+// System notifications have configured, token-bearing links; the catalog has a narrower allowlist.
+function notificationHref(url) {
+  if (typeof url !== "string" || /[\u0000-\u0020\u007f]/u.test(url)) throw new Error("Invalid email destination");
+  const parsed = new URL(url);
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  if (parsed.username || parsed.password || (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback))) throw new Error("Invalid email destination");
+  return escapeHtml(url);
+}
+function catalogButton(label, url) {
+  if(!["https://app.vsph.in/","https://vsph.in/"].includes(url))throw new Error("Unsupported built-in email destination");
+  return btn(label, url);
+}
+
+function makeTemplate([name,subject,category,kicker,title,paragraphs,cta]){const greeting="Hello {{contact_firstname}},";const body=`${line(kicker,"#0069C8","14px","700")}${heading(title)}${line(greeting)}${paragraphs.map(p=>line(p)).join("")}${cta?catalogButton(...cta):""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse"><tr><td style="border-top:1px solid #D5DEE7;padding-top:18px;color:#334155;font:15px/1.6 Arial,sans-serif">Kind regards,<br><strong style="color:#00255A">{{employee_name}}</strong><br>{{employee_email}}</td></tr></table>`;return {name,subject,category,html:wrapper(title,body),text:[kicker,title,greeting,...paragraphs,...(cta?[`${cta[0]}: ${cta[1]}`]:[]),"Kind regards,\n{{employee_name}}\n{{employee_email}}",FOOTER_TEXT].join("\n\n"),is_default:name==="Welcome New Client"};}
 
 const definitions = [
   [

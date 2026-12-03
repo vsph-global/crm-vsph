@@ -235,13 +235,9 @@ export const sendInvitationEmail = async ({
         `Your ${orgCrm} account is ready`,
         `${heading("Your account is ready", "28px")}
         ${line(`Hello${name ? ` ${name}` : ""}!`, "#334155", "17px", "500")}
-        ${line(`Your account has been created on <b>${orgCrm}</b>.`)}
+        ${line(`Your account has been created on ${orgCrm}.`)}
         ${line("Sign in using the password provided through your approved secure channel.")}
-        <table width="100%" cellpadding="0" cellspacing="0">
-          <tr>
-            <td style="padding:0 0 14px 0;font-size:16px;color:#334155;"><b>Email:</b> ${to}</td>
-          </tr>
-        </table>
+        ${line(`Email: ${to}`)}
         ${btn("Sign in to CRM", inviteUrl)}
         ${line("You can change your password after signing in.", "#64748b", "14px", "400")}`,
         [
@@ -261,7 +257,7 @@ export const sendInvitationEmail = async ({
         `You are invited to ${org}`,
         `${heading(`You're invited to join ${org}!`, "28px")}
         ${line(`Hello${name ? ` ${name}` : ""}!`, "#334155", "17px", "500")}
-        ${line(`You have been invited to join <b>${org}</b>${onVsph}.`)}
+        ${line(`You have been invited to join ${org}${onVsph}.`)}
         ${btn("Set your password & activate account", inviteUrl)}
         ${line("This link can be used once and expires soon. If you were not expecting it, ignore this email.", "#64748b", "14px", "400")}`,
         [

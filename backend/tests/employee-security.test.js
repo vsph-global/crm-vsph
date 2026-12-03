@@ -40,3 +40,19 @@ test("direct-account mail ignores supplied password in both text and HTML",async
    assert.equal((await sendInvitationEmail({to:"employee@example.test",name:"Synthetic",organizationName:"Test",inviteUrl:"https://example.test/login",isDirectAccount:true,password:"synthetic-credential-never-send"})).delivered,true);
  }finally{globalThis.fetch=savedFetch;if(savedKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=savedKey;}
 });
+
+
+test("invitation mail preserves the configured one-time URL and escapes notification text",async()=>{
+ const savedFetch=globalThis.fetch,savedKey=process.env.RESEND_API_KEY;
+ const inviteUrl="https://crm.example.test/accept-invite?token=synthetic%20token&source=mail";
+ try{
+  process.env.RESEND_API_KEY="synthetic";
+  let calls=0;
+  globalThis.fetch=async(url,options)=>{
+   calls++;assert.equal(url,"https://api.resend.com/emails");const body=JSON.parse(options.body);
+   assert.ok(body.text.includes(inviteUrl));assert.ok(body.html.includes('href="https://crm.example.test/accept-invite?token=synthetic%20token&amp;source=mail"'));
+   assert.ok(body.html.includes("Set your password &amp; activate account"));assert.ok(body.html.includes("Synthetic &lt;name&gt;"));assert.ok(body.html.includes("Research &amp; Development"));assert.ok(!body.html.includes("&lt;b&gt;"));return {ok:true};
+  };
+  assert.equal((await sendInvitationEmail({to:"employee@example.test",name:"Synthetic <name>",organizationName:"Research & Development",inviteUrl})).delivered,true);assert.equal(calls,1);
+ }finally{globalThis.fetch=savedFetch;if(savedKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=savedKey;}
+});
