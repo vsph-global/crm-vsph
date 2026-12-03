@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {filterTemplates,formatTemplateDate} from "../src/components/template/templateLibrary.js";
+import {createEmailTemplatesPreviewStore} from "../src/dev/emailTemplatesPreviewFixtures.js";
+const records=[{email_template_id:"a",name:"Zulu",subject:"Welcome",is_default:true,updated_at:"2026-11-01T00:00:00Z"},{email_template_id:"b",name:"Alpha",subject:"Invoice",updated_at:"2026-12-01T00:00:00Z"},{email_template_id:"c",name:"Beta",subject:null,updated_at:null}];
+test("search by name or subject, trim, preserve original and sort",()=>{
+ const ids=items=>items.map(t=>t.email_template_id);
+ assert.deepEqual(ids(filterTemplates(records,{search:" INVOICE "})),["b"]);
+ assert.deepEqual(ids(filterTemplates(records,{search:"zULu"})),["a"]);
+ assert.deepEqual(ids(filterTemplates(records,{sort:"name"})),["b","c","a"]);
+ assert.deepEqual(ids(filterTemplates(records,{sort:"updated"})),["b","a","c"]);
+ assert.deepEqual(ids(filterTemplates(records,{onlyDefault:true})),["a"]);
+ assert.deepEqual(ids(records),["a","b","c"]);assert.equal(formatTemplateDate(null),"—");
+});
+test("preview fixture CRUD, default uniqueness, reset and fail closed",async()=>{
+ const s=createEmailTemplatesPreviewStore();const initial=(await s.request("GET","/api/email-templates")).data;assert.equal(initial.length,17);
+ const payload={name:"New",subject:"Test",body_html:"<p>Hi</p>",body_text:"Hi",is_default:true};
+ const created=await s.request("POST","/api/email-templates",payload);assert.equal(created.success,true);
+ const list=(await s.request("GET","/api/email-templates")).data;assert.equal(list.filter(t=>t.is_default).length,1);
+ const id=created.data.email_template_id;assert.equal((await s.request("PUT","/api/email-templates/"+id,{...payload,name:"Edited"})).data.name,"Edited");
+ assert.equal((await s.request("DELETE","/api/email-templates/"+id)).success,true);
+ await assert.rejects(s.request("POST","/api/emails/send",{}),/Outside/);
+ assert.equal((await createEmailTemplatesPreviewStore().request("GET","/api/email-templates")).data.length,17);
+});
+test("empty, error/retry, write failure and viewer fixtures",async()=>{
+ const s=createEmailTemplatesPreviewStore({empty:true,failFirst:true,failSave:true});assert.equal((await s.request("GET","/api/email-templates")).success,false);assert.deepEqual((await s.request("GET","/api/email-templates")).data,[]);
+ assert.equal((await s.request("POST","/api/email-templates",{})).message,"Simulated preview failure");
+ const v=createEmailTemplatesPreviewStore({viewer:true});assert.equal((await v.request("DELETE","/api/email-templates/preview-template-1")).success,false);
+});

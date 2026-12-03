@@ -11,6 +11,8 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
 
   const flatAccountDetail = location.pathname === '/v2/accounts' && !!new URLSearchParams(location.search).get('account_id');
 
+  const flatTemplates = location.pathname === '/v2/email-templates';
+
   // Contact and Account details use a fixed shell with scrollable record content.
   // Keep the existing shell contract for unrelated CRM routes.
   useLayoutEffect(() => {
@@ -21,13 +23,13 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
   return (
     <div className={contactId
       ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans"
-      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : flatAccountDetail ? "crm-flat-account-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
+      : compactDashboard ? "crm-flat-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : flatAccountDetail ? "crm-flat-account-canvas relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : flatTemplates ? "crm-flat-email-template-canvas flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-crm-flat-workspace font-sans" : "flex h-screen w-screen flex-col overflow-hidden bg-vsph-grey font-sans"}>
       <Navbar onPreviewExit={onPreviewExit} />
       {previewBanner}
       <main ref={mainRef} className={contactId ? "flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : compactDashboard ? "db-shell-main flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : flatAccountDetail ? "flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain" : "flex-1 min-h-0 overflow-y-auto"}>
         <div className={contactId
           ? "mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-7 py-4 pb-8"
-          : compactDashboard ? "min-w-0 px-4 sm:px-6 lg:px-8 py-4 sm:py-5" : flatAccountDetail ? "mx-auto w-full min-w-0 max-w-[1600px] px-4 sm:px-6 lg:px-7 py-4 pb-8" : "px-6 sm:px-8 lg:px-12 py-6"}>
+          : compactDashboard ? "min-w-0 px-4 sm:px-6 lg:px-8 py-4 sm:py-5" : flatAccountDetail ? "mx-auto w-full min-w-0 max-w-[1600px] px-4 sm:px-6 lg:px-7 py-4 pb-8" : flatTemplates ? "min-w-0 px-4 sm:px-6 lg:px-8 py-5" : "px-6 sm:px-8 lg:px-12 py-6"}>
           <Outlet />
         </div>
       </main>

@@ -38,11 +38,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: NOT RUN
-- Acceptance evidence: Pending
+- Checks: NOT RUN locally (GitHub DNS blocked); branch CI configured; fresh run pending.
+- Acceptance evidence: Flat library, isolated fixture, regression tests authored; pending CI and visual inspection.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
-- Next authorized action: Implement first slice and verify CI.
+- Next authorized action: Verify first-slice CI, maintainer preview and independent review; no further ticket authorized.
 - Updated: 2026-12-03

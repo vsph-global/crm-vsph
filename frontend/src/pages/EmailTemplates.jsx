@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Plus, Edit2, Trash2, Code2,
+  Plus, Edit2, Trash2, Code2, Search, X, Mail, ChevronDown, Copy, RefreshCw,
 } from "lucide-react";
 import Button from "../components/ui/Button";
 import CreationSurface from "../components/ui/CreationSurface";
 import { canDoAction } from "../utils/modules";
 import { templateDraft, templateErrors, insertTemplateVariable } from "../components/template/templateDraft.js";
-import PageHeader from "../components/ui/PageHeader";
+import { filterTemplates, formatTemplateDate } from "../components/template/templateLibrary.js";
+import "./emailTemplates.css";
 import { api } from "../utils/api";
 import toast from "react-hot-toast";
 
@@ -27,6 +28,11 @@ const EmailTemplates = () => {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("default");
+  const [onlyDefault, setOnlyDefault] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [deleting, setDeleting] = useState(null);
+  const deleteLock = useRef(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(templateDraft);
@@ -35,11 +41,14 @@ const EmailTemplates = () => {
   const canCreate=canDoAction("CONTACTS","CREATE"),canEdit=canDoAction("CONTACTS","EDIT"),canDelete=canDoAction("CONTACTS","DELETE");
 
   const fetchTemplates = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
     try {
       const res = await api.get("/api/email-templates");
-      if (res.success) setTemplates(res.data || []);
+      if (!res.success || !Array.isArray(res.data)) throw new Error("Unable to load templates.");
+      setTemplates(res.data);
     } catch {
-      toast.error("Failed to load templates");
+      setLoadError("Unable to load templates. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -76,8 +85,10 @@ const EmailTemplates = () => {
   };
 
   const deleteTemplate = async (id, name) => {
-    if (!canDelete) return;
+    if (!canDelete || deleteLock.current) return;
     if (!window.confirm(`Delete template "${name}"?`)) return;
+    deleteLock.current = true;
+    setDeleting(id);
     try {
       const res = await api.delete(`/api/email-templates/${id}`);
       if (!res.success) throw new Error(res.message || "Failed to delete.");
@@ -85,12 +96,17 @@ const EmailTemplates = () => {
       fetchTemplates();
     } catch (err) {
       toast.error(err.message || "Failed to delete template.");
+    } finally {
+      deleteLock.current = false;
+      setDeleting(null);
     }
   };
 
-  const filtered = templates.filter((t) =>
-    t.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = filterTemplates(templates, { search, sort, onlyDefault });
+  const copyVariable = async (key) => {
+    try { await navigator.clipboard.writeText(key); toast.success("Variable copied."); }
+    catch { toast.error("Unable to copy. Select the variable text to copy it manually."); }
+  };
 
   const insertVar = key => {
     const node=htmlInput.current,start=node?.selectionStart??form.body_html.length,end=node?.selectionEnd??start;
@@ -101,93 +117,67 @@ const EmailTemplates = () => {
   const fieldError=key=>errors[key]?<p role="alert" id={"template-error-"+key}>{errors[key]}</p>:null;
 
   return (
-    <div className="p-6">
-      <PageHeader title="Email Templates" subtitle="Create and manage reusable email templates" />
+    <section className="et-workspace" aria-label="Email templates workspace">
+      <header className="et-heading">
+        <div>
+          <h1>Email Templates <span className="et-count">{loading || loadError ? "" : templates.length}</span></h1>
+          <p>Manage reusable communications for your organization.</p>
+        </div>
+        <div className="et-heading-actions">
+          <details className="et-variable-disclosure">
+            <summary className="et-button"><Code2 size={17} aria-hidden="true"/> Variables <ChevronDown size={15} aria-hidden="true"/></summary>
+            <div className="et-variable-reference" aria-label="Available template variables">
+              <h2>Template variables</h2>
+              <p>Use these placeholders to personalize email content.</p>
+              {VARIABLES.map(v=><div className="et-variable-row" key={v.key}>
+                <div><span>{v.label}</span><code>{v.key}</code></div>
+                <button type="button" className="et-icon" aria-label={"Copy "+v.label} onClick={()=>copyVariable(v.key)}><Copy size={16} aria-hidden="true"/></button>
+              </div>)}
+            </div>
+          </details>
+          {canCreate&&<button type="button" className="et-button et-primary" onClick={openCreate}><Plus size={18} aria-hidden="true"/> New Template</button>}
+        </div>
+      </header>
 
-      <div className="flex gap-2 mb-6">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search templates…"
-          className="w-full max-w-md border border-slate-200 rounded px-3 py-2 text-[13px] focus:outline-none focus:border-blue-400"
-        />
-        {canCreate&&<Button variant="primary" onClick={openCreate}>
-          <Plus size={16} /> New Template
-        </Button>}
+      <div className="et-tabs" aria-label="Template filter">
+        <button type="button" aria-pressed={!onlyDefault} onClick={()=>setOnlyDefault(false)}>All templates</button>
+        <button type="button" aria-pressed={onlyDefault} onClick={()=>setOnlyDefault(true)}>Default</button>
+      </div>
+      <div className="et-toolbar">
+        <label className="et-search"><Search size={17} aria-hidden="true"/>
+          <input type="search" aria-label="Search templates" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search templates…"/>
+          {search&&<button type="button" className="et-icon" aria-label="Clear search" onClick={()=>setSearch("")}><X size={16} aria-hidden="true"/></button>}
+        </label>
+        <label className="et-sort"><span>Sort by</span>
+          <select aria-label="Sort templates" value={sort} onChange={e=>setSort(e.target.value)}>
+            <option value="default">Default first</option><option value="name">Name A–Z</option><option value="updated">Recently updated</option>
+          </select>
+        </label>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center py-10 text-slate-500">
-          <div className="flex flex-col items-center gap-2">
-            <svg className="animate-spin h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-            </svg>
-            <span>Loading templates…</span>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-4 py-3 text-[11px] font-bold text-slate-500 uppercase">Name</th>
-                <th className="px-4 py-3 text-[11px] font-bold text-slate-500 uppercase">Subject</th>
-                <th className="px-4 py-3 text-[11px] font-bold text-slate-500 uppercase text-center">Default</th>
-                <th className="px-4 py-3 text-[11px] font-bold text-slate-500 uppercase text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan="4" className="px-4 py-8 text-center text-slate-500">
-                    No templates found.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((t) => (
-                  <tr key={t.email_template_id} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="px-4 py-3 text-[13px] font-medium text-slate-800">
-                      {t.name}
-                    </td>
-                    <td className="px-4 py-3 text-[13px] text-slate-600 truncate max-w-xs">
-                      {t.subject}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      {t.is_default ? (
-                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded">Default</span>
-                      ) : (
-                        <span className="text-[10px] text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      {canEdit&&<Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={"Edit "+t.name}
-                        onClick={() => openEdit(t)}
-                        className="mr-2"
-                      >
-                        <Edit2 size={14} /> Edit
-                      </Button>}
-                      {canDelete&&<Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={"Delete "+t.name}
-                        onClick={() => deleteTemplate(t.email_template_id, t.name)}
-                        className="text-rose-600 hover:bg-rose-50"
-                      >
-                        <Trash2 size={14} /> Delete
-                      </Button>}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="et-list" aria-busy={loading}>
+        {loading ? <div className="et-state" role="status"><span className="et-spinner" aria-hidden="true"/> Loading templates…</div>
+        :loadError ? <div className="et-state"><p role="alert">{loadError}</p><button type="button" className="et-button" onClick={fetchTemplates}><RefreshCw size={16} aria-hidden="true"/> Retry</button></div>
+        :filtered.length===0 ? <div className="et-state">
+          <Mail size={28} aria-hidden="true"/><strong>{search||onlyDefault?"No matching templates":"No templates yet"}</strong>
+          <p>{search||onlyDefault?"Try another search or clear the filter.":"Create your first reusable email template."}</p>
+          {search||onlyDefault?<button type="button" className="et-button" onClick={()=>{setSearch("");setOnlyDefault(false);}}>Clear search and filters</button>:canCreate&&<button type="button" className="et-button et-primary" onClick={openCreate}><Plus size={16} aria-hidden="true"/> New Template</button>}
+        </div>:<table className="et-table" aria-label="Email templates">
+          <colgroup><col style={{width:"34%"}}/><col style={{width:"41%"}}/><col style={{width:"16%"}}/><col style={{width:"9%"}}/></colgroup>
+          <thead><tr><th scope="col">Template name</th><th scope="col">Subject</th><th scope="col">Last modified</th><th scope="col" className="et-action-cell">Actions</th></tr></thead>
+          <tbody>{filtered.map(t=><tr key={t.email_template_id}>
+            <td className="et-name-cell"><div className="et-identity"><Mail size={19} aria-hidden="true"/><div><span className="et-name">{t.name}</span>{t.is_default&&<span className="et-default">Default template</span>}</div></div></td>
+            <td className="et-subject-cell"><span className="et-mobile-label">Subject</span>{t.subject||"—"}</td>
+            <td className="et-date-cell"><span className="et-mobile-label">Last modified</span>{formatTemplateDate(t.updated_at)}</td>
+            <td className="et-action-cell"><div className="et-row-actions">
+              {canEdit&&<button type="button" className="et-icon" aria-label={"Edit "+t.name} title={"Edit "+t.name} onClick={()=>openEdit(t)}><Edit2 size={16} aria-hidden="true"/></button>}
+              {canDelete&&<button type="button" className="et-icon et-danger" disabled={deleting!==null} aria-label={"Delete "+t.name} title={"Delete "+t.name} onClick={()=>deleteTemplate(t.email_template_id,t.name)}>{deleting===t.email_template_id?<span className="et-spinner" aria-hidden="true"/>:<Trash2 size={16} aria-hidden="true"/>}</button>}
+              {!canEdit&&!canDelete&&<span aria-hidden="true">—</span>}
+            </div></td>
+          </tr>)}</tbody>
+        </table>}
+      </div>
+      {!loading&&!loadError&&<p className="et-footer" role="status">Showing {filtered.length} of {templates.length} templates</p>}
 
       {formOpen&&<CreationSurface isOpen expanded title={editing?"Edit template":"New email template"} busy={saving} onClose={requestClose}
         headerActions={<p>Reusable content · saving does not send email</p>}
@@ -210,21 +200,7 @@ const EmailTemplates = () => {
         </form>
       </CreationSurface>}
 
-      {/* Variables help */}
-      <div className="mt-8 bg-slate-50 border border-slate-200 rounded-xl p-5">
-        <h4 className="text-xs font-bold text-slate-500 uppercase mb-3 flex items-center gap-2">
-          <Code2 size={14} /> Available Template Variables
-        </h4>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-slate-600">
-          {VARIABLES.map((v) => (
-            <span key={v.key} className="flex items-center gap-1.5">
-              <span className="font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">{v.key}</span>
-              <span>{v.label}</span>
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
+    </section>
   );
 };
 
