@@ -1,4 +1,5 @@
 import { writeTemplate } from "../lib/templateWrites.js";
+import { normalizeTemplateInput } from "../lib/templateLifecycle.js";
 import { prisma } from "../lib/prisma.js";
 import { prepareContactEmail } from "../lib/contact-email.js";
 import { sendMail, senderBlockedReason } from "../services/email.service.js";
@@ -51,9 +52,10 @@ export const sendContactEmail = async (req, res) => {
 /** GET /api/email-templates */
 export const listEmailTemplates = async (req, res) => {
   try {
-    const { search = "" } = req.query;
+    const { search = "", include_drafts } = req.query;
     const where = {
       tenant_fk: req.user.tenantFk,
+      ...(include_drafts==="1"?{}:{status:"READY"}),
       ...(search
         ? { OR: [{ name: { contains: search } }, { subject: { contains: search } }] }
         : {}),
@@ -68,6 +70,7 @@ export const listEmailTemplates = async (req, res) => {
         body_html: true,
         body_text: true,
         is_default: true,
+        status: true,
         created_at: true,
         updated_at: true,
       },
@@ -82,33 +85,12 @@ export const listEmailTemplates = async (req, res) => {
 /** POST /api/email-templates */
 export const createEmailTemplate = async (req, res) => {
   try {
-    const { name, subject, body_html, body_text, is_default } = req.body || {};
-
-    if (!name || !String(name).trim()) {
-      return res.status(400).json({ success: false, message: "Template name is required." });
-    }
-    if (!subject || !String(subject).trim()) {
-      return res.status(400).json({ success: false, message: "Subject is required." });
-    }
-    if (!body_html || !String(body_html).trim()) {
-      return res.status(400).json({ success: false, message: "Body is required." });
-    }
-
-    const tenantId = req.user.tenantFk;
-
-    const template = await writeTemplate(prisma, tenantId, {
-      data: {
-        name: String(name).trim(),
-        subject: String(subject).trim(),
-        body_html: String(body_html).trim(),
-        body_text: body_text ? String(body_text).trim() : null,
-        is_default: Boolean(is_default),
-      },
-    });
-
+    const data=normalizeTemplateInput(req.body||{});
+    const template=await writeTemplate(prisma,req.user.tenantFk,{data});
+    
     return res.status(201).json({ success: true, message: "Template created.", data: template });
   } catch (error) {
-    if(error.status===404)return res.status(404).json({success:false,message:error.message});
+    if(error.status&&error.status<500)return res.status(error.status).json({success:false,message:error.message});
     console.error("Create email template failed:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Server Error" });
   }
@@ -135,22 +117,13 @@ export const getEmailTemplate = async (req, res) => {
 export const updateEmailTemplate = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, subject, body_html, body_text, is_default } = req.body || {};
-
-    const updated = await writeTemplate(prisma, req.user.tenantFk, {
-      id,
-      data: {
-        ...(name !== undefined ? { name: String(name).trim() } : {}),
-        ...(subject !== undefined ? { subject: String(subject).trim() } : {}),
-        ...(body_html !== undefined ? { body_html: String(body_html).trim() } : {}),
-        ...(body_text !== undefined ? { body_text: body_text ? String(body_text).trim() : null } : {}),
-        ...(is_default !== undefined ? { is_default: Boolean(is_default) } : {}),
-      },
-    });
+    const data=normalizeTemplateInput(req.body||{});
+    const updated=await writeTemplate(prisma,req.user.tenantFk,{id,data});
 
     return res.status(200).json({ success: true, message: "Template updated.", data: updated });
   } catch (error) {
-    if(error.status===404||error.code==="P2025")return res.status(404).json({success:false,message:"Template not found."});
+    if(error.status&&error.status<500)return res.status(error.status).json({success:false,message:error.message});
+    if(error.code==="P2025")return res.status(404).json({success:false,message:"Template not found."});
     console.error("Update email template failed:", error.code || "write-error");
     return res.status(500).json({ success: false, message: "Server Error" });
   }

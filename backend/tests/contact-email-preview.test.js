@@ -53,3 +53,7 @@ test("unknown placeholders never resolve inherited object properties", async () 
   assert.equal(result.subject,"");
   assert.equal(result.html,"");
 });
+
+test("contact delivery rejects saved draft before rendering",async()=>{
+ await assert.rejects(prepareContactEmail({draft:{to,template_id:"draft"},user,findTemplate:async()=>({status:"DRAFT",subject:"Hello",body_html:"<p>Hi</p>"})}),error=>error.status===409);
+});

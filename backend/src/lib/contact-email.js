@@ -1,4 +1,5 @@
 import { isEmail } from "./onboarding.logic.js";
+import { assertDeliveryTemplate } from "./templateLifecycle.js";
 
 const SUBJECT_BYTES = 998;
 const MESSAGE_BYTES = 1024 * 1024;
@@ -62,7 +63,7 @@ export async function prepareContactEmail({ draft = {}, user, findTemplate }) {
   finalTo = (template_vars.to || finalTo).trim();
   if (!isEmail(finalTo)) throw invalid("A valid recipient email is required.");
   const template = await findTemplate({ where: { email_template_id: template_id, tenant_fk: user.tenantFk } });
-  if (!template) throw invalid("Email template not found.", 404);
+  assertDeliveryTemplate(template);
 
   const vars = {
     contact_firstname: template_vars.contact_firstname ?? "",

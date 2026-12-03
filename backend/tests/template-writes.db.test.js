@@ -22,6 +22,17 @@ test("real database serializes concurrent defaults and rolls back failed replace
   assert.equal((await prisma.email_template.findUnique({where:{email_template_id:other.email_template_id}})).is_default,true);
   await assert.rejects(writeTemplate(prisma,one,{id:other.email_template_id,data:{is_default:true}}),error=>error.status===404);
   assert.equal(await prisma.email_template.count({where:{tenant_fk:one,is_default:true}}),1);
+  const legacy=await prisma.email_template.create({data:{tenant_fk:one,name:"Legacy",subject:"Legacy subject",body_html:"<p>Legacy</p>"}});
+  assert.equal(legacy.status,"READY");
+  const draft=await writeTemplate(prisma,one,{data:{status:"DRAFT"}});
+  assert.equal(draft.status,"DRAFT");assert.equal(draft.body_html,"");
+  await assert.rejects(writeTemplate(prisma,one,{id:draft.email_template_id,data:{status:"READY"}}),error=>error.status===400);
+  await assert.rejects(writeTemplate(prisma,two,{id:draft.email_template_id,data:{status:"READY"}}),error=>error.status===404);
+  const ready=await writeTemplate(prisma,one,{id:draft.email_template_id,data:{status:"READY",subject:"Ready",body_html:"<p>Ready</p>",is_default:true}});
+  assert.equal(ready.is_default,true);
+  await assert.rejects(writeTemplate(prisma,one,{id:ready.email_template_id,data:{status:"DRAFT"}}),error=>error.status===400);
+  const demoted=await writeTemplate(prisma,one,{id:ready.email_template_id,data:{status:"DRAFT",is_default:false}});
+  assert.equal(demoted.status,"DRAFT");assert.equal(demoted.is_default,false);
  }finally{
   const ids=tenants.map(t=>t.tenant_id);
   await prisma.email_template.deleteMany({where:{tenant_fk:{in:ids}}});

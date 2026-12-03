@@ -142,6 +142,16 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
     assert.equal(template.status,201,JSON.stringify(template.body));
     assert.equal((await request(employee,"GET","/api/email-templates")).body.data.some(x=>x.email_template_id===template.body.data.email_template_id),true);
     assert.equal((await request(restricted,"POST","/api/emails/send",{to:"invalid"})).status,403);
+    assert.equal(template.body.data.status,"READY");
+    const savedDraft=await request(admin,"POST","/api/email-templates",{status:"DRAFT"});
+    assert.equal(savedDraft.status,201,JSON.stringify(savedDraft.body));assert.equal(savedDraft.body.data.status,"DRAFT");
+    const draftId=savedDraft.body.data.email_template_id;
+    assert.equal((await request(restricted,"POST","/api/email-templates",{status:"DRAFT"})).status,403);
+    assert.equal((await request(admin,"GET","/api/email-templates")).body.data.some(x=>x.email_template_id===draftId),false);
+    assert.equal((await request(admin,"GET","/api/email-templates?include_drafts=1")).body.data.some(x=>x.email_template_id===draftId),true);
+    assert.equal((await request(previewForeign,"GET","/api/email-templates/"+draftId)).status,404);
+    assert.equal((await request(admin,"PUT","/api/email-templates/"+draftId,{status:"READY"})).status,400);
+    assert.equal((await request(admin,"PUT","/api/email-templates/"+draftId,{is_default:true})).status,400);
     const draft={to:"customer@example.test",template_id:template.body.data.email_template_id,template_vars:{contact_firstname:"Alex"}};
     const preview=await request(employee,"POST","/api/emails/preview",draft);
     assert.equal(preview.status,200,JSON.stringify(preview.body));
@@ -194,6 +204,16 @@ test("contact release: authorization, atomic follow-ups, DNC, corrections and co
         assert.equal(oversized.status,413);
       }
       assert.equal(providerCalls.length,before);
+      for(const endpoint of ["/api/emails/preview","/api/emails/send"]){
+        const denied=await request(employee,"POST",endpoint,{...draft,template_id:draftId});
+        assert.equal(denied.status,409,JSON.stringify(denied.body));
+      }
+      const campaignPayload={subject:"Hello",body_html:"<p>Hello</p>",template_id:draftId,sender_email:admin.user_email,contact_ids:[ca.contact_id]};
+      for(const endpoint of ["/api/campaigns/emails/send","/api/campaigns/emails/test"]){
+        const denied=await request(admin,"POST",endpoint,campaignPayload);
+        assert.equal(denied.status,409,JSON.stringify(denied.body));
+      }
+      assert.equal(providerCalls.length,before,"Draft delivery must not reach provider");
     } finally {
       globalThis.fetch=originalFetch;
       for (const key of envKeys) {

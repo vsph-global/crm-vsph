@@ -239,6 +239,11 @@ model contact {
   @@map("contacts")
 }
 
+enum EmailTemplateStatus {
+  READY
+  DRAFT
+}
+
 model email_template {
   email_template_id String @id @default(uuid())
   tenant_fk String
@@ -248,6 +253,7 @@ model email_template {
   body_html String @db.Text
   body_text String? @db.Text
   is_default Boolean @default(false)
+  status EmailTemplateStatus @default(READY)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 

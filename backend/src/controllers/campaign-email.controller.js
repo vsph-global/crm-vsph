@@ -4,6 +4,7 @@ import { getTenantFilter } from "../middleware/auth.middleware.js";
 import { isEmail } from "../lib/onboarding.logic.js";
 import { isOrgAdmin } from "../lib/roles.js";
 import { renderEmail } from "../lib/email-render.js";
+import { findDeliveryTemplate } from "../lib/templateLifecycle.js";
 import { sendMailBatchOrPerRecipient, sendMailSingle, senderBlockedReason } from "../services/email.service.js";
 
 const MAX_RECIPIENTS = 2000;
@@ -248,12 +249,7 @@ export const sendCampaignEmail = async (req, res) => {
       return res.status(400).json({ success: false, message: blocked });
     }
 
-    const template = template_id
-      ? await prisma.email_template.findFirst({
-          where: { email_template_id: template_id, tenant_fk: tenantId },
-          select: { email_template_id: true, name: true },
-        })
-      : null;
+    const template=await findDeliveryTemplate(query=>prisma.email_template.findFirst(query),tenantId,template_id);
 
     const seen = new Set();
     const recipients = [];
@@ -396,7 +392,7 @@ export const sendCampaignEmail = async (req, res) => {
 /** POST /api/campaigns/emails/test — send a one-off test to the logged-in user. */
 export const sendCampaignEmailTest = async (req, res) => {
   try {
-    const { subject, body_html, body_text, sender_email, attachments } = req.body || {};
+    const { subject, body_html, body_text, sender_email, attachments, template_id } = req.body || {};
 
     if (!String(subject || "").trim()) {
       return res.status(400).json({ success: false, message: "A subject is required." });
@@ -429,6 +425,7 @@ export const sendCampaignEmailTest = async (req, res) => {
       return res.status(400).json({ success: false, message: blocked });
     }
 
+    await findDeliveryTemplate(query=>prisma.email_template.findFirst(query),req.user.role==="SUPER_ADMIN"?sender.tenant_fk:req.user.tenantFk,template_id);
     const rendered = renderEmail({
       subject,
       bodyHtml: body_html,
