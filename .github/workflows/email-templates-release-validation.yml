@@ -148,5 +148,5 @@ jobs:
           printf "%s\n" "INSERT INTO tenants (tenant_id,tenant_name,tenant_code,tenant_updated_at) VALUES ('draft-upgrade-tenant','Synthetic upgrade','DRAFTUPGRADE',CURRENT_TIMESTAMP(3));" "INSERT INTO email_templates (email_template_id,tenant_fk,name,subject,body_html,is_default,updated_at) VALUES ('legacy-template','draft-upgrade-tenant','Legacy','Existing subject','<p>Existing HTML</p>',1,CURRENT_TIMESTAMP(3));" | npx prisma db execute --stdin
           npx prisma migrate deploy
           npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
-          result="$(docker exec ${{ job.services.mysql.id }} mysql -uroot -pisolated-test-root -N -B crm_draft_upgrade_test -e "SELECT CONCAT(status,'|',is_default,'|',name,'|',subject,'|',body_html) FROM email_templates WHERE email_template_id='legacy-template'")"
-          test "$result" = 'READY|1|Legacy|Existing subject|<p>Existing HTML</p>'
+          result="$(docker exec ${{ job.services.mysql.id }} mysql -uroot -pisolated-test-root -N -B crm_draft_upgrade_test -e "SELECT CONCAT(status,'|',category,'|',is_default,'|',name,'|',subject,'|',body_html) FROM email_templates WHERE email_template_id='legacy-template'")"
+          test "$result" = 'READY|UNCATEGORIZED|1|Legacy|Existing subject|<p>Existing HTML</p>'

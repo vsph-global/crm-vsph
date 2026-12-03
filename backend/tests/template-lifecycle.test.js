@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeTemplateInput,resolveTemplateWrite,findDeliveryTemplate} from "../src/lib/templateLifecycle.js";
+import {normalizeTemplateInput,resolveTemplateWrite,findDeliveryTemplate,duplicateTemplateData} from "../src/lib/templateLifecycle.js";
 test("draft input preserves authored HTML, ready validation and status are strict",()=>{
  assert.deepEqual(normalizeTemplateInput({status:"DRAFT",body_html:"  <p>Hi</p>  "}),{body_html:"  <p>Hi</p>  ",status:"DRAFT"});
  assert.throws(()=>normalizeTemplateInput({status:"unknown"}),/Invalid template status/);
@@ -14,4 +14,13 @@ test("campaign send and test eligibility uses tenant-scoped lookup, rejects draf
  await assert.rejects(findDeliveryTemplate(async()=>null,"tenant-a","foreign"),error=>error.status===404);
  assert.equal(await findDeliveryTemplate(()=>assert.fail("lookup"),"tenant-a",undefined),null);
  assert.equal((await findDeliveryTemplate(async()=>({status:"READY",name:"Ready"}),"tenant-a","ready")).name,"Ready");
+});
+
+test("category and duplication preserve source without carrying identity or delivery flags",()=>{
+ assert.throws(()=>normalizeTemplateInput({category:"bad"}),/Invalid template category/);
+ assert.equal(normalizeTemplateInput({category:"FINANCE"}).category,"FINANCE");
+ const source={email_template_id:"id",tenant_fk:"tenant",name:"N",subject:"S",body_html:"  <p>{{contact_name}}</p>\n",body_text:" Text\n",status:"READY",category:"FINANCE",is_default:true};
+ assert.deepEqual(duplicateTemplateData(source),{name:"N (copy)",subject:"S",body_html:source.body_html,body_text:source.body_text,category:"FINANCE",status:"DRAFT",is_default:false});
+ assert.equal([...duplicateTemplateData({...source,name:"界".repeat(191)}).name].length,191);
+ assert.throws(()=>duplicateTemplateData(null),e=>e.status===404);
 });

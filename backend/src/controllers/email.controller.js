@@ -1,5 +1,5 @@
-import { writeTemplate } from "../lib/templateWrites.js";
-import { normalizeTemplateInput } from "../lib/templateLifecycle.js";
+import { writeTemplate, duplicateTemplate } from "../lib/templateWrites.js";
+import { normalizeTemplateInput, TEMPLATE_CATEGORIES } from "../lib/templateLifecycle.js";
 import { prisma } from "../lib/prisma.js";
 import { prepareContactEmail } from "../lib/contact-email.js";
 import { sendMail, senderBlockedReason } from "../services/email.service.js";
@@ -52,10 +52,12 @@ export const sendContactEmail = async (req, res) => {
 /** GET /api/email-templates */
 export const listEmailTemplates = async (req, res) => {
   try {
-    const { search = "", include_drafts } = req.query;
+    const { search = "", include_drafts, category } = req.query;
+    if(category!==undefined&&!TEMPLATE_CATEGORIES.includes(category))return res.status(400).json({success:false,message:"Invalid template category."});
     const where = {
       tenant_fk: req.user.tenantFk,
       ...(include_drafts==="1"?{}:{status:"READY"}),
+      ...(category===undefined?{}:{category}),
       ...(search
         ? { OR: [{ name: { contains: search } }, { subject: { contains: search } }] }
         : {}),
@@ -71,6 +73,7 @@ export const listEmailTemplates = async (req, res) => {
         body_text: true,
         is_default: true,
         status: true,
+        category: true,
         created_at: true,
         updated_at: true,
       },
@@ -145,4 +148,16 @@ export const deleteEmailTemplate = async (req, res) => {
     console.error("Delete email template failed:", error);
     return res.status(500).json({ success: false, message: "Server Error" });
   }
+};
+
+/** POST /api/email-templates/:id/duplicate — stored snapshot, fresh non-default draft. */
+export const duplicateEmailTemplate=async(req,res)=>{
+ try{
+  const copy=await duplicateTemplate(prisma,req.user.tenantFk,req.params.id);
+  return res.status(201).json({success:true,message:"Template duplicated as draft.",data:copy});
+ }catch(error){
+  if(error.status&&error.status<500)return res.status(error.status).json({success:false,message:error.message});
+  console.error("Duplicate email template failed:",error.code||"write-error");
+  return res.status(500).json({success:false,message:"Server Error"});
+ }
 };

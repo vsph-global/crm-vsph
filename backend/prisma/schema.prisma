@@ -244,6 +244,17 @@ enum EmailTemplateStatus {
   DRAFT
 }
 
+enum EmailTemplateCategory {
+  UNCATEGORIZED
+  ONBOARDING
+  SALES_OUTREACH
+  CLIENT_RELATIONS
+  FINANCE
+  OPERATIONS
+  MARKETING
+  ACCOUNT_SECURITY
+}
+
 model email_template {
   email_template_id String @id @default(uuid())
   tenant_fk String
@@ -254,6 +265,7 @@ model email_template {
   body_text String? @db.Text
   is_default Boolean @default(false)
   status EmailTemplateStatus @default(READY)
+  category EmailTemplateCategory @default(UNCATEGORIZED)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 

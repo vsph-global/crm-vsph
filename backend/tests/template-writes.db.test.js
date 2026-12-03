@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {prisma} from "../src/lib/prisma.js";
-import {writeTemplate} from "../src/lib/templateWrites.js";
+import {writeTemplate,duplicateTemplate} from "../src/lib/templateWrites.js";
 const enabled=process.env.RUN_DB_TESTS==="1";
 test("real database serializes concurrent defaults and rolls back failed replacement",{skip:!enabled},async()=>{
  const stamp=Date.now().toString(36);
@@ -33,6 +33,11 @@ test("real database serializes concurrent defaults and rolls back failed replace
   await assert.rejects(writeTemplate(prisma,one,{id:ready.email_template_id,data:{status:"DRAFT"}}),error=>error.status===400);
   const demoted=await writeTemplate(prisma,one,{id:ready.email_template_id,data:{status:"DRAFT",is_default:false}});
   assert.equal(demoted.status,"DRAFT");assert.equal(demoted.is_default,false);
+  assert.equal(legacy.category,"UNCATEGORIZED");
+  await writeTemplate(prisma,one,{id:legacy.email_template_id,data:{category:"FINANCE"}});
+  const copy=await duplicateTemplate(prisma,one,legacy.email_template_id);
+  assert.notEqual(copy.email_template_id,legacy.email_template_id);assert.equal(copy.category,"FINANCE");assert.equal(copy.status,"DRAFT");assert.equal(copy.is_default,false);
+  await assert.rejects(duplicateTemplate(prisma,two,legacy.email_template_id),e=>e.status===404);
  }finally{
   const ids=tenants.map(t=>t.tenant_id);
   await prisma.email_template.deleteMany({where:{tenant_fk:{in:ids}}});

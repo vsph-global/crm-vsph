@@ -1,4 +1,4 @@
-import {resolveTemplateWrite} from "./templateLifecycle.js";
+import {resolveTemplateWrite,duplicateTemplateData} from "./templateLifecycle.js";
 
 // Serialize default changes for the tenant even when it has no default yet.
 // A failed create/update rolls back clearing the old default.
@@ -19,4 +19,14 @@ export function writeTemplate(db,tenantFk,{id,data}){
       ?tx.email_template.update({where:{email_template_id:id,tenant_fk:tenantFk},data})
       :tx.email_template.create({data:{...data,tenant_fk:tenantFk}});
   });
+}
+
+export function duplicateTemplate(db,tenantFk,id){
+ return db.$transaction(async tx=>{
+  const rows=await tx.$queryRaw`SELECT tenant_id FROM tenants WHERE tenant_id = ${tenantFk} FOR UPDATE`;
+  if(!rows.length)throw Object.assign(new Error("Organization not found."),{status:404});
+  const source=await tx.email_template.findFirst({where:{email_template_id:id,tenant_fk:tenantFk}});
+  const data=resolveTemplateWrite(duplicateTemplateData(source));
+  return tx.email_template.create({data:{...data,tenant_fk:tenantFk}});
+ });
 }
