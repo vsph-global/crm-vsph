@@ -37,7 +37,7 @@ jobs:
         if: always()
       - name: Scoped Email Templates lint
         if: always()
-        run: npx eslint --max-warnings 0 src/pages/EmailTemplates.jsx src/components/template src/dev/EmailTemplatesPreview.jsx src/dev/emailTemplatesPreviewFixtures.js src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
+        run: npx eslint --max-warnings 0 src/pages/EmailTemplates.jsx src/components/template src/components/CampaignEmailComposer.jsx src/dev/EmailTemplatesPreview.jsx src/dev/emailTemplatesPreviewFixtures.js src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
       - name: Full repository lint regression gate
         if: always()
         run: |
@@ -134,3 +134,19 @@ jobs:
       - name: Full backend regression
         if: always() && steps.contact_migrations.outcome == 'success'
         run: npm test
+      - name: Verify populated database upgrade from pre-draft revision
+        if: steps.contact_migrations.outcome == 'success'
+        run: |
+          old="$(mktemp -d)"
+          git worktree add --detach "$old" 8a482fcdc555c26c161cd4d5082b39f089040ef6
+          trap 'git worktree remove --force "$old"' EXIT
+          ln -s "$PWD/node_modules" "$old/backend/node_modules"
+          docker exec ${{ job.services.mysql.id }} mysql -uroot -pisolated-test-root -e "CREATE DATABASE crm_draft_upgrade_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON crm_draft_upgrade_test.* TO 'crm_test'@'%';"
+          export DATABASE_NAME=crm_draft_upgrade_test
+          export DATABASE_URL=mysql://crm_test:isolated-test-password@127.0.0.1:3306/crm_draft_upgrade_test
+          (cd "$old/backend"; npm run db:bootstrap:local -- --database crm_draft_upgrade_test --confirm-empty)
+          printf "%s\n" "INSERT INTO tenants (tenant_id,tenant_name,tenant_code,tenant_updated_at) VALUES ('draft-upgrade-tenant','Synthetic upgrade','DRAFTUPGRADE',CURRENT_TIMESTAMP(3));" "INSERT INTO email_templates (email_template_id,tenant_fk,name,subject,body_html,is_default,updated_at) VALUES ('legacy-template','draft-upgrade-tenant','Legacy','Existing subject','<p>Existing HTML</p>',1,CURRENT_TIMESTAMP(3));" | npx prisma db execute --stdin
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          result="$(docker exec ${{ job.services.mysql.id }} mysql -uroot -pisolated-test-root -N -B crm_draft_upgrade_test -e "SELECT CONCAT(status,'|',is_default,'|',name,'|',subject,'|',body_html) FROM email_templates WHERE email_template_id='legacy-template'")"
+          test "$result" = 'READY|1|Legacy|Existing subject|<p>Existing HTML</p>'
