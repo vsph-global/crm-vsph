@@ -91,12 +91,14 @@ test("studio fills viewport and inserts variables into all three fields, with li
  await dialog.getByLabel("Template name *",{exact:true}).fill("Studio example");
  await subject.fill("Hello NAME!");await subject.evaluate(el=>el.setSelectionRange(6,10));
  await dialog.getByRole("searchbox",{name:"Find a variable"}).fill("contact_name");
- await dialog.getByRole("button",{name:/^Contact Full Name/}).click();await expect(subject).toHaveValue("Hello {{contact_name}}!");await expect(subject).toBeFocused();
+ await expect(dialog.getByRole("button",{name:"Copy Contact Full Name",exact:true})).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"Insert Contact Full Name",exact:true})).toHaveCount(1);
+ await dialog.getByRole("button",{name:"Insert Contact Full Name",exact:true}).click();await expect(subject).toHaveValue("Hello {{contact_name}}!");await expect(subject).toBeFocused();
  await html.fill("<p>Hi NAME</p>");await html.evaluate(el=>el.setSelectionRange(6,10));
- await dialog.getByRole("button",{name:/^Contact Full Name/}).click();await expect(html).toHaveValue("<p>Hi {{contact_name}}</p>");
+ await dialog.getByRole("button",{name:"Insert Contact Full Name",exact:true}).click();await expect(html).toHaveValue("<p>Hi {{contact_name}}</p>");
  await plain.fill("From ");await plain.evaluate(el=>el.setSelectionRange(5,5));
  await dialog.getByRole("searchbox",{name:"Find a variable"}).fill("employee_name");
- await dialog.getByRole("button",{name:/^Your Name/}).click();await expect(plain).toHaveValue("From {{employee_name}}");
+ await dialog.getByRole("button",{name:"Insert Your Name (sender)",exact:true}).click();await expect(plain).toHaveValue("From {{employee_name}}");
  await dialog.getByRole("button",{name:"Live preview",exact:true}).click();
  const preview=dialog.getByRole("region",{name:"Draft recipient preview"});await expect(preview.frameLocator("iframe").getByText("Hi Alex Morgan",{exact:true})).toBeVisible();
  await html.fill("<h1>Latest unsaved edit</h1>");await expect(preview.frameLocator("iframe").getByRole("heading",{name:"Latest unsaved edit"})).toBeVisible();
@@ -109,9 +111,21 @@ test("studio variable search, explicit insertion target and mobile dirty guard",
  await page.setViewportSize({width:360,height:800});await page.emulateMedia({reducedMotion:"reduce"});await page.goto(url);
  await page.getByRole("button",{name:"New Template",exact:true}).click();const dialog=page.getByRole("dialog",{name:"New email template"});
  const search=dialog.getByRole("searchbox",{name:"Find a variable"});await search.fill("does-not-exist");await expect(dialog.getByText("No matching variables.")).toBeVisible();
- await search.fill("company_name");await dialog.getByLabel("Insert variable into").selectOption("subject");await dialog.getByRole("button",{name:/^Company Name/}).click();await expect(dialog.getByLabel("Subject *",{exact:true})).toHaveValue("{{company_name}}");
+ await search.fill("company_name");await dialog.getByLabel("Insert variable into").selectOption("subject");await dialog.getByRole("button",{name:"Insert Company Name",exact:true}).click();await expect(dialog.getByLabel("Subject *",{exact:true})).toHaveValue("{{company_name}}");
  expect(await dialog.locator(".creation-body").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  await dialog.getByRole("button",{name:"Preview draft"}).click();await dialog.getByRole("button",{name:"Create template"}).click();await expect(dialog.getByLabel("Template name *",{exact:true})).toBeFocused();
  page.once("dialog",p=>p.dismiss());await dialog.getByRole("button",{name:"Cancel",exact:true}).click();await expect(dialog.getByLabel("Subject *",{exact:true})).toHaveValue("{{company_name}}");
  page.once("dialog",p=>p.accept());await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+});
+
+test("studio copy action does not insert or dirty the template",async({page,context})=>{
+ await context.grantPermissions(["clipboard-read","clipboard-write"]);
+ await page.goto(url);await page.getByRole("button",{name:"New Template",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"New email template"});
+ await dialog.getByRole("button",{name:"Copy Contact Full Name",exact:true}).click();
+ await expect(dialog.getByRole("button",{name:"Copy Contact Full Name",exact:true})).toHaveAttribute("title","Copied");
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe("{{contact_name}}");
+ await expect(dialog.getByLabel("Email body (HTML) *",{exact:true})).toHaveValue("");
+ await expect(dialog.getByText("No unsaved changes",{exact:true})).toBeVisible();
+ await dialog.getByRole("button",{name:"Cancel",exact:true}).click();await expect(dialog).toHaveCount(0);
 });

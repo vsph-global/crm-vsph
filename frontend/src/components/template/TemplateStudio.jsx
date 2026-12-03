@@ -12,9 +12,10 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
  const [form,setForm]=useState(()=>templateDraft(record));
  const [errors,setErrors]=useState({}),[saveError,setSaveError]=useState(""),[saving,setSaving]=useState(false);
  const [mode,setMode]=useState("source"),[target,setTarget]=useState("body_html");
- const initial=useRef(JSON.stringify(templateDraft(record))),lock=useRef(false);
+ const [initial]=useState(()=>JSON.stringify(templateDraft(record)));
+ const lock=useRef(false);
  const formRef=useRef(null),selection=useRef({}),lastField=useRef("name");
- const dirty=JSON.stringify(form)!==initial.current;
+ const dirty=JSON.stringify(form)!==initial;
  const shouldBlock=useCallback(({currentLocation,nextLocation})=>(dirty||saving)&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search||currentLocation.hash!==nextLocation.hash),[dirty,saving]);
  const blocker=useBlocker(shouldBlock);
  useEffect(()=>{
@@ -33,7 +34,15 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
   onClose();
  };
  const change=(key,value)=>{setForm(prev=>({...prev,[key]:value}));setErrors(prev=>({...prev,[key]:undefined}));};
- const remember=(key,node)=>{if(key!=="name"){selection.current[key]=[node.selectionStart,node.selectionEnd];setTarget(key);}lastField.current=key;};
+ const handleFieldFocus=event=>{
+  const node=event.currentTarget,key=node.name;
+  if(key!=="name"){selection.current[key]=[node.selectionStart,node.selectionEnd];setTarget(key);}
+  lastField.current=key;
+ };
+ const handleFieldSelect=event=>{
+  const node=event.currentTarget,key=node.name;
+  if(key!=="name")selection.current[key]=[node.selectionStart,node.selectionEnd];
+ };
  const nodeFor=key=>formRef.current?.elements.namedItem(key);
  const focusField=key=>requestAnimationFrame(()=>{nodeFor(key)?.focus();});
  const insert=token=>{
@@ -45,7 +54,7 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
   change(target,insertTemplateVariable(value,token,start,end));
   requestAnimationFrame(()=>{node?.focus();node?.setSelectionRange(start+token.length,start+token.length);if(node)selection.current[target]=[node.selectionStart,node.selectionEnd];});
  };
- const field=key=>({id:"template-"+key,name:key,value:form[key],onChange:e=>change(key,e.target.value),onFocus:e=>remember(key,e.currentTarget),onSelect:e=>{if(key!=="name")selection.current[key]=[e.currentTarget.selectionStart,e.currentTarget.selectionEnd];},"aria-invalid":Boolean(errors[key]),"aria-describedby":errors[key]?"template-error-"+key:undefined});
+ const field=key=>({id:"template-"+key,name:key,value:form[key],onChange:e=>change(key,e.target.value),"aria-invalid":Boolean(errors[key]),"aria-describedby":errors[key]?"template-error-"+key:undefined});
  const error=key=>errors[key]?<p role="alert" id={"template-error-"+key}>{errors[key]}</p>:null;
  const switchMode=next=>{setMode(next);if(next==="source"&&mode==="preview")focusField(lastField.current);};
  const save=async event=>{
@@ -57,7 +66,6 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
   try{
    const res=record?await api.put("/api/email-templates/"+record.email_template_id,form):await api.post("/api/email-templates",form);
    if(!res.success)throw Error(res.message||"Failed to save template.");
-   initial.current=JSON.stringify(form);
    toast.success(record?"Template updated.":"Template created.");onSaved();
   }catch(err){setSaveError(err.message||"Failed to save template.");}
   finally{lock.current=false;setSaving(false);}
@@ -79,11 +87,11 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
     <fieldset disabled={saving||!canWrite} inert={saving||undefined} className="et-studio-fields">
      <div className="et-studio-main">
       <h3>Template details</h3>
-      <div className="creation-field"><label htmlFor="template-name">Template name *</label><input {...field("name")} data-creation-initial-focus="" aria-required="true" placeholder="e.g. Welcome New Client"/>{error("name")}</div>
-      <div className="creation-field"><label htmlFor="template-subject">Subject *</label><input {...field("subject")} aria-required="true" placeholder="Email subject"/>{error("subject")}</div>
+      <div className="creation-field"><label htmlFor="template-name">Template name *</label><input {...field("name")} onFocus={handleFieldFocus} onSelect={handleFieldSelect} data-creation-initial-focus="" aria-required="true" placeholder="e.g. Welcome New Client"/>{error("name")}</div>
+      <div className="creation-field"><label htmlFor="template-subject">Subject *</label><input {...field("subject")} onFocus={handleFieldFocus} onSelect={handleFieldSelect} aria-required="true" placeholder="Email subject"/>{error("subject")}</div>
       <h3>Message content</h3>
-      <div className="creation-field"><label htmlFor="template-body_html">Email body (HTML) *</label><textarea {...field("body_html")} aria-required="true" rows={12} className="font-mono" spellCheck={false} placeholder="Enter HTML source"/>{error("body_html")}</div>
-      <div className="creation-field"><label htmlFor="template-body_text">Plain text body (optional)</label><textarea {...field("body_text")} rows={5} placeholder="Plain text fallback for email clients"/></div>
+      <div className="creation-field"><label htmlFor="template-body_html">Email body (HTML) *</label><textarea {...field("body_html")} onFocus={handleFieldFocus} onSelect={handleFieldSelect} aria-required="true" rows={12} className="font-mono" spellCheck={false} placeholder="Enter HTML source"/>{error("body_html")}</div>
+      <div className="creation-field"><label htmlFor="template-body_text">Plain text body (optional)</label><textarea {...field("body_text")} onFocus={handleFieldFocus} onSelect={handleFieldSelect} rows={5} placeholder="Plain text fallback for email clients"/></div>
       <label className="template-default"><input type="checkbox" checked={form.is_default} onChange={e=>change("is_default",e.target.checked)}/> Set as default template</label>
      </div>
      <aside className="et-studio-variables"><TemplateVariables target={target} onTargetChange={setTarget} onInsert={insert}/></aside>

@@ -1698,7 +1698,7 @@ test("template editor preserves HTML text and default flag through failed save a
   const html=dialog.getByLabel("Email body (HTML) *",{exact:true});
   await html.fill("<p>Hello </p>");
   await html.evaluate(node=>node.setSelectionRange(9,9));
-  await dialog.getByRole("button",{name:/Contact Full Name/}).click();
+  await dialog.getByRole("button",{name:"Insert Contact Full Name",exact:true}).click();
   await expect(html).toHaveValue("<p>Hello {{contact_name}}</p>");
   await dialog.getByLabel("Plain text body (optional)",{exact:true}).fill("Plain fallback");
   await dialog.getByLabel("Set as default template").check();

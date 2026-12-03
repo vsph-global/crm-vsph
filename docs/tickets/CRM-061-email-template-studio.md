@@ -31,8 +31,8 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: NOT RUN locally (connector-only); fresh branch CI pending.
-- Acceptance evidence: Scoped full-screen source studio, grouped searchable shared variables, selection-aware insertion into three fields, optional debounced live split view and full preview, dirty close/reload/navigation protection, save lock, failure visibility, existing API and validation unchanged; browser/unit regression tests authored. Fresh CI and visual review pending.
+- Checks: CI [47079037625](https://github.com/ThunderKhan/crm-vsph/actions/runs/47079037625) at 2d37a99: backend, focused/full frontend unit tests, build, fixture exclusion, contact lint and new email browser suite PASS; scoped/full lint FAIL (9 react-hooks/refs findings in TemplateStudio), legacy contact browser FAIL (87 passed, 1 ambiguous Insert/Copy locator). Remediation: immutable state baseline, event-only refs via direct JSX handlers, distinct accessible action names, precise insertion locators retaining content/persistence assertions, new clipboard-only regression. Fresh CI pending; local runtime NOT RUN.
+- Acceptance evidence: Scoped full-screen source studio, grouped searchable shared variables, selection-aware insertion into three fields, optional debounced live split view and full preview, dirty close/reload/navigation protection, save lock, failure visibility, existing API and validation unchanged; browser/unit regression tests authored. Initial CI identified lint and legacy locator regressions; fix authored, fresh CI and visual review pending.
 - Independent review: Pending
 - Integration: Pending
 

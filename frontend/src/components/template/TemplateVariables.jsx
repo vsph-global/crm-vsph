@@ -26,7 +26,7 @@ export default function TemplateVariables({target,onTargetChange,onInsert}){
   {groups.length===0&&<p role="status">No matching variables.</p>}
   {groups.map(group=><div key={group.name} className="et-variable-group"><h3>{group.name}</h3>{group.items.map(([key,label])=>{
    const token="{{"+key+"}}";
-   return <div className="et-variable-row" key={key}>{onInsert?<button type="button" className="et-variable-insert" onClick={()=>onInsert(token)}><span><span>{label}</span><code>{token}</code></span><Plus size={15} aria-hidden="true"/></button>:<div><span>{label}</span><code>{token}</code></div>}<button type="button" className="et-icon" aria-label={"Copy "+label} title={copied===token?"Copied":"Copy "+label} onClick={()=>copy(token)}>{copied===token?<Check size={16} aria-hidden="true"/>:<Copy size={16} aria-hidden="true"/>}</button></div>;
+   return <div className="et-variable-row" key={key}>{onInsert?<button type="button" className="et-variable-insert" aria-label={"Insert "+label} onClick={()=>onInsert(token)}><span><span>{label}</span><code>{token}</code></span><Plus size={15} aria-hidden="true"/></button>:<div><span>{label}</span><code>{token}</code></div>}<button type="button" className="et-icon" aria-label={"Copy "+label} title={copied===token?"Copied":"Copy "+label} onClick={()=>copy(token)}>{copied===token?<Check size={16} aria-hidden="true"/>:<Copy size={16} aria-hidden="true"/>}</button></div>;
   })}</div>)}
   <span className="sr-only" role="status">{copied?"Variable copied.":""}</span>
  </section>;
