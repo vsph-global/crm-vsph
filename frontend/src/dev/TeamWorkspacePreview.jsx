@@ -29,6 +29,10 @@ if (options.get('long') === '1' && employees.length) {
   employees.push(long);
 }
 let failFirst = options.get('error') === '1';
+let failWrite = options.get('failWrite') === '1';
+let failResend = options.get('failResend') === '1';
+const warnResend = options.get('warnResend') === '1';
+const slow = options.get('slow') === '1';
 let sequence = 0;
 configurePreviewIdentity({vsph_user_id:actorId,vsph_user_name:'Team preview administrator',vsph_user_role:role==='EMPLOYEE'?'DATA':'ADMIN',vsph_user_owner:String(role==='ORG_SUPER_ADMIN'),vsph_org_role:role});
 configurePreviewApi(async (method, endpoint, data) => {
@@ -49,18 +53,24 @@ configurePreviewApi(async (method, endpoint, data) => {
   const match = /^\/api\/organization\/employees\/([^/]+)(\/resend-invite)?$/.exec(endpoint);
   const target = match && employees.find(e => e.user_id === match[1]);
   if (target && mayManageEmployee(role,target) && target.user_id !== actorId) {
-    if (method === 'POST' && match[2] && target.pendingInvitation) return {success:true,data:{}};
+    if (method === 'POST' && match[2] && target.pendingInvitation) {
+      if (slow) await new Promise(resolve=>setTimeout(resolve,500));
+      if (failResend) {failResend=false;throw Error('Synthetic resend failure');}
+      return {success:true,data:{},warnings:warnResend?['Synthetic email delivery failure']:[]};
+    }
     if (method === 'PATCH' && !match[2]) {
       if (data.user_role && !inviteRoles(role).includes(data.user_role)) throw Error('Role not permitted');
-      if (data.user_role !== undefined) target.user_role = data.user_role;
-      if (data.user_status !== undefined) { target.user_status = data.user_status; target.pendingInvitation = null; }
+      if (slow) await new Promise(resolve=>setTimeout(resolve,500));
+      if (failWrite) {failWrite=false;throw Error('Synthetic membership write failure');}
+      if (data.user_role !== undefined && data.user_role !== target.user_role) {target.user_role = data.user_role;target.pendingInvitation=null;}
+      if (data.user_status !== undefined) { target.user_status = data.user_status; if(data.user_status===false)target.pendingInvitation = null; }
       if (data.modules !== undefined) { target.modules = data.modules; target.moduleActions = data.permissions; }
       return {success:true,data:structuredClone(target)};
     }
   }
   throw Error('Unsupported synthetic Team operation');
 });
-function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['?long=1','Long content'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
+function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['?long=1','Long content'],['?failWrite=1','Write failure'],['?warnResend=1','Delivery warning'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
 function Outside(){return <section><h1>Outside the Team preview</h1><Link to="/v2/team">Return to Team</Link></section>}
 export default function TeamWorkspacePreview(){
   const [router] = useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={options.get('clean')==='1'?null:<Banner/>} onPreviewExit={()=>window.location.assign('/')}/><Toaster position="top-right"/></>,children:[{path:'/v2/team',element:<OrgGuard><Team/></OrgGuard>},{path:'*',element:<Outside/>}]}],{initialEntries:['/v2/team']}));

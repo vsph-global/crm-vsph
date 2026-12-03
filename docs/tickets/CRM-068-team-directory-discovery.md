@@ -1,6 +1,6 @@
 # CRM-068 — Searchable member directory and responsive tables
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Team workspace redesign](../team-workspace-redesign.md)
 - Blocked by: CRM-067
 - Owner/session: Team directory implementation session
@@ -33,12 +33,12 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 ## Evidence and review
 - Baseline: 62e2db9cb25923108098aa515b285d529dd728bb
 - Dependency: CRM-067 corrective CI 47153734520 SUCCESS; maintainer authorized next ticket.
-- Checks: NOT RUN at submission; local execution unavailable. Added pure helper tests, browser assertions and existing CI integration. Responsive breakpoint provisional: 992px container width, from prior 960px table floor plus 32px buffer. Actual browser measurement/AX and screenshot inspection pending.
+- Checks: [CI 47157458378](https://github.com/ThunderKhan/crm-vsph/actions/runs/47157458378) at 0d3ad02 completed SUCCESS. Includes search/filter helper and browser regressions, container reflow across test widths, accessibility-tree assertions, build, lint and backend gates. Human screenshot inspection and independent review pending.
 - Skills: external table-fixes and fixes reference, better-layout, better-accessibility, better-motion; no external scripts installed.
 - Acceptance evidence: Pending
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Inspect fresh CI and verify responsive screenshots and accessibility; resolve any failures before advancing.
+- Next authorized action: Maintainer authorized CRM-069 after successful CI; retain visual/independent review for integrated acceptance.
 - Updated: 2026-12-03

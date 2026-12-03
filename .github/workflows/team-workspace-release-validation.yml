@@ -28,7 +28,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: node --test tests/team-workspace.test.mjs tests/team-creation.test.mjs tests/team-directory.test.mjs
+      - run: node --test tests/team-workspace.test.mjs tests/team-creation.test.mjs tests/team-directory.test.mjs tests/member-lifecycle.test.mjs
       - run: npm run test:creation-release
       - run: npm run build
       - name: Production fixture exclusion
@@ -37,7 +37,7 @@ jobs:
         if: always()
       - name: Scoped Team lint
         if: always()
-        run: npx eslint --max-warnings 0 src/pages/Team.jsx src/components/team/memberDirectory.js src/dev/TeamWorkspacePreview.jsx src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
+        run: npx eslint --max-warnings 0 src/pages/Team.jsx src/components/team/memberDirectory.js src/components/team/memberLifecycle.js src/components/team/MemberActions.jsx src/components/team/MemberLifecycleDialog.jsx src/dev/TeamWorkspacePreview.jsx src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
       - name: Full repository lint regression gate
         if: always()
         run: |

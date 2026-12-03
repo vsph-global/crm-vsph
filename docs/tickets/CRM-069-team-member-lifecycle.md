@@ -1,10 +1,10 @@
 # CRM-069 — Permission-aware employee lifecycle management
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Team workspace redesign](../team-workspace-redesign.md)
 - Blocked by: CRM-068
-- Owner/session: Unassigned
-- Branch/base revision: feat/team-workspace-redesign / c1ba89e410441495523825d1004b58c6cd645aa7
+- Owner/session: Team lifecycle implementation session
+- Branch/base revision: feat/team-workspace-redesign / 0d3ad023208be5df82091e01169bebfb086db55f
 - Risk: High
 
 ## Objective
@@ -21,20 +21,26 @@ Role editor, contextual menu, confirmation naming target, resend, activation/dea
 No unrelated routes, API/schema changes, live email, production data or deployment. 
 
 ## Acceptance criteria
-- [ ] User-facing behavior described in scope is demonstrated.
-- [ ] Existing authorization and data contracts preserved; negative and failure cases covered.
-- [ ] Applicable regression, accessibility and responsive checks recorded.
+- [ ] Role labels read-only until an authorized editor opens; owner, self and protected peer admin lifecycle restrictions preserved.
+- [ ] Native contextual popover with keyboard/touch support; resend inline and Manage access preserved.
+- [ ] Named activation/deactivation confirmations, pending invitation revocation warning.
+- [ ] Synchronous mutation lock, busy feedback, authoritative PATCH merge and refresh; failed writes retain draft, delivery warnings not reported as successful email.
+- [ ] Restore focus to trigger or search if filtered record disappears; mobile and desktop tests, CI.
+- [ ] Existing tenant-scoped backend authorization unchanged; negative API regression checks retained.
 
 ## Verification plan
 Node 22, focused frontend tests, scoped lint, production build and fixture exclusion, Playwright synthetic preview, existing full frontend checks and backend CI. Inspect screenshots; no production writes. Rollback by scoped revert.
 
 ## Evidence and review
-- Baseline: c1ba89e410441495523825d1004b58c6cd645aa7
-- Checks: NOT RUN; await dependencies.
+- Baseline: 0d3ad023208be5df82091e01169bebfb086db55f
+- Dependency: CRM-068 CI 47157458378 SUCCESS; maintainer authorized CRM-069.
+- Checks: NOT RUN at submission; local GitHub DNS blocked. Focused helper and browser tests added, red/green execution pending CI.
+- Decisions: native Popover API for unclipped disclosure, ordinary buttons rather than ARIA menu, existing CreationSurface instant dialog, inline resend; retain server invitation revocation semantics. Compatibility beyond Chromium pending integrated QA.
+- Skills: emil-design-eng, security-best-practices (React/Express/general reference sections inspected), test-driven-development; existing table-fixes and accessibility guidance.
 - Acceptance evidence: Pending
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Wait for verified dependencies and explicit implementation authorization.
+- Next authorized action: Verify fresh CI, source and rendered screenshots; resolve failures before CRM-070.
 - Updated: 2026-12-03

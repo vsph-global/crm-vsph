@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Ban, Check, Copy, Loader2, Mail, RefreshCw, ShieldCheck, UserPlus, Search, X,
+  Copy, Loader2, Mail, ShieldCheck, UserPlus, Search, X,
 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import InviteEmployeeModal from '../components/modals/InviteEmployeeModal'
@@ -12,18 +12,18 @@ import { mayManageEmployee } from '../components/team/accessDraft.js'
 import toast from 'react-hot-toast'
 import { initialsOf } from '../utils/profile'
 import { memberStatus, memberCounts, filterMembers } from '../components/team/memberDirectory.js'
+import { memberLifecycleOptions, lifecyclePatch, mergeLifecycleResult } from '../components/team/memberLifecycle.js'
+import MemberActions from '../components/team/MemberActions'
+import MemberLifecycleDialog from '../components/team/MemberLifecycleDialog'
 import './teamWorkspace.css'
 
-const EMPLOYEE_ROLES = ['USER', 'SALES', 'DATA', 'PRODUCTION', 'SPONSORSHIP', 'OPERATION']
-const OWNER_ROLES = ['ADMIN', ...EMPLOYEE_ROLES]
 const roleLabel = (employee) =>
   employee.user_is_tenant_owner ? 'Organization Super Admin' : userRoleLabel(employee.user_role)
 
 const Team = () => {
   const currentUserId = readSessionValue('vsph_user_id')
-  const isOwner = currentOrgRole() === 'ORG_SUPER_ADMIN'
-  const canManage = ['ORG_ADMIN', 'ORG_SUPER_ADMIN'].includes(currentOrgRole())
-  const ROLES = isOwner ? OWNER_ROLES : EMPLOYEE_ROLES
+  const actorRole = currentOrgRole()
+  const canManage = ['ORG_ADMIN', 'ORG_SUPER_ADMIN'].includes(actorRole)
 
   const [employees, setEmployees] = useState([])
   const [work, setWork] = useState(null)
@@ -37,23 +37,32 @@ const Team = () => {
   const [inviteOpen, setInviteOpen] = useState(false)
   const [accessFor, setAccessFor] = useState(null)
   const [devLink, setDevLink] = useState('')
-  const [busyId, setBusyId] = useState(null)
+  const [busy, setBusy] = useState(null)
+  const operationLock = useRef(false)
+  const loadSequence = useRef(0)
+  const actionTrigger = useRef(null)
+  const [lifecycle, setLifecycle] = useState(null)
+  const [operationNotice, setOperationNotice] = useState('')
 
   const fetchEmployees = async () => {
+    const sequence = ++loadSequence.current
     try {
       setDirectoryError('')
       const [res, metrics] = await Promise.all([
         api.get('/api/organization/employees'),
         api.get('/api/dashboard/metrics').catch(() => null),
       ])
-      if (res.success) setEmployees(res.data)
+      if (sequence !== loadSequence.current) return false
+      if (res.success && Array.isArray(res.data)) setEmployees(res.data)
       else setDirectoryError(res.message || 'Could not load employees')
       if (metrics?.success) setWork(metrics.data?.work || null)
+      return Boolean(res.success && Array.isArray(res.data))
     } catch (err) {
       console.error('Error fetching employees:', err)
-      setDirectoryError('Could not load employees')
+      if (sequence === loadSequence.current) setDirectoryError('Could not load employees')
+      return false
     } finally {
-      setLoading(false)
+      if (sequence === loadSequence.current) setLoading(false)
     }
   }
 
@@ -71,33 +80,59 @@ const Team = () => {
       ? { ...employee, ...updated } : employee));
   };
 
-  const updateEmployee = async (employee, patch) => {
-    setBusyId(employee.user_id)
+  const openLifecycle = (kind, employee, trigger) => {
+    if (operationLock.current) return
+    actionTrigger.current = trigger
+    setLifecycle({kind, employee})
+  }
+  const closeLifecycle = () => {
+    setLifecycle(null)
+    const trigger = actionTrigger.current
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected && !trigger.disabled) trigger.focus({preventScroll:true})
+      else searchRef.current?.focus()
+    })
+  }
+  const updateEmployee = async (kind, role) => {
+    if (operationLock.current) throw Error('Another employee operation is in progress.')
+    const employee = employees.find(item => item.user_id === lifecycle?.employee.user_id)
+    if (!employee || employee.user_role !== lifecycle.employee.user_role || employee.user_status !== lifecycle.employee.user_status) throw Error('Employee details changed. Close this dialog and review the current record.')
+    const patch = lifecyclePatch(memberLifecycleOptions(currentOrgRole(),currentUserId,employee),employee,kind,role)
+    if (!patch) throw Error('This change is not permitted or is no longer applicable.')
+    operationLock.current = true
+    setBusy({id:employee.user_id,kind})
+    setOperationNotice('')
     try {
       const res = await api.patch(`/api/organization/employees/${employee.user_id}`, patch)
-      if (!res.success) throw new Error(res.message || 'Could not update employee')
+      if (!res.success) throw Error(res.message || 'Could not update employee')
+      if (res.data?.user_id === employee.user_id) {
+        setEmployees(previous => previous.map(item => item.user_id === employee.user_id ? mergeLifecycleResult(item,res.data,patch) : item))
+      }
       toast.success('Employee updated')
-      fetchEmployees()
-    } catch (err) {
-      toast.error(err.message || 'Could not update employee')
+      if (!await fetchEmployees()) setOperationNotice('Employee updated, but the directory could not be refreshed. Retry loading before making another change.')
     } finally {
-      setBusyId(null)
+      operationLock.current = false
+      setBusy(null)
     }
   }
-
   const resend = async (employee) => {
-    setBusyId(employee.user_id)
+    const target = employees.find(item => item.user_id === employee.user_id)
+    if (operationLock.current || !memberLifecycleOptions(currentOrgRole(),currentUserId,target).resend) return
+    operationLock.current = true
+    setBusy({id:employee.user_id,kind:'resend'})
+    setOperationNotice('')
     try {
       const res = await api.post(`/api/organization/employees/${employee.user_id}/resend-invite`, {})
-      if (!res.success) throw new Error(res.message || 'Could not resend invitation')
+      if (!res.success) throw Error(res.message || 'Could not resend invitation')
       if (res.data?.devInvitationUrl) setDevLink(res.data.devInvitationUrl)
-      if (res.warnings?.length) toast.error(res.warnings.join(' '))
-      toast.success('Invitation resent')
-      fetchEmployees()
+      if (res.warnings?.length) setOperationNotice('Invitation renewed, but email delivery could not be confirmed. '+res.warnings.join(' '))
+      else toast.success('Invitation resent')
+      if (!await fetchEmployees()) setOperationNotice(previous => [previous,'Invitation renewed, but the directory could not be refreshed. Retry loading.'].filter(Boolean).join(' '))
     } catch (err) {
-      toast.error(err.message || 'Could not resend invitation')
+      setOperationNotice(err.message || 'Could not resend invitation')
     } finally {
-      setBusyId(null)
+      operationLock.current = false
+      setBusy(null)
     }
   }
 
@@ -145,7 +180,7 @@ const Team = () => {
             Manage people, permissions and team workload.
           </p>
         </div>
-        <Button variant="primary" size="sm" className="gap-2 font-semibold" onClick={() => setInviteOpen(true)}>
+        <Button variant="primary" size="sm" className="gap-2 font-semibold" disabled={Boolean(busy)} onClick={() => setInviteOpen(true)}>
           <UserPlus size={16} /> Invite employee
         </Button>
       </div>
@@ -228,6 +263,7 @@ const Team = () => {
 
         </section>}
 
+        {operationNotice && <div className="team-operation-notice" role="alert"><span>{operationNotice}</span><button type="button" className="team-more" aria-label="Dismiss operation message" onClick={()=>setOperationNotice('')}><X size={16} aria-hidden="true"/></button></div>}
         {view === 'members' && <section aria-label="Members" className="team-section team-directory">
           <div className="team-section-heading">
             <h2 className="text-sidebar text-lg font-semibold">Employees</h2>
@@ -295,7 +331,7 @@ const Team = () => {
                   visibleMembers.map((employee) => {
                     const isSelf = employee.user_id === currentUserId
                     const pending = memberStatus(employee) === 'invited'
-                    const busy = busyId === employee.user_id
+                    const options = memberLifecycleOptions(actorRole,currentUserId,employee)
                     return (
                       <tr role="row" key={employee.user_id} className="team-member-row">
                         <th role="rowheader" scope="row" className="team-identity px-5 py-4 font-normal text-left">
@@ -319,19 +355,7 @@ const Team = () => {
                         </th>
                         <td role="cell" className="team-member-role px-5 py-4">
                           <span className="team-mobile-label" aria-hidden="true">Role</span>
-                          {isSelf || !mayManageEmployee(currentOrgRole(), employee) ? (
-                            <span className="text-xs font-medium text-sidebar">{roleLabel(employee)}</span>
-                          ) : (
-                            <select
-                              aria-label={'Change role for ' + employee.user_name}
-                              value={employee.user_role}
-                              disabled={busy}
-                              onChange={(e) => updateEmployee(employee, { user_role: e.target.value })}
-                              className="team-role-select"
-                            >
-                              {ROLES.map((r) => <option key={r} value={r}>{userRoleLabel(r)}</option>)}
-                            </select>
-                          )}
+                          <span className="text-xs font-medium text-sidebar">{roleLabel(employee)}</span>
                         </td>
                         <td role="cell" className="team-member-department px-5 py-4 text-slate-600 text-xs">
                           <span className="team-mobile-label" aria-hidden="true">Department</span>
@@ -344,6 +368,7 @@ const Team = () => {
                             {mayManageEmployee(currentOrgRole(),employee) && (
                               <button
                                 aria-label={'Manage access for '+employee.user_name}
+                                disabled={Boolean(busy)}
                                 onClick={() => setAccessFor(employee)}
                                 className="team-link"
                               >
@@ -369,36 +394,7 @@ const Team = () => {
                           )}
                         </td>
                         <td role="cell" className="team-member-actions px-5 py-4">
-                          <div className="team-row-actions flex flex-wrap items-center justify-end gap-1.5">
-                            {pending && mayManageEmployee(currentOrgRole(),employee) && (
-                              <button
-                                onClick={() => resend(employee)}
-                                disabled={busy}
-                                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border text-xs font-semibold text-sidebar hover:border-vsph-core-blue hover:text-vsph-core-blue disabled:opacity-50"
-                                aria-label={'Resend invitation for ' + employee.user_name}
-                                title="Resend invitation"
-                              >
-                                <RefreshCw size={14} className={busy ? 'animate-spin' : ''} /> Resend
-                              </button>
-                            )}
-                            {!isSelf && mayManageEmployee(currentOrgRole(), employee) && (
-                              <button
-                                onClick={() => updateEmployee(employee, { user_status: !employee.user_status })}
-                                disabled={busy}
-                                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold disabled:opacity-50 ${
-                                  employee.user_status
-                                    ? 'border-border text-rose-600 hover:bg-rose-50'
-                                    : 'border-border text-emerald-700 hover:bg-emerald-50'
-                                }`}
-                                aria-label={(employee.user_status ? 'Deactivate ' : 'Activate ') + employee.user_name}
-                                title={employee.user_status ? 'Deactivate employee' : 'Activate employee'}
-                              >
-                                {employee.user_status ? <Ban size={14} /> : <Check size={14} />}
-                                {employee.user_status ? 'Deactivate' : 'Activate'}
-                              </button>
-                            )}
-
-                          </div>
+                          <MemberActions employee={employee} options={options} busy={busy?.id===employee.user_id?busy.kind:null} disabled={Boolean(busy)} onEdit={openLifecycle} onResend={resend}/>
                         </td>
                       </tr>
                     )
@@ -414,6 +410,7 @@ const Team = () => {
         </p>}
       </div>
 
+      {lifecycle && <MemberLifecycleDialog key={lifecycle.employee.user_id+':'+lifecycle.kind} employee={lifecycle.employee} kind={lifecycle.kind} options={memberLifecycleOptions(actorRole,currentUserId,lifecycle.employee)} onSubmit={updateEmployee} onClose={closeLifecycle}/>}
       {inviteOpen && (
         <InviteEmployeeModal isOpen onClose={() => setInviteOpen(false)} onSaved={fetchEmployees} />
       )}
