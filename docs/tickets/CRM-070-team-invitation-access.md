@@ -34,7 +34,7 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 ## Evidence and review
 - Baseline: 24d920fc41eb4daad1bd7c08e70325b0b9290c87
 - Dependency: CRM-069 CI 47162119365 SUCCESS; maintainer authorized CRM-070.
-- Checks: NOT RUN at submission; local GitHub DNS blocked. Added grant review unit checks and isolated browser scenarios; red/green runtime execution awaits CI.
+- Checks: [CI 47171620651](https://github.com/ThunderKhan/crm-vsph/actions/runs/47171620651) at 50bb167 FAILED solely in the existing contact browser regression suite (86 passed, 2 failed). Focused/full unit tests, production build, fixture exclusion, scoped/full lint, Team browser tests, record-detail browser tests (34 passed), and all backend gates passed. Both failures are stale text expectations at contact-motion.browser.spec.mjs:1758 and :1781; the actual grant counts matched the new numerator/denominator review. Corrected both assertions to check the live status region for exact module and action totals. All subsequent behavioral assertions remain unchanged. Fresh CI pending; local runtime unavailable.
 - Decisions: opt-in CreationSurface Team variant, explicit All modules/Dashboard only preset controls, stored versus effective admin access in table and review; retain native discard confirmation and existing last-action removal behavior. No changes to auth, backend or shared default picker visuals.
 - Skills: interface-design, better-motion, better-accessibility, react-best-practices, prior security review and table-fixes guidance.
 - Acceptance evidence: Pending
@@ -42,5 +42,5 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Verify fresh CI and rendered desktop/mobile invitation and access screenshots before CRM-071.
+- Next authorized action: Verify corrective CI and rendered desktop/mobile invitation and access screenshots before CRM-071.
 - Updated: 2026-12-03

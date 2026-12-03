@@ -1755,7 +1755,7 @@ test("team invitation preserves grants and prevents duplicate send after receipt
   await dialog.getByLabel("Full name",{exact:true}).fill("Preview invitee");
   await dialog.getByLabel("Work email *",{exact:true}).fill("invitee@example.test");
   await dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Delete",exact:true}).uncheck();
-  await expect(dialog.getByRole("complementary",{name:"Permission review"})).toContainText("23 action grants");
+  await expect(dialog.getByRole("complementary",{name:"Permission review"}).getByRole("status")).toContainText("6 of 6 modules · 23 of 24 action grants");
   await dialog.getByRole("button",{name:"Send invitation",exact:true}).click();
   await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
   await expect(dialog.getByLabel("Work email *",{exact:true})).toHaveValue("invitee@example.test");
@@ -1778,7 +1778,7 @@ test("team access editor saves exact changes and protects restricted targets",as
   const save=dialog.getByRole("button",{name:"Save access",exact:true});
   await expect(save).toBeDisabled();
   await dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Edit",exact:true}).check();
-  await expect(dialog.getByRole("complementary",{name:"Permission review"})).toContainText("2 action grants");
+  await expect(dialog.getByRole("complementary",{name:"Permission review"}).getByRole("status")).toContainText("1 of 6 modules · 2 of 24 action grants");
   await save.click();
   await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");
   await expect(dialog.getByRole("group",{name:"Contacts permissions"}).getByRole("checkbox",{name:"Edit",exact:true})).toBeChecked();
