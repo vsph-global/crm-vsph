@@ -153,3 +153,34 @@ test("default demotion requires explicit confirmation and clears default",async(
  await page.getByRole("button",{name:"Drafts",exact:true}).click();await expect(page.getByText("Welcome New Client",{exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Default",exact:true}).click();await expect(page.getByText("No matching templates",{exact:true})).toBeVisible();
 });
+
+test("category filter, duplicate as draft and source export",async({page})=>{
+ await page.goto(url);await page.getByLabel("Filter by category").selectOption("FINANCE");
+ await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+ await expect(page.getByText("Invoice / Payment Reminder",{exact:true})).toBeVisible();
+ await page.getByLabel("Filter by category").selectOption("all");
+ await page.getByRole("button",{name:"More actions for Welcome New Client",exact:true}).click();
+ await page.getByRole("button",{name:"Duplicate as draft",exact:true}).click();
+ await expect(page.getByText("Welcome New Client (copy)",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Edit Welcome New Client (copy)",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"Edit template"});await expect(dialog.getByLabel("Category",{exact:true})).toHaveValue("ONBOARDING");
+ await expect(dialog.getByLabel("Set as default template")).not.toBeChecked();
+ const html=await dialog.getByLabel("Email body (HTML) *",{exact:true}).inputValue();
+ const downloadPromise=page.waitForEvent("download");await dialog.getByRole("button",{name:"Export HTML",exact:true}).click();const download=await downloadPromise;
+ const stream=await download.createReadStream();let chunks=[];for await(const chunk of stream)chunks.push(chunk);expect(Buffer.concat(chunks).toString("utf8")).toBe(html);
+ await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+});
+test("import source leaves subject and plain text intact and rejects invalid files",async({page})=>{
+ await page.goto(url);await page.getByRole("button",{name:"New Template",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"New email template"});
+ await dialog.getByLabel("Template name *",{exact:true}).fill("Imported example");await dialog.getByLabel("Subject *",{exact:true}).fill("Original subject");await dialog.getByLabel("Plain text body (optional)",{exact:true}).fill("Original text");
+ const source="<p>Hello {{contact_name}}</p>\n";
+ const input=dialog.getByLabel("Import HTML",{exact:true});
+ await input.setInputFiles({name:"example.html",mimeType:"text/html",buffer:Buffer.from(source)});
+ await expect(dialog.getByLabel("Email body (HTML) *",{exact:true})).toHaveValue(source);
+ page.once("dialog",p=>p.accept());await input.setInputFiles({name:"invalid.txt",mimeType:"text/plain",buffer:Buffer.from("bad")});await expect(dialog.getByRole("alert")).toContainText("Choose an .html");
+ await expect(dialog.getByLabel("Email body (HTML) *",{exact:true})).toHaveValue(source);
+ await expect(dialog.getByLabel("Subject *",{exact:true})).toHaveValue("Original subject");await expect(dialog.getByLabel("Plain text body (optional)",{exact:true})).toHaveValue("Original text");
+ await dialog.getByLabel("Category",{exact:true}).selectOption("MARKETING");await dialog.getByRole("button",{name:"Create template",exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByLabel("Filter by category").selectOption("MARKETING");await expect(page.getByText("Imported example",{exact:true})).toBeVisible();
+});

@@ -313,7 +313,7 @@ export function createContactPreviewStore({ now = () => new Date().toISOString()
       const previous=templateRecords.find(t=>t.email_template_id===key);
       if(method!=="POST"&&!previous)return fail("Template not found.");
       if(method==="DELETE"){templateRecords=templateRecords.filter(t=>t.email_template_id!==key);return ok(null);}
-      const record={...previous,email_template_id:key,name:String(payload.name||"").trim(),subject:String(payload.subject||"").trim(),body_html:String(payload.body_html||"").trim(),body_text:payload.body_text?String(payload.body_text).trim():null,is_default:Boolean(payload.is_default),status:payload.status??previous?.status??"READY"};
+      const record={...previous,email_template_id:key,name:String(payload.name||"").trim(),subject:String(payload.subject||"").trim(),body_html:String(payload.body_html||"").trim(),body_text:payload.body_text?String(payload.body_text).trim():null,is_default:Boolean(payload.is_default),status:payload.status??previous?.status??"READY",category:payload.category??previous?.category??"UNCATEGORIZED"};
       if(record.status==="DRAFT"){if(record.is_default)return fail("A draft cannot be the default template.");record.name=record.name||"Untitled template";}else if(!record.name||!record.subject||!record.body_html)return fail("Template fields required.");
       if(record.is_default)templateRecords=templateRecords.map(t=>({...t,is_default:false}));
       templateRecords=[record,...templateRecords.filter(t=>t.email_template_id!==key)];return ok(record);

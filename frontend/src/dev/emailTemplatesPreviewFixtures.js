@@ -19,8 +19,9 @@ const entries=[
 ["Scaffolded example","A starter email",""]
 ];
 const clone=value=>structuredClone(value);
+const categories=["ONBOARDING","ACCOUNT_SECURITY","SALES_OUTREACH","CLIENT_RELATIONS","SALES_OUTREACH","SALES_OUTREACH","FINANCE","OPERATIONS","SALES_OUTREACH","MARKETING","ACCOUNT_SECURITY","OPERATIONS","SALES_OUTREACH","OPERATIONS","CLIENT_RELATIONS"];
 export const EMAIL_TEMPLATE_PREVIEW_SESSION=Object.freeze({vsph_user_id:"preview-template-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"});
-const sample=(entry,i)=>({email_template_id:"preview-template-"+(i+1),name:entry[0],subject:entry[1],body_html:'<!doctype html><html><body style="margin:0"><table width="100%" role="presentation"><tr><td style="background:#00255A;color:#fff;padding:24px">VSPH</td></tr><tr><td style="padding:24px"><h1>'+entry[0]+'</h1>'+(entry[2]?'<p>Hello {{contact_firstname}},</p><p>'+entry[2]+'</p><p>{{employee_name}}</p>':'')+'</td></tr></table></body></html>',body_text:entry[2]||null,is_default:i===0,status:"READY",created_at:"2026-11-24T00:00:00Z",updated_at:new Date(Date.UTC(2026,11,1)-i*86400000).toISOString()});
+const sample=(entry,i)=>({email_template_id:"preview-template-"+(i+1),name:entry[0],subject:entry[1],body_html:'<!doctype html><html><body style="margin:0"><table width="100%" role="presentation"><tr><td style="background:#00255A;color:#fff;padding:24px">VSPH</td></tr><tr><td style="padding:24px"><h1>'+entry[0]+'</h1>'+(entry[2]?'<p>Hello {{contact_firstname}},</p><p>'+entry[2]+'</p><p>{{employee_name}}</p>':'')+'</td></tr></table></body></html>',body_text:entry[2]||null,is_default:i===0,status:"READY",category:categories[i]??"UNCATEGORIZED",created_at:"2026-11-24T00:00:00Z",updated_at:new Date(Date.UTC(2026,11,1)-i*86400000).toISOString()});
 export function createEmailTemplatesPreviewStore({empty=false,failFirst=false,failSave=false,viewer=false,long=false,previewCases=false,drafts=false}={}){
   let records=empty?[]:entries.map(sample),sequence=records.length+1,failList=failFirst,failWrite=failSave;
   if(long&&!empty)records.push(sample(["An unusually long reusable email template name ".repeat(6),"A subject containing very long content ".repeat(10),"Long body ".repeat(200)],100));
@@ -38,6 +39,14 @@ export function createEmailTemplatesPreviewStore({empty=false,failFirst=false,fa
   async function request(method,endpoint,data){
     const path=endpoint.split("?")[0];
     if(path==="/api/email-templates"&&method==="GET"){if(failList){failList=false;return bad("Simulated preview failure");}return ok(endpoint.includes("include_drafts=1")?records:records.filter(t=>t.status==="READY"));}
+    const duplicate=/^\/api\/email-templates\/([^/]+)\/duplicate$/.exec(path);
+    if(duplicate&&method==="POST"){
+      if(viewer)return bad("Forbidden.");
+      if(failWrite){failWrite=false;return bad("Simulated preview failure");}
+      const source=records.find(t=>t.email_template_id===duplicate[1]);if(!source)return bad("Template not found.");
+      const now=new Date().toISOString(),copy={...source,email_template_id:"preview-template-new-"+sequence++,name:[...source.name].slice(0,184).join("")+" (copy)",status:"DRAFT",is_default:false,created_at:now,updated_at:now};
+      records=[...records,copy];return ok(copy);
+    }
     const match=/^\/api\/email-templates\/([^/]+)$/.exec(path);
     if(!match&&path!=="/api/email-templates")throw new Error("Outside email templates preview scope: "+path);
     if(method==="GET"&&match){const record=records.find(t=>t.email_template_id===match[1]);return record?ok(record):bad("Template not found.");}
@@ -53,7 +62,7 @@ export function createEmailTemplatesPreviewStore({empty=false,failFirst=false,fa
       if(status==="READY"&&!["name","subject","body_html"].every(k=>typeof merged[k]==="string"&&merged[k].trim()))return bad("Name, subject and HTML are required.");
       if(status==="DRAFT"&&(data.is_default===true||existing?.is_default&&data.is_default!==false))return bad("A draft cannot be the default template.");
       const now=new Date().toISOString();
-      const next={email_template_id:existing?.email_template_id||"preview-template-new-"+sequence++,name:merged.name?.trim()||"Untitled template",subject:merged.subject?.trim()||"",body_html:merged.body_html||"",body_text:merged.body_text||null,status,is_default:status==="READY"&&Boolean(merged.is_default),created_at:existing?.created_at||now,updated_at:now};
+      const next={email_template_id:existing?.email_template_id||"preview-template-new-"+sequence++,name:merged.name?.trim()||"Untitled template",subject:merged.subject?.trim()||"",body_html:merged.body_html||"",body_text:merged.body_text??null,category:merged.category??"UNCATEGORIZED",status,is_default:status==="READY"&&Boolean(merged.is_default),created_at:existing?.created_at||now,updated_at:now};
       if(next.is_default)records=records.map(t=>({...t,is_default:false}));
       records=existing?records.map(t=>t.email_template_id===next.email_template_id?next:t):[...records,next];
       return ok(next);

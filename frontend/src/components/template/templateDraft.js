@@ -1,5 +1,5 @@
 export function templateDraft(record){
-  return {name:record?.name??"",subject:record?.subject??"",body_html:record?.body_html??"",body_text:record?.body_text??"",is_default:Boolean(record?.is_default)};
+  return {name:record?.name??"",subject:record?.subject??"",body_html:record?.body_html??"",body_text:record?.body_text??"",is_default:Boolean(record?.is_default),category:record?.category??"UNCATEGORIZED"};
 }
 export function templateErrors(draft){
   const errors={};

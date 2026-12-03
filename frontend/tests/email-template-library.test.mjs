@@ -38,3 +38,11 @@ test("draft fixtures remain hidden from delivery lists until promoted",async()=>
  assert.equal((await store.request("PUT","/api/email-templates/"+id,{status:"READY",subject:"S",body_html:"<p>Hi</p>"})).success,true);
  assert.ok((await store.request("GET","/api/email-templates")).data.some(t=>t.email_template_id===id));
 });
+
+test("category filters compose with draft status and duplication preserves source",async()=>{
+ const store=createEmailTemplatesPreviewStore();const rows=(await store.request("GET","/api/email-templates?include_drafts=1")).data;
+ assert.equal(filterTemplates(rows,{category:"FINANCE"}).length,1);
+ const original=rows.find(t=>t.is_default);const copy=(await store.request("POST","/api/email-templates/"+original.email_template_id+"/duplicate",{})).data;
+ assert.notEqual(copy.email_template_id,original.email_template_id);assert.equal(copy.status,"DRAFT");assert.equal(copy.is_default,false);assert.equal(copy.category,original.category);assert.equal(copy.body_html,original.body_html);assert.equal(copy.body_text,original.body_text);
+ assert.equal(filterTemplates([...rows,copy],{status:"DRAFT",category:original.category}).length,1);
+});
