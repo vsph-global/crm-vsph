@@ -81,6 +81,9 @@ jobs:
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
       - run: npm run test:contact-browser
         if: always()
+      - name: Opportunity browser regressions and record layout
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.opportunities.config.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

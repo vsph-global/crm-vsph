@@ -18,7 +18,7 @@ const DashboardV2Layout = ({ previewBanner, onPreviewExit, dashboardPreview = fa
   // Keep the existing shell contract for unrelated CRM routes.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-    if((contactId||flatRecordDetail)&&mainRef.current)mainRef.current.scrollTop=0;
+    if((contactId||opportunityId)&&mainRef.current)mainRef.current.scrollTop=0;
   }, [contactId, compactDashboard, flatAccountDetail, opportunityId]);
 
   return (
