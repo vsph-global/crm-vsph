@@ -1,0 +1,40 @@
+# CRM-067 — Flat Team workspace and member directory
+
+- Status: IN_PROGRESS
+- Feature/spec: [Team workspace redesign](../team-workspace-redesign.md)
+- Blocked by: None
+- Owner/session: Team workspace implementation session
+- Branch/base revision: feat/team-workspace-redesign / c1ba89e410441495523825d1004b58c6cd645aa7
+- Risk: Standard
+
+## Objective
+Flat Team workspace and member directory as an independently verifiable outcome.
+
+## Required reading
+- [AGENTS.md](../../AGENTS.md), [ENGINEERING.md](../../ENGINEERING.md), [STATE.md](../../STATE.md), [PRODUCT.md](../../PRODUCT.md), [DESIGN.md](../../DESIGN.md), [CRM design](../../frontend/DESIGN.md)
+- [Specification](../team-workspace-redesign.md), relevant implementation and tests; task-relevant skills per AGENTS.
+
+## Scope
+Authorized admin opens flat Members default, retains all employee fields and operations; Work progress reachable. DEV preview with synthetic data only. Verify #F5F7FB, semantic directory, protected targets, existing actions, empty/error, desktop and contained phone scroll, CI and screenshots.
+
+## Out of scope
+No unrelated routes, API/schema changes, live email, production data or deployment. Search, adaptive reflow, new action menus, dialog redesign and metric semantics reserved for subsequent tickets.
+
+## Acceptance criteria
+- [ ] User-facing behavior described in scope is demonstrated.
+- [ ] Existing authorization and data contracts preserved; negative and failure cases covered.
+- [ ] Applicable regression, accessibility and responsive checks recorded.
+
+## Verification plan
+Node 22, focused frontend tests, scoped lint, production build and fixture exclusion, Playwright synthetic preview, existing full frontend checks and backend CI. Inspect screenshots; no production writes. Rollback by scoped revert.
+
+## Evidence and review
+- Baseline: c1ba89e410441495523825d1004b58c6cd645aa7
+- Checks: NOT RUN; implementation submitted for branch CI; local GitHub DNS unavailable.
+- Acceptance evidence: Pending
+- Independent review: Pending
+- PR/integration evidence: Pending
+
+## Handoff
+- Next authorized action: Inspect branch CI and visual evidence; resolve failures before advancing.
+- Updated: 2026-12-03

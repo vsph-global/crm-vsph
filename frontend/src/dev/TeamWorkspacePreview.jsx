@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { createMemoryRouter, RouterProvider, Link } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
+import DashboardV2Layout from '../components/v2/dashboardLayout';
+import Team from '../pages/Team';
+import OrgGuard from '../components/OrgGuard';
+import { configurePreviewApi } from '../utils/api';
+import { configurePreviewIdentity } from '../utils/session';
+import { mayManageEmployee, inviteRoles } from '../components/team/accessDraft.js';
+
+const options = new URLSearchParams(window.location.search);
+const role = options.get('role') === 'owner' ? 'ORG_SUPER_ADMIN' : options.get('role') === 'employee' ? 'EMPLOYEE' : 'ORG_ADMIN';
+const actorId = role === 'ORG_SUPER_ADMIN' ? 'fixture-owner' : role === 'EMPLOYEE' ? 'fixture-data' : 'fixture-admin';
+const row = (id, name, user_role, user_department, user_status, modules, pending = false, owner = false) => ({
+  user_id: id, user_name: name, user_email: id + '@example.invalid', user_role, user_department, user_status, modules,
+  user_is_tenant_owner: owner, pendingInvitation: pending ? { invitation_id: 'synthetic-invite' } : null,
+});
+let employees = options.get('empty') === '1' ? [] : [
+  row('fixture-owner','Organization Owner','ADMIN','IT',true,null,false,true),
+  row('fixture-admin','Alex Morgan','ADMIN','IT',true,null),
+  row('fixture-peer','Morgan Reed','ADMIN','IT',true,null),
+  row('fixture-data','Jordan Lee','DATA','IT',true,['CONTACTS','TASKS']),
+  row('fixture-invite','Taylor Shah','USER','SALES',false,['CONTACTS'],true),
+  row('fixture-inactive','Casey Rao','SALES','SALES',false,[]),
+];
+let failFirst = options.get('error') === '1';
+let sequence = 0;
+configurePreviewIdentity({vsph_user_id:actorId,vsph_user_name:'Team preview administrator',vsph_user_role:role==='EMPLOYEE'?'DATA':'ADMIN',vsph_user_owner:String(role==='ORG_SUPER_ADMIN'),vsph_org_role:role});
+configurePreviewApi(async (method, endpoint, data) => {
+  if (endpoint.startsWith('/api/search?') && method === 'GET') return {success:true,data:[]};
+  if (role === 'EMPLOYEE') throw Error('Administrator access required');
+  if (method === 'GET' && endpoint === '/api/organization/employees') {
+    if (failFirst) { failFirst = false; throw Error('Synthetic directory failure'); }
+    return {success:true,data:structuredClone(employees)};
+  }
+  if (method === 'GET' && endpoint === '/api/dashboard/metrics') return {success:true,data:{work:{total:4,byStatus:{TODO:1,COMPLETED:3,IN_PROGRESS:0,BLOCKED:0},overdue:1,averageProgress:0,byUser:[{user_id:'fixture-data',user_name:'Jordan Lee',total:3,completed:2,overdue:1,averageProgress:0},{user_id:'fixture-admin',user_name:'Alex Morgan',total:1,completed:1,overdue:0,averageProgress:0}]}}};
+  if (method === 'POST' && endpoint === '/api/organization/employees/invite') {
+    if (!inviteRoles(role).includes(data.role)) throw Error('Role not permitted');
+    if (employees.some(e => e.user_email === data.email)) throw Error('Employee already exists');
+    const added = row('fixture-new-'+(++sequence),data.name || data.email,data.role,data.department,false,data.modules,true);
+    added.user_email = data.email; added.moduleActions = data.permissions;
+    employees.push(added); return {success:true,data:{userId:added.user_id}};
+  }
+  const match = /^\/api\/organization\/employees\/([^/]+)(\/resend-invite)?$/.exec(endpoint);
+  const target = match && employees.find(e => e.user_id === match[1]);
+  if (target && mayManageEmployee(role,target) && target.user_id !== actorId) {
+    if (method === 'POST' && match[2] && target.pendingInvitation) return {success:true,data:{}};
+    if (method === 'PATCH' && !match[2]) {
+      if (data.user_role && !inviteRoles(role).includes(data.user_role)) throw Error('Role not permitted');
+      if (data.user_role !== undefined) target.user_role = data.user_role;
+      if (data.user_status !== undefined) { target.user_status = data.user_status; target.pendingInvitation = null; }
+      if (data.modules !== undefined) { target.modules = data.modules; target.moduleActions = data.permissions; }
+      return {success:true,data:structuredClone(target)};
+    }
+  }
+  throw Error('Unsupported synthetic Team operation');
+});
+function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
+function Outside(){return <section><h1>Outside the Team preview</h1><Link to="/v2/team">Return to Team</Link></section>}
+export default function TeamWorkspacePreview(){
+  const [router] = useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={options.get('clean')==='1'?null:<Banner/>} onPreviewExit={()=>window.location.assign('/')}/><Toaster position="top-right"/></>,children:[{path:'/v2/team',element:<OrgGuard><Team/></OrgGuard>},{path:'*',element:<Outside/>}]}],{initialEntries:['/v2/team']}));
+  return <RouterProvider router={router}/>;
+}

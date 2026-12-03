@@ -1,0 +1,163 @@
+name: CRM Team workspace release validation
+on:
+  push:
+    branches: [feat/team-workspace-redesign]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/team-workspace-release-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: team-workspace-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: node --test tests/team-workspace.test.mjs tests/team-creation.test.mjs
+      - run: npm run test:creation-release
+      - run: npm run build
+      - name: Production fixture exclusion
+        run: '! grep -R -F TEAM_WORKSPACE_DEV_FIXTURE dist && ! grep -R -F fixture-owner dist'
+      - run: npm run lint:contact
+        if: always()
+      - name: Scoped Team lint
+        if: always()
+        run: npx eslint --max-warnings 0 src/pages/Team.jsx src/dev/TeamWorkspacePreview.jsx src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
+      - name: Full repository lint regression gate
+        if: always()
+        run: |
+          baseline_dir="$(mktemp -d)"
+          baseline=f59a9ff5c10d73a7d230f1d9863e48e76d613a59
+          git merge-base --is-ancestor "$baseline" HEAD
+          git worktree add --detach "$baseline_dir" "$baseline"
+          trap 'git worktree remove --force "$baseline_dir"' EXIT
+          ln -s "$PWD/node_modules" "$baseline_dir/frontend/node_modules"
+          (cd "$baseline_dir/frontend"; ./node_modules/.bin/eslint . --format json --output-file "$RUNNER_TEMP/legacy-lint.json") || test "$?" -eq 1
+          ./node_modules/.bin/eslint . --format json --output-file "$RUNNER_TEMP/current-lint.json" || test "$?" -eq 1
+          node scripts/checkLintRegression.mjs "$RUNNER_TEMP/legacy-lint.json" "$RUNNER_TEMP/current-lint.json"
+      - name: Install pinned browser test runner
+        if: always()
+        run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.team.config.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: team-workspace-visual-evidence
+          path: |
+            frontend/test-results/**/team-*.png
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: team-workspace-browser-failures
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - run: npm run test:contact-browser
+        if: always()
+      - name: Integrated record-detail browser regression
+        if: always()
+        run: npx playwright test --config=playwright.record-detail.config.mjs
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: isolated-test-root
+          MYSQL_DATABASE: crm_release_test
+          MYSQL_USER: crm_test
+          MYSQL_PASSWORD: isolated-test-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pisolated-test-root"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      RUN_DB_TESTS: '1'
+      DATABASE_URL: mysql://crm_test:isolated-test-password@127.0.0.1:3306/crm_release_test
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: '3306'
+      DATABASE_USER: crm_test
+      DATABASE_PASSWORD: isolated-test-password
+      DATABASE_NAME: crm_release_test
+      AUTH_TOKEN_SECRET: isolated-ci-only-secret-never-use-in-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Validate and generate Prisma client
+        id: prisma
+        run: npx prisma validate && npx prisma generate
+      - name: Reject remote and mismatched database targets before bootstrap
+        run: |
+          if DATABASE_URL=mysql://test:test@example.invalid/crm_release_test npm run db:bootstrap:local -- --database crm_release_test --confirm-empty > bootstrap-guard.log 2>&1; then
+            echo "Unexpected remote bootstrap success"
+            exit 1
+          fi
+          grep -F "Refusing bootstrap: DATABASE_URL" bootstrap-guard.log
+          if npm run db:bootstrap:local -- --database wrong_database --confirm-empty > bootstrap-guard.log 2>&1; then
+            echo "Unexpected mismatched bootstrap success"
+            exit 1
+          fi
+          grep -F "Refusing bootstrap: DATABASE_URL" bootstrap-guard.log
+      - name: Bootstrap empty MySQL using verified historical baseline
+        id: contact_migrations
+        run: npm run db:bootstrap:local -- --database crm_release_test --confirm-empty
+      - name: Reject a second bootstrap without modifying existing schema
+        if: steps.contact_migrations.outcome == 'success'
+        run: |
+          if npm run db:bootstrap:local -- --database crm_release_test --confirm-empty > bootstrap-refusal.log 2>&1; then
+            echo "Unexpected successful bootstrap of nonempty database"
+            exit 1
+          fi
+          grep -F 'Refusing bootstrap: database is not empty.' bootstrap-refusal.log
+          npx prisma migrate status
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Full backend regression
+        if: always() && steps.contact_migrations.outcome == 'success'
+        run: npm test
+      - name: Verify populated database upgrade from pre-draft revision
+        if: steps.contact_migrations.outcome == 'success'
+        run: |
+          old="$(mktemp -d)"
+          git worktree add --detach "$old" 8a482fcdc555c26c161cd4d5082b39f089040ef6
+          trap 'git worktree remove --force "$old"' EXIT
+          ln -s "$PWD/node_modules" "$old/backend/node_modules"
+          docker exec ${{ job.services.mysql.id }} mysql -uroot -pisolated-test-root -e "CREATE DATABASE crm_draft_upgrade_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON crm_draft_upgrade_test.* TO 'crm_test'@'%';"
+          export DATABASE_NAME=crm_draft_upgrade_test
+          export DATABASE_URL=mysql://crm_test:isolated-test-password@127.0.0.1:3306/crm_draft_upgrade_test
+          (cd "$old/backend"; npm run db:bootstrap:local -- --database crm_draft_upgrade_test --confirm-empty)
+          printf "%s\n" "INSERT INTO tenants (tenant_id,tenant_name,tenant_code,tenant_updated_at) VALUES ('draft-upgrade-tenant','Synthetic upgrade','DRAFTUPGRADE',CURRENT_TIMESTAMP(3));" "INSERT INTO email_templates (email_template_id,tenant_fk,name,subject,body_html,is_default,updated_at) VALUES ('legacy-template','draft-upgrade-tenant','Legacy','Existing subject','<p>Existing HTML</p>',1,CURRENT_TIMESTAMP(3));" | npx prisma db execute --stdin
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          result="$(docker exec ${{ job.services.mysql.id }} mysql -uroot -pisolated-test-root -N -B crm_draft_upgrade_test -e "SELECT CONCAT(status,'|',category,'|',is_default,'|',name,'|',subject,'|',body_html) FROM email_templates WHERE email_template_id='legacy-template'")"
+          test "$result" = 'READY|UNCATEGORIZED|1|Legacy|Existing subject|<p>Existing HTML</p>'

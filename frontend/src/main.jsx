@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import { isContactPreview, isContactsListPreview, isAccountsListPreview, isOpportunitiesListPreview, isProjectsListPreview, isCampaignsListPreview, isTasksPreview, isEmailTemplatesPreview } from './utils/session.js'
+import { isContactPreview, isContactsListPreview, isAccountsListPreview, isOpportunitiesListPreview, isProjectsListPreview, isCampaignsListPreview, isTasksPreview, isEmailTemplatesPreview, isTeamPreview } from './utils/session.js'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 
@@ -13,6 +13,13 @@ if (import.meta.env.DEV && /^\/dev\/dashboard-preview\/?$/.test(window.location.
   }).catch(error => {
     console.error('Unable to start dashboard preview', error)
     root.render(<p role="alert">Unable to load the local dashboard preview. Check the development console.</p>)
+  })
+} else if (import.meta.env.DEV && isTeamPreview()) {
+  import('./dev/TeamWorkspacePreview.jsx').then(({ default: TeamWorkspacePreview }) => {
+    root.render(<TeamWorkspacePreview />)
+  }).catch(error => {
+    console.error('Unable to start team preview', error)
+    root.render(<p role="alert">Unable to load the local team preview.</p>)
   })
 } else if (import.meta.env.DEV && isEmailTemplatesPreview()) {
   import('./dev/EmailTemplatesPreview.jsx').then(({ default: EmailTemplatesPreview }) => {

@@ -2,6 +2,18 @@
 
 Last updated: 2026-12-03
 
+## Team workspace redesign (approved 2026-12-03)
+
+Branch `feat/team-workspace-redesign`, base `c1ba89e410441495523825d1004b58c6cd645aa7`. [Specification](docs/team-workspace-redesign.md) · [DEV preview](docs/team-workspace-preview.md). Connector-only; local GitHub DNS unavailable. CRM-067 implementation submitted for CI, no runtime evidence yet. Subsequent tickets blocked; no PR, merge or deployment.
+
+- [CRM-067](docs/tickets/CRM-067-team-workspace-directory.md): IN_PROGRESS — CI and review pending · Flat Team workspace and member directory
+- [CRM-068](docs/tickets/CRM-068-team-directory-discovery.md): BLOCKED · Searchable member directory and responsive tables
+- [CRM-069](docs/tickets/CRM-069-team-member-lifecycle.md): BLOCKED · Permission-aware employee lifecycle management
+- [CRM-070](docs/tickets/CRM-070-team-invitation-access.md): BLOCKED · Invitation and module access experience
+- [CRM-071](docs/tickets/CRM-071-team-work-progress.md): BLOCKED · Organization work progress workspace
+- [CRM-072](docs/tickets/CRM-072-team-integrated-verification.md): BLOCKED · Integrated responsive, motion and accessibility verification
+- [CRM-073](docs/tickets/CRM-073-team-release-review.md): BLOCKED · Independent review and release readiness
+
 ## Email Template Studio redesign (approved 2026-12-03)
 
 Branch `feat/email-templates-redesign`; base `cdbaca158ff28deaaf966a86395e29d501f4a55d`. [Spec](docs/email-templates-redesign.md). CRM-054–058 reserved by parallel unified record detail milestone; allocated CRM-059–066. Connector-only (local GitHub DNS blocked). Upstream main integration authorized and performed on the feature branch only; no PR, merge into main or deployment.

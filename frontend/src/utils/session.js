@@ -9,7 +9,8 @@ export const isProjectsListPreview = () => import.meta.env.DEV && typeof window 
 export const isCampaignsListPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/campaigns-preview\/?$/.test(window.location.pathname);
 export const isTasksPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/tasks-preview\/?$/.test(window.location.pathname);
 export const isEmailTemplatesPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/email-templates-preview\/?$/.test(window.location.pathname);
-export const isDevelopmentPreview = () => isContactPreview() || isContactsListPreview() || isDashboardPreview() || isAccountsListPreview() || isOpportunitiesListPreview() || isProjectsListPreview() || isCampaignsListPreview() || isTasksPreview() || isEmailTemplatesPreview();
+export const isTeamPreview = () => import.meta.env.DEV && typeof window !== "undefined" && /^\/dev\/team-preview\/?$/.test(window.location.pathname);
+export const isDevelopmentPreview = () => isContactPreview() || isContactsListPreview() || isDashboardPreview() || isAccountsListPreview() || isOpportunitiesListPreview() || isProjectsListPreview() || isCampaignsListPreview() || isTasksPreview() || isEmailTemplatesPreview() || isTeamPreview();
 let previewIdentity = null;
 export function configurePreviewIdentity(identity) {
   if (!isDevelopmentPreview()) throw new Error("Preview identity is development-only");
