@@ -1,6 +1,19 @@
 # VSPH CRM — current engineering state
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
+
+## Email Template Studio redesign (approved 2026-12-03)
+
+Branch `feat/email-templates-redesign`; base `cdbaca158ff28deaaf966a86395e29d501f4a55d`. [Spec](docs/email-templates-redesign.md). CRM-054–058 reserved by parallel unified record detail milestone; allocated CRM-059–066. Connector-only (local GitHub DNS blocked). No PR, merge or deployment.
+
+- [CRM-059](docs/tickets/CRM-059-email-template-library.md): IN_PROGRESS — first slice authorized · Flat template library and DEV preview
+- [CRM-060](docs/tickets/CRM-060-email-template-preview.md): BLOCKED — prerequisites · Interactive recipient preview
+- [CRM-061](docs/tickets/CRM-061-email-template-studio.md): BLOCKED — prerequisites · Template studio and personalization
+- [CRM-062](docs/tickets/CRM-062-email-template-drafts.md): BLOCKED — prerequisites · Draft lifecycle and delivery protection
+- [CRM-063](docs/tickets/CRM-063-email-template-organization.md): BLOCKED — prerequisites · Template organization and reuse
+- [CRM-064](docs/tickets/CRM-064-html-email-redesign.md): BLOCKED — prerequisites · Professional HTML email redesign
+- [CRM-065](docs/tickets/CRM-065-visual-email-editor.md): BLOCKED — prerequisites · Controlled visual editor and safe upgrades
+- [CRM-066](docs/tickets/CRM-066-email-template-release-review.md): BLOCKED — prerequisites · Integrated QA and release review
 
 ## Contact detail redesign (approved 2026-12-02)
 
