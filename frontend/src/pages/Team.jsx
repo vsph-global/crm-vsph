@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  Ban, Check, Copy, Loader2, Mail, RefreshCw, ShieldCheck, UserPlus,
+  Ban, Check, Copy, Loader2, Mail, RefreshCw, ShieldCheck, UserPlus, Search, X,
 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import InviteEmployeeModal from '../components/modals/InviteEmployeeModal'
@@ -11,6 +11,7 @@ import { readSessionValue } from '../utils/session.js'
 import { mayManageEmployee } from '../components/team/accessDraft.js'
 import toast from 'react-hot-toast'
 import { initialsOf } from '../utils/profile'
+import { memberStatus, memberCounts, filterMembers } from '../components/team/memberDirectory.js'
 import './teamWorkspace.css'
 
 const EMPLOYEE_ROLES = ['USER', 'SALES', 'DATA', 'PRODUCTION', 'SPONSORSHIP', 'OPERATION']
@@ -27,6 +28,10 @@ const Team = () => {
   const [employees, setEmployees] = useState([])
   const [work, setWork] = useState(null)
   const [view, setView] = useState('members')
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const searchRef = useRef(null)
+  const statusRef = useRef(null)
   const [directoryError, setDirectoryError] = useState('')
   const [loading, setLoading] = useState(canManage)
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -115,6 +120,14 @@ const Team = () => {
     )
   }
 
+  const counts = memberCounts(employees)
+  const visibleMembers = filterMembers(employees, query, statusFilter)
+  const hasFilters = query.trim() !== '' || statusFilter !== 'all'
+  const resetFilters = () => {
+    setQuery('')
+    setStatusFilter('all')
+    searchRef.current?.focus()
+  }
   const accessLabel = (employee) => {
     if (employee.user_is_tenant_owner || employee.modules === null) return 'All modules'
     if (!employee.modules?.length) return 'Dashboard only'
@@ -215,49 +228,77 @@ const Team = () => {
 
         </section>}
 
-        {view === 'members' && <section aria-label="Members" className="team-section">
+        {view === 'members' && <section aria-label="Members" className="team-section team-directory">
           <div className="team-section-heading">
             <h2 className="text-sidebar text-lg font-semibold">Employees</h2>
-            <span className="text-xs text-secondary">{employees.length} total</span>
+            {!loading && !directoryError && <span className="text-xs text-secondary">{counts.all} total</span>}
+          </div>
+          <div className="team-directory-toolbar">
+            <div className="team-search">
+              <label className="sr-only" htmlFor="team-member-search">Search by name or email</label>
+              <Search size={16} aria-hidden="true" />
+              <input id="team-member-search" ref={searchRef} type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name or email" autoComplete="off" />
+              {query !== '' && <button type="button" className="team-clear-search" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus() }}><X size={16} aria-hidden="true" /></button>}
+            </div>
+            <div className="team-filter">
+              <label className="sr-only" htmlFor="team-member-status">Member status</label>
+              <select id="team-member-status" ref={statusRef} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                {[['all','All members'],['active','Active'],['invited','Invited'],['inactive','Inactive']].map(([value,label]) =>
+                  <option key={value} value={value}>{label}{!loading && !directoryError ? ' (' + counts[value] + ')' : ''}</option>
+                )}
+              </select>
+            </div>
+            {hasFilters && <button type="button" className="team-link team-reset" onClick={resetFilters}>Clear filters</button>}
+          </div>
+          <div className="team-directory-summary">
+            <p role="status" aria-live="polite" aria-atomic="true">{!loading && !directoryError ? (hasFilters ? visibleMembers.length + ' of ' + counts.all : counts.all) + (counts.all === 1 && !hasFilters ? ' member' : ' members') : ''}</p>
+            {!loading && !directoryError && counts.invited > 0 && statusFilter !== 'invited' && <button type="button" className="team-link team-invite-review" onClick={() => { setQuery(''); setStatusFilter('invited'); statusRef.current?.focus() }}><Mail size={14} aria-hidden="true" /> Review {counts.invited} pending {counts.invited === 1 ? 'invitation' : 'invitations'}</button>}
           </div>
 
-          <div className="team-table-scroll" tabIndex={0} role="region" aria-label="Employee directory, scroll horizontally if needed">
-            <table className="team-table team-members-table" aria-label="Employee directory">
-              <thead>
-                <tr className="team-table-head">
-                  <th scope="col" className="px-5 py-3 font-semibold">Employee</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Role</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Department</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Module access</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Status</th>
-                  <th scope="col" className="px-5 py-3 font-semibold text-right">Actions</th>
+          <div className="team-table-scroll team-directory-table">
+            <table role="table" className="team-table team-members-table" aria-label="Employee directory">
+              <thead role="rowgroup">
+                <tr role="row" className="team-table-head">
+                  <th role="columnheader" scope="col" className="px-5 py-3 font-semibold">Employee</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 font-semibold">Role</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 font-semibold">Department</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 font-semibold">Module access</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 font-semibold">Status</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody role="rowgroup" className="divide-y divide-border">
                 {loading ? (
-                  <tr>
-                    <td colSpan="6" className="py-14 text-center text-secondary">
+                  <tr role="row" className="team-directory-state">
+                    <td role="cell" colSpan="6" className="py-14 text-center text-secondary">
                       <Loader2 size={24} className="animate-spin text-vsph-core-blue mx-auto mb-2" />
                       Loading employees...
                     </td>
                   </tr>
                 ) : directoryError ? (
-                  <tr><td colSpan="6" className="py-10 text-center"><p role="alert">{directoryError}</p><button type="button" className="team-link mt-2" onClick={fetchEmployees}>Retry</button></td></tr>
+                  <tr role="row" className="team-directory-state"><td role="cell" colSpan="6" className="py-10 text-center"><p role="alert">{directoryError}</p><button type="button" className="team-link mt-2" onClick={fetchEmployees}>Retry</button></td></tr>
                 ) : employees.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" className="py-14 text-center text-secondary">
+                  <tr role="row" className="team-directory-state">
+                    <td role="cell" colSpan="6" className="py-14 text-center text-secondary">
                       <Mail size={24} className="text-slate-300 mx-auto mb-3" />
                       No employees yet. Invite your first team member.
                     </td>
                   </tr>
+                ) : visibleMembers.length === 0 ? (
+                  <tr role="row" className="team-directory-state"><td role="cell" colSpan="6" className="py-10 text-center">
+                    <Search size={22} className="mx-auto mb-2 text-slate-500" aria-hidden="true" />
+                    <p className="font-semibold text-sidebar">No matching members</p>
+                    <p className="text-secondary mt-1">No employees match the current search and status filter.</p>
+                    <button type="button" className="team-link mt-2" onClick={resetFilters}>Reset search and status</button>
+                  </td></tr>
                 ) : (
-                  employees.map((employee) => {
+                  visibleMembers.map((employee) => {
                     const isSelf = employee.user_id === currentUserId
-                    const pending = Boolean(employee.pendingInvitation)
+                    const pending = memberStatus(employee) === 'invited'
                     const busy = busyId === employee.user_id
                     return (
-                      <tr key={employee.user_id} className="hover:bg-vsph-light-blue/20 transition-colors">
-                        <th scope="row" className="px-5 py-4 font-normal text-left">
+                      <tr role="row" key={employee.user_id} className="team-member-row">
+                        <th role="rowheader" scope="row" className="team-identity px-5 py-4 font-normal text-left">
                           <div className="flex items-center gap-3">
                             <span className="w-9 h-9 rounded-full bg-vsph-light-blue/20 text-vsph-core-blue grid place-items-center font-bold text-xs shrink-0">
                               {initialsOf(employee.user_name || employee.user_email || 'U')}
@@ -276,7 +317,8 @@ const Team = () => {
                             </div>
                           </div>
                         </th>
-                        <td className="px-5 py-4">
+                        <td role="cell" className="team-member-role px-5 py-4">
+                          <span className="team-mobile-label" aria-hidden="true">Role</span>
                           {isSelf || !mayManageEmployee(currentOrgRole(), employee) ? (
                             <span className="text-xs font-medium text-sidebar">{roleLabel(employee)}</span>
                           ) : (
@@ -291,11 +333,13 @@ const Team = () => {
                             </select>
                           )}
                         </td>
-                        <td className="px-5 py-4 text-slate-600 text-xs">
+                        <td role="cell" className="team-member-department px-5 py-4 text-slate-600 text-xs">
+                          <span className="team-mobile-label" aria-hidden="true">Department</span>
                           {employee.user_department?.replace(/_/g, ' ') || '—'}
                         </td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2">
+                        <td role="cell" className="team-member-access px-5 py-4">
+                          <span className="team-mobile-label" aria-hidden="true">Module access</span>
+                          <div className="flex flex-wrap items-center gap-x-2">
                             <span className="text-xs text-slate-600">{accessLabel(employee)}</span>
                             {mayManageEmployee(currentOrgRole(),employee) && (
                               <button
@@ -308,7 +352,8 @@ const Team = () => {
                             )}
                           </div>
                         </td>
-                        <td className="px-5 py-4">
+                        <td role="cell" className="team-member-status px-5 py-4">
+                          <span className="team-mobile-label" aria-hidden="true">Status</span>
                           {pending ? (
                             <span className="team-status team-status-invited">
                               Invited
@@ -323,8 +368,8 @@ const Team = () => {
                             </span>
                           )}
                         </td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td role="cell" className="team-member-actions px-5 py-4">
+                          <div className="team-row-actions flex flex-wrap items-center justify-end gap-1.5">
                             {pending && mayManageEmployee(currentOrgRole(),employee) && (
                               <button
                                 onClick={() => resend(employee)}

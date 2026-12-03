@@ -23,6 +23,11 @@ let employees = options.get('empty') === '1' ? [] : [
   row('fixture-invite','Taylor Shah','USER','SALES',false,['CONTACTS'],true),
   row('fixture-inactive','Casey Rao','SALES','SALES',false,[]),
 ];
+if (options.get('long') === '1' && employees.length) {
+  const long = row('fixture-long','SyntheticLongMember With An Exceptionally Long Name For Responsive Testing','PRODUCTION','HUMAN_RESOURCES',true,['CONTACTS','ACCOUNTS','OPPORTUNITIES','PROJECTS','CAMPAIGNS','TASKS']);
+  long.user_email = 'synthetic-long-address-for-responsive-testing-without-truncation@example.invalid';
+  employees.push(long);
+}
 let failFirst = options.get('error') === '1';
 let sequence = 0;
 configurePreviewIdentity({vsph_user_id:actorId,vsph_user_name:'Team preview administrator',vsph_user_role:role==='EMPLOYEE'?'DATA':'ADMIN',vsph_user_owner:String(role==='ORG_SUPER_ADMIN'),vsph_org_role:role});
@@ -55,7 +60,7 @@ configurePreviewApi(async (method, endpoint, data) => {
   }
   throw Error('Unsupported synthetic Team operation');
 });
-function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
+function Banner(){return <div className="flex flex-wrap gap-3 px-4 py-2 bg-page-bg border-b border-border text-sm"><strong>TEAM_WORKSPACE_DEV_FIXTURE</strong><span>Synthetic records · in-memory changes only</span>{[['?clean=1','Clean'],['?role=owner','Owner'],['?role=employee','Employee'],['?empty=1','Empty'],['?error=1','Error'],['?long=1','Long content'],['/dev/team-preview','Reset']].map(([href,label])=><a key={href} href={href} className="text-vsph-core-blue underline">{label}</a>)}</div>}
 function Outside(){return <section><h1>Outside the Team preview</h1><Link to="/v2/team">Return to Team</Link></section>}
 export default function TeamWorkspacePreview(){
   const [router] = useState(()=>createMemoryRouter([{element:<><DashboardV2Layout previewBanner={options.get('clean')==='1'?null:<Banner/>} onPreviewExit={()=>window.location.assign('/')}/><Toaster position="top-right"/></>,children:[{path:'/v2/team',element:<OrgGuard><Team/></OrgGuard>},{path:'*',element:<Outside/>}]}],{initialEntries:['/v2/team']}));

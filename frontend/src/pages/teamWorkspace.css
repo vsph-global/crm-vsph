@@ -35,3 +35,53 @@
 .team-workspace :is(button,select,[tabindex]):focus-visible{outline:2px solid var(--color-vsph-core-blue);outline-offset:2px}
 @media(max-width:768px){.team-heading h1{font-size:24px}.team-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.team-table-scroll{padding-bottom:8px}}
 @media(prefers-reduced-motion:reduce){.team-workspace :is(button,tr,select){transition:none!important}.team-workspace .animate-spin{animation:none!important}}
+
+/* Directory discovery: search and one status filter, no additional surfaces. */
+.team-directory{container-type:inline-size}
+.team-directory-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-block:4px 8px}
+.team-search{display:flex;align-items:center;gap:8px;flex:0 1 360px;min-width:0;min-height:44px;padding-inline:12px 4px;border:1px solid #8495a8;border-radius:6px;color:#526176;transition:border-color 100ms;background:transparent}
+.team-search:focus-within{outline:2px solid var(--color-vsph-core-blue);outline-offset:2px}
+.team-search>svg{flex:none}
+.team-search input{flex:1;min-width:0;width:100%;border:0;background:transparent;box-shadow:none;padding:0;font:inherit;min-height:42px;color:#172033}
+.team-search input:focus{outline:none;box-shadow:none}
+.team-search input::-webkit-search-cancel-button{appearance:none}
+.team-clear-search{display:grid;place-items:center;flex:none;width:36px;height:36px;border:0;border-radius:4px;color:#526176;background:transparent;cursor:pointer;transition:background-color 100ms,color 100ms}
+.team-clear-search:hover{background:#e2e8f0;color:var(--color-vsph-core-blue)}
+.team-filter{min-width:0;flex:0 1 auto}
+.team-filter select{min-height:44px;max-width:100%;padding:0 12px;border:1px solid #8495a8;border-radius:6px;background:transparent;color:#334155;font:inherit;cursor:pointer;transition:border-color 100ms}
+.team-filter select:hover{border-color:var(--color-vsph-core-blue)}
+.team-reset{padding-inline:8px;min-height:44px}
+.team-directory-summary{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 16px;min-height:36px;color:#526176;font-size:12px;margin-bottom:8px}
+.team-invite-review{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.team-mobile-label{display:none}
+/* Prior desktop table floor is 960px; a 32px buffer avoids edge clipping.
+   The container, not the viewport, controls reflow. Explicit table roles
+   retain semantics when the native elements use grid/block display. */
+@container (max-width:992px){
+  .team-directory-table{overflow:visible;padding-bottom:0}
+  .team-members-table{display:block;min-width:0;width:100%}
+  .team-members-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+  .team-members-table tbody{display:block}
+  .team-members-table .team-member-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;padding-block:16px;background:transparent}
+  .team-members-table .team-member-row :is(td,th){display:block;min-width:0;max-width:none;padding:0}
+  .team-members-table .team-identity{grid-column:1/-1}
+  .team-members-table .team-member-actions{grid-column:1/-1}
+  .team-row-actions{justify-content:flex-start}
+  .team-row-actions:empty{display:none}
+  .team-mobile-label{display:block;font-size:11px;font-weight:600;color:#526176;margin-bottom:4px}
+  .team-member-role .team-role-select{max-width:100%;min-height:44px}
+  .team-member-access .team-link{min-height:44px}
+  .team-member-actions button{min-height:44px}
+  .team-members-table .team-directory-state,.team-members-table .team-directory-state td{display:block;width:100%}
+}
+@container (max-width:420px){
+  .team-search{flex:1 1 100%}
+  .team-filter{flex:1 1 auto}
+  .team-filter select{width:100%}
+  .team-members-table .team-member-row{gap:12px 10px}
+  .team-search input,.team-filter select{font-size:16px}
+}
+@container (max-width:300px){
+  .team-members-table .team-member-row{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){.team-search,.team-clear-search,.team-filter select{transition:none}}

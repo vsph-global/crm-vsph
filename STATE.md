@@ -4,10 +4,10 @@ Last updated: 2026-12-03
 
 ## Team workspace redesign (approved 2026-12-03)
 
-Branch `feat/team-workspace-redesign`, base `c1ba89e410441495523825d1004b58c6cd645aa7`. [Specification](docs/team-workspace-redesign.md) · [DEV preview](docs/team-workspace-preview.md). Connector-only; local GitHub DNS unavailable. CRM-067 CI 47151275273 FAILED (Team invitation selector ambiguity and unreachable pre-draft migration baseline); both corrected, fresh CI pending. CRM-068 authorized but blocked on CRM-067 verification; no PR, merge or deployment.
+Branch `feat/team-workspace-redesign`, base `c1ba89e410441495523825d1004b58c6cd645aa7`. [Specification](docs/team-workspace-redesign.md) · [DEV preview](docs/team-workspace-preview.md). Connector-only; local GitHub DNS unavailable. CRM-067 corrective CI 47153734520 SUCCESS at 62e2db9; maintainer authorized CRM-068. CRM-068 implementation submitted for CI; independent review and screenshot inspection remain pending; no PR, merge or deployment.
 
-- [CRM-067](docs/tickets/CRM-067-team-workspace-directory.md): IN_PROGRESS — corrective CI and review pending · Flat Team workspace and member directory
-- [CRM-068](docs/tickets/CRM-068-team-directory-discovery.md): BLOCKED — authorized, awaits CRM-067 verification · Searchable member directory and responsive tables
+- [CRM-067](docs/tickets/CRM-067-team-workspace-directory.md): IN_REVIEW — corrective CI SUCCESS, independent/visual review pending · Flat Team workspace and member directory
+- [CRM-068](docs/tickets/CRM-068-team-directory-discovery.md): IN_PROGRESS — implementation submitted, CI pending · Searchable member directory and responsive tables
 - [CRM-069](docs/tickets/CRM-069-team-member-lifecycle.md): BLOCKED · Permission-aware employee lifecycle management
 - [CRM-070](docs/tickets/CRM-070-team-invitation-access.md): BLOCKED · Invitation and module access experience
 - [CRM-071](docs/tickets/CRM-071-team-work-progress.md): BLOCKED · Organization work progress workspace

@@ -45,16 +45,75 @@ test('employee denied, empty and recoverable error states',async({page})=>{
   await page.getByRole('button',{name:'Retry'}).click();
   await expect(page.getByText('Jordan Lee',{exact:true})).toBeVisible();
 });
-test('phone contains scrolling in the table and honors reduced motion',async({page},testInfo)=>{
+test('phone reflows directory without scrolling and honors reduced motion',async({page},testInfo)=>{
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/dev/team-preview?clean=1');
   await expect(page.getByRole('table',{name:'Employee directory'})).toBeVisible();
-  const region=page.getByRole('region',{name:'Employee directory, scroll horizontally if needed'});
-  await expect(region).toBeVisible();
-  expect(await region.evaluate(e=>e.scrollWidth>e.clientWidth)).toBeTruthy();
+  const table=page.getByRole('table',{name:'Employee directory'});
+  await expect(table.getByRole('rowheader').filter({hasText:'Jordan Lee'})).toBeVisible();
+  await expect(table.getByRole('columnheader',{name:'Department'})).toBeAttached();
+  const region=page.locator('.team-directory-table');
+  expect(await region.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  await region.focus();
-  await expect(region).toBeFocused();
+  const search=page.getByRole('searchbox',{name:'Search by name or email'});
+  await search.focus();
+  await expect(search).toBeFocused();
+  await expect(table.getByRole('button',{name:'Manage access for Jordan Lee'})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('team-mobile.png')});
+});
+
+test('search and single status filter combine, counts remain global, reset restores focus',async({page})=>{
+  await page.goto('/dev/team-preview?clean=1');
+  const table=page.getByRole('table',{name:'Employee directory'});
+  const search=page.getByRole('searchbox',{name:'Search by name or email'});
+  const status=page.getByRole('combobox',{name:'Member status'});
+  const summary=page.locator('.team-directory-summary').getByRole('status');
+  await expect(summary).toHaveText('6 members');
+  await expect(status.getByRole('option',{name:'Active (4)'})).toBeAttached();
+  await search.fill('  FIXTURE-DATA@EXAMPLE.INVALID  ');
+  await expect(summary).toHaveText('1 of 6 members');
+  await expect(table.getByRole('rowheader')).toHaveCount(1);
+  await expect(table.getByText('Jordan Lee',{exact:true})).toBeVisible();
+  await status.selectOption('invited');
+  await expect(table.getByText('No matching members')).toBeVisible();
+  await expect(summary).toHaveText('0 of 6 members');
+  await page.getByRole('button',{name:'Reset search and status'}).click();
+  await expect(search).toBeFocused();
+  await expect(summary).toHaveText('6 members');
+  await page.getByRole('button',{name:'Review 1 pending invitation'}).click();
+  await expect(status).toHaveValue('invited');
+  await expect(status).toBeFocused();
+  await expect(table.getByText('Taylor Shah',{exact:true})).toBeVisible();
+  await expect(table.getByRole('rowheader')).toHaveCount(1);
+  await status.selectOption('inactive');
+  await expect(table.getByText('Casey Rao',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Clear filters'}).click();
+  await search.fill('mOrGaN');
+  await expect(table.getByRole('rowheader')).toHaveCount(2);
+  await page.getByRole('button',{name:'Clear search'}).click();
+  await expect(search).toBeFocused();
+  await expect(table.getByRole('rowheader')).toHaveCount(6);
+  await search.fill('Jordan');
+  await page.getByRole('button',{name:'Work progress',exact:true}).click();
+  await page.getByRole('button',{name:'Members',exact:true}).click();
+  await expect(search).toHaveValue('Jordan');
+  await expect(table.getByRole('rowheader')).toHaveCount(1);
+});
+test('long content and narrow reflow retain all fields and actions',async({page},testInfo)=>{
+  await page.goto('/dev/team-preview?clean=1&long=1');
+  const table=page.getByRole('table',{name:'Employee directory'});
+  const longRow=table.getByRole('row').filter({hasText:'SyntheticLongMember'});
+  await expect(longRow).toBeVisible();
+  for(const width of [1280,1100,1024,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    expect(await page.locator('.team-directory-table').evaluate(e=>e.scrollWidth<=e.clientWidth+1), 'directory overflow at '+width).toBeTruthy();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), 'page overflow at '+width).toBeTruthy();
+    await expect(longRow.getByText('HUMAN RESOURCES',{exact:true})).toBeVisible();
+    await expect(longRow.getByText('Contacts, Accounts +4',{exact:true})).toBeVisible();
+    await expect(longRow.getByRole('button',{name:/Manage access for SyntheticLongMember/})).toBeVisible();
+    const info=await page.locator('.team-directory').evaluate(el=>({width:el.clientWidth,layout:getComputedStyle(el.querySelector('.team-member-row')).display}));
+    expect(info.layout).toBe(info.width<=992?'grid':'table-row');
+  }
+  await page.screenshot({path:testInfo.outputPath('team-long-mobile.png')});
 });
