@@ -28,10 +28,10 @@ export default function TemplateStudio({record,canWrite,onClose,onSaved}){
   }
  },[blocker]);
  useEffect(()=>{
-  if(!dirty&&!saving)return;
+  if(!dirty&&!saving&&!importing)return;
   const warn=event=>{event.preventDefault();event.returnValue="";};
   window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);
- },[dirty,saving]);
+ },[dirty,saving,importing]);
  const requestClose=()=>{
   if(lock.current||saving||importLock.current)return;
   if(dirty&&!window.confirm("Discard unsaved template changes?"))return;

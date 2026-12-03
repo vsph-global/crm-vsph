@@ -12,3 +12,6 @@ Open New Template or an existing Edit action on the same DEV route. Full-screen 
 
 ## CRM-062 saved drafts
 Use ?clean=1&drafts=1. The library requests include_drafts=1; delivery selectors use the default ready-only list. Save draft permits blank/partial content (blank name becomes Untitled template); Mark ready validates name, subject, HTML. Default demotion requires explicit confirmation and removes the default. Existing ready templates and historical campaign records remain intact. Preview fixtures are in memory; actual persistence requires the additive migration. No production migration or real email was performed.
+
+## CRM-063 organization and reuse
+The standard populated preview now includes categorized synthetic templates. Use Filter by category with search/status/default filters, and assign a category in the studio. More actions → Duplicate as draft creates a separate non-default record and switches to Drafts; Export HTML downloads raw source only. In studio, Import HTML accepts valid UTF-8 .html/.htm up to 65,535 bytes; replacing nonempty HTML requires confirmation. Subject/plain text are unchanged. Export is raw HTML, not a complete template backup. Imported content is untrusted and only rendered in the existing restricted preview. Existing production categories default to Uncategorized; no production migration run.

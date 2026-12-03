@@ -1,9 +1,9 @@
 # CRM-063 — Template organization and reuse
 
-- Status: BLOCKED
+- Status: IN_PROGRESS
 - Feature/spec: [Email template redesign](../email-templates-redesign.md)
-- Blocked by: CRM-062
-- Owner/session: Unassigned
+- Blocked by: CRM-062 — green CI 47087139482 at 815ec80; maintainer authorized progression.
+- Owner/session: Email template implementation session
 - Branch/base revision: feat/email-templates-redesign / cdbaca158ff28deaaf966a86395e29d501f4a55d
 - Risk: Standard
 
@@ -31,11 +31,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: NOT RUN
-- Acceptance evidence: Pending
+- Checks: NOT RUN locally (connector-only); fresh CI pending.
+- Acceptance evidence: Additive category enum, existing records UNCATEGORIZED, eight predefined categories, studio assignment and combined library filters, server-side tenant/category validation, permission-aware contextual reuse actions. Duplicate uses the stored source in a tenant-locked transaction, new ID, original subject/HTML/text/category, always non-default DRAFT; client overrides ignored. UTF-8 .html/.htm import limited to 65,535 bytes (MySQL TEXT), confirmation before replacing source, no execution; raw HTML download only, not metadata or plain text. Populated migration, authenticated HTTP/DB, frontend unit/browser regressions authored; fresh CI and visual review pending.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
-- Next authorized action: Await prerequisites and maintainer progression.
+- Next authorized action: Verify fresh CI, independent/visual review; next slice not yet authorized.
 - Updated: 2026-12-03

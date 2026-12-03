@@ -1,6 +1,6 @@
 # CRM-062 — Draft lifecycle and delivery protection
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Email template redesign](../email-templates-redesign.md)
 - Blocked by: CRM-061 — CI 47080874675 SUCCESS at 8a482fc; maintainer authorized progression.
 - Owner/session: Email template implementation session
@@ -31,11 +31,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: CI [47083000395](https://github.com/ThunderKhan/crm-vsph/actions/runs/47083000395) at 217c73e: focused/full frontend unit tests, build, production fixture exclusion, contact lint, full lint regression gate, both browser suites, backend regression, empty database bootstrap, populated pre-draft upgrade and Prisma schema parity PASS. Scoped Email Templates ESLint FAIL: one pre-existing react-hooks/set-state-in-effect finding in CampaignEmailComposer.jsx, newly exposed by including the composer in the strict scope. Replace synchronous effect preference restoration with guarded lazy state initializers; persist inline template creation through the existing preference handler. Ready-only fetch remains fresh on every opening. No lint rule or test changes. Fresh CI pending; local runtime NOT RUN.
-- Acceptance evidence: Additive READY/DRAFT enum migration; explicit management listing, ready-only legacy listing and selectors; save incomplete drafts, explicit promotion validation, transactional default protection, scoped contact/campaign/test-send guards and HTTP/DB/browser regressions. Historical snapshots unchanged. Default demotion requires explicit confirmation and false flag; no production schema action authorized. Blank draft receives Untitled template label. Campaign payloads without template_id remain permitted as independent custom messages; no provenance enforcement on copied text. Initial functional and migration gates passed; lint remediation authored, fresh CI pending.
+- Checks: CI [47083000395](https://github.com/ThunderKhan/crm-vsph/actions/runs/47083000395) at 217c73e: focused/full frontend unit tests, build, production fixture exclusion, contact lint, full lint regression gate, both browser suites, backend regression, empty database bootstrap, populated pre-draft upgrade and Prisma schema parity PASS. Scoped Email Templates ESLint FAIL: one pre-existing react-hooks/set-state-in-effect finding in CampaignEmailComposer.jsx, newly exposed by including the composer in the strict scope. Replace synchronous effect preference restoration with guarded lazy state initializers; persist inline template creation through the existing preference handler. Ready-only fetch remains fresh on every opening. No lint rule or test changes. Fresh CI [47087139482](https://github.com/ThunderKhan/crm-vsph/actions/runs/47087139482) SUCCESS at 815ec80; local runtime NOT RUN.
+- Acceptance evidence: Additive READY/DRAFT enum migration; explicit management listing, ready-only legacy listing and selectors; save incomplete drafts, explicit promotion validation, transactional default protection, scoped contact/campaign/test-send guards and HTTP/DB/browser regressions. Historical snapshots unchanged. Default demotion requires explicit confirmation and false flag; no production schema action authorized. Blank draft receives Untitled template label. Campaign payloads without template_id remain permitted as independent custom messages; no provenance enforcement on copied text. Initial functional and migration gates passed; lint remediation verified by fresh CI; independent and visual review pending.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
-- Next authorized action: Verify fresh CI including isolated migration and delivery denial; no next slice authorized.
+- Next authorized action: Maintainer authorized CRM-063 after green CI; retain IN_REVIEW until independent/visual review and integration.
 - Updated: 2026-12-03
