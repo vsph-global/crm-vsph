@@ -1,6 +1,16 @@
 # VSPH CRM — current engineering state
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
+
+## Unified record detail redesign (approved 2026-12-03)
+
+Branch `feat/unified-record-detail-redesign`; fork and upstream main match at `cdbaca158ff28deaaf966a86395e29d501f4a55d`. [Specification](docs/record-detail-redesign.md). Local GitHub DNS blocked; connector-only. No PR, merge or deployment authorized.
+
+- [CRM-054](docs/tickets/CRM-054-opportunity-detail-layout.md): IN_PROGRESS — Implement Opportunity detail and verify foundation
+- [CRM-055](docs/tickets/CRM-055-project-detail-layout.md): BLOCKED — CRM-054 automated checkpoint
+- [CRM-056](docs/tickets/CRM-056-campaign-detail-layout.md): BLOCKED — CRM-054 automated checkpoint
+- [CRM-057](docs/tickets/CRM-057-record-detail-verification.md): BLOCKED — CRM-054, CRM-055, CRM-056 automated checkpoints
+- [CRM-058](docs/tickets/CRM-058-record-detail-release-review.md): BLOCKED — CRM-057 verification
 
 ## Contact detail redesign (approved 2026-12-02)
 
