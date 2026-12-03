@@ -10,3 +10,6 @@ http://localhost:5173/dev/campaigns-preview?clean=1 — select Enterprise outrea
 
 ## Integrated stress cases (CRM-057)
 Append `&recordState=long`, `&recordState=minimal`, `&recordState=error` or `&recordState=loading` to the three record 1 preview URLs above (for campaigns, select Enterprise outreach). Error is one-shot: Retry for Opportunity, back and reopen for Project/Campaign. Loading is controlled by the development-only browser event `window.dispatchEvent(new Event("record-detail-preview-release"))`. Capture 360/768/1440/1920 screenshots and check scroll, focus, long wrapping, missing values, and read-only roles. CI uploads record-detail-visual-evidence; manual acceptance remains outstanding.
+
+## Verified evidence
+Integrated [CI 47068948695](https://github.com/ThunderKhan/crm-vsph/actions/runs/47068948695) at `2a97f7a` passed all 452 tests; [artifact](https://github.com/ThunderKhan/crm-vsph/actions/runs/47068948695/artifacts/15702355006) contains 15 stress/minimal screenshots inspected by the implementer. See [release audit](record-detail-release-audit.md). Normal-record maintainer visual acceptance remains pending.

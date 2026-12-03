@@ -1,9 +1,9 @@
 # CRM-058 — Integrated release review
 
-- Status: BLOCKED
+- Status: IN_REVIEW
 - Feature/spec: [record-detail-redesign.md](../record-detail-redesign.md)
-- Blocked by: CRM-057 verification
-- Owner/session: Unassigned
+- Blocked by: None for audit; final CI, independent and maintainer acceptance outstanding
+- Owner/session: ChatGPT
 - Branch/base revision: feat/unified-record-detail-redesign / cdbaca158ff28deaaf966a86395e29d501f4a55d
 - Risk: Standard
 
@@ -22,9 +22,12 @@ Final revision CI, compare with upstream, independent review and visual acceptan
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: NOT RUN
+- Checks: PASS at reviewed application revision 2a97f7a (452 tests); final audit revision CI pending
 - Independent review: Pending
 
 ## Handoff
-Next: Await blocking evidence.
+Next: Confirm final audit revision CI, independent review and explicit visual acceptance; then seek separate PR authorization.
 Updated 2026-12-03.
+
+## Release audit
+[Integrated release audit](../record-detail-release-audit.md) records the complete verified scope, CI evidence, downloaded screenshot review, permission and contract parity, rollback and post-release smoke plan. Original 27-path diff contains no backend/schema/dependency changes. No application changes for this ticket. Added audit document to existing CI path filter so this release checkpoint automatically runs fresh verification. No independent reviewer, maintainer visual approval, PR, merge or deploy claimed. Keep IN_REVIEW.

@@ -7,6 +7,7 @@ on:
       - 'frontend/**'
       - 'backend/**'
       - '.github/workflows/contact-release-validation.yml'
+      - 'docs/record-detail-release-audit.md'
 permissions:
   contents: read
 concurrency:

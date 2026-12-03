@@ -9,8 +9,8 @@ Branch `feat/unified-record-detail-redesign`; fork and upstream main match at `c
 - [CRM-054](docs/tickets/CRM-054-opportunity-detail-layout.md): IN_REVIEW — CI 47052108692 SUCCESS at 3be4334 (333 passing tests); final review pending
 - [CRM-055](docs/tickets/CRM-055-project-detail-layout.md): IN_REVIEW — CI 47058306460 SUCCESS at bf10af3 (364 passing tests); final review pending
 - [CRM-056](docs/tickets/CRM-056-campaign-detail-layout.md): IN_REVIEW — CI 47065967173 SUCCESS at 8026ee9 (405 passing tests); final review pending
-- [CRM-057](docs/tickets/CRM-057-record-detail-verification.md): IN_PROGRESS — integrated stress, Accounts regression and preview isolation gates authored; fresh CI pending
-- [CRM-058](docs/tickets/CRM-058-record-detail-release-review.md): BLOCKED — CRM-057 verification
+- [CRM-057](docs/tickets/CRM-057-record-detail-verification.md): IN_REVIEW — CI 47068948695 SUCCESS at 2a97f7a (452 passing tests); 15 screenshots inspected; maintainer and independent review pending
+- [CRM-058](docs/tickets/CRM-058-record-detail-release-review.md): IN_REVIEW — [release audit](docs/record-detail-release-audit.md) recorded; fresh final CI, independent review and explicit visual acceptance pending
 
 ## Contact detail redesign (approved 2026-12-02)
 
