@@ -8,13 +8,13 @@ import { canDoAction } from "../utils/modules";
 import {projectDateLabel} from "./project/projectListUtils.mjs";
 import { RecordHeader, RecordHighlights, RecordField, RecordLayout, RecordTabs, RecordSection, RecordFields, RecordContext, RecordStatus, RecordLoading } from "./record-detail/RecordDetailLayout.jsx";
 
-const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
+const ProjectDetail = ({ onClose, projectId, onEdit }) => {
   const canCreateTask = canDoAction("TASKS", "CREATE");
   const canEdit = canDoAction("PROJECTS", "EDIT");
   const canDelete = canDoAction("PROJECTS", "DELETE");
   const canViewActivity=canDoAction("PROJECTS","VIEW")&&(canDoAction("CONTACTS","VIEW")||canDoAction("TASKS","VIEW"));
   const [projData, setProjData] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(projectId));
   const [activeTab, setActiveTab] = useState("Details");
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -30,22 +30,16 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
   },[moreMenuOpen]);
 
   useEffect(() => {
-    if (isOpen && projectId) {
-      setLoading(true);
-      api
-        .get(`/api/projects/${projectId}`)
-        .then((res) => {
-          if (res.success) setProjData(res.data);
-        })
-        .catch((error) => console.error("Error fetching project details:", error))
-        .finally(() => setLoading(false));
-    } else {
-      setProjData(null);
-      setActiveTab("Details");
-    }
-  }, [isOpen, projectId]);
-
-  if (!isOpen) return null;
+    if (!projectId) return;
+    let active = true;
+    api.get("/api/projects/" + encodeURIComponent(projectId))
+      .then(res => {
+        if (active && res?.success && res.data?.project_id === projectId) setProjData(res.data);
+      })
+      .catch(() => { if (active) setProjData(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [projectId]);
 
   if(loading||!projData)return <div className="crm-record-workspace"><RecordHeader module="Projects" onBack={onClose}/>{loading?<RecordLoading label="Loading project…"/>:<div role="status" className="py-12 text-center">Project not found or unavailable.</div>}</div>;
   const name=projData.project_name || "Project";
@@ -106,4 +100,8 @@ const ProjectDetailView = ({ isOpen, onClose, projectId, onEdit }) => {
   </>;
 };
 
-export default ProjectDetailView;
+// Reset record-local state when a different record is opened or the view closes.
+export default function ProjectDetailView(props) {
+  if (!props.isOpen) return null;
+  return <ProjectDetail key={props.projectId || "none"} {...props}/>;
+}

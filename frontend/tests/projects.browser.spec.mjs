@@ -175,3 +175,17 @@ test("project record opens existing edit and task forms without writes",async({p
  await page.getByRole("button",{name:"Edit Project",exact:true}).click();
  const edit=page.getByRole("dialog",{name:"Edit project"});await expect(edit).toBeVisible();await edit.getByRole("button",{name:"Cancel",exact:true}).click();await expect(edit).toHaveCount(0);
 });
+
+test("project detail resets record and selected view when another project opens",async({page})=>{
+ await page.goto(path+"&project_id=preview-project-1");
+ await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Activity",exact:true}).click();
+ await expect(page.getByText("Synthetic call",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Back to projects"}).click();
+ await page.getByRole("button",{name:"Meridian",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Meridian",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Details",exact:true})).toHaveAttribute("aria-pressed","true");
+ await expect(page.getByRole("button",{name:"Project information"})).toBeVisible();
+ await expect(page.getByText("Synthetic call",{exact:true})).toHaveCount(0);
+});
