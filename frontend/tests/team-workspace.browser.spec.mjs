@@ -363,3 +363,90 @@ test('empty organization work has no invented rates and wrong scope fails closed
  await expect(page.getByRole('alert')).toContainText('Could not load organization work metrics.');
  await expect(page.locator('.team-metrics')).toHaveCount(0);
 });
+
+test('integrated viewport matrix captures actual long record, dialog, and both work views',async({page},testInfo)=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/dev/team-preview?clean=1&long=1&unassignedWork=1');
+ for(const [width,height] of [[1440,900],[1280,800],[768,1024],[390,844],[320,844],[720,450]]){
+  await page.setViewportSize({width,height});
+  const search=page.getByRole('searchbox',{name:'Search by name or email'});
+  await page.getByRole('button',{name:'Members',exact:true}).click();
+  await search.fill('SyntheticLongMember');
+  const long=page.getByRole('rowheader').filter({hasText:'SyntheticLongMember'});
+  await expect(long).toBeVisible();
+  await long.scrollIntoViewIfNeeded();
+  expect(await page.locator('.team-directory-table').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('team-integrated-members-'+width+'x'+height+'.png')});
+  const invite=page.getByRole('button',{name:'Invite employee',exact:true});
+  await invite.click();
+  const dialog=page.getByRole('dialog',{name:'Invite employee',exact:true});
+  await expect(dialog.getByLabel('Full name')).toBeFocused();
+  expect(await dialog.locator('.creation-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
+  await expect(dialog).toHaveCSS('animation-name','none');
+  await page.screenshot({path:testInfo.outputPath('team-integrated-invite-'+width+'x'+height+'.png')});
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button',{name:'Work progress',exact:true}).click();
+  const table=page.getByRole('table',{name:'Work progress by person'});
+  await expect(table.getByRole('rowheader',{name:'Unassigned'})).toBeVisible();
+  const region=page.getByRole('region',{name:'Work progress table, scroll horizontally if needed'});
+  await region.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('team-integrated-work-'+width+'x'+height+'.png')});
+ }
+});
+test('keyboard opens and dismisses compact lifecycle dialog, reduced motion and modal focus',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/dev/team-preview?clean=1');
+ const search=page.getByRole('searchbox',{name:'Search by name or email'});
+ await search.focus();await expect(search).toBeFocused();
+ await page.keyboard.type('Jordan');
+ await expect(page.getByRole('rowheader').filter({hasText:'Jordan Lee'})).toBeVisible();
+ const trigger=page.getByRole('button',{name:'More actions for Jordan Lee'});
+ await trigger.focus();await page.keyboard.press('Enter');
+ const menu=page.getByRole('group',{name:'Actions for Jordan Lee'});
+ await expect(menu).toBeVisible();await expect(menu).toHaveCSS('animation-name','none');
+ await expect(menu.getByRole('button',{name:'Change role'})).toBeFocused();
+ await page.keyboard.press('Tab');
+ await expect(menu.getByRole('button',{name:'Deactivate employee'})).toBeFocused();
+ await page.keyboard.press('Enter');
+ const dialog=page.getByRole('dialog',{name:'Deactivate employee'});
+ await expect(dialog.getByRole('button',{name:'Cancel'})).toBeFocused();
+ await expect(dialog).toHaveCSS('animation-name','none');
+ const bounds=await dialog.boundingBox();
+ expect(bounds.height).toBeLessThan(400);
+ expect(bounds.x).toBeGreaterThanOrEqual(0);
+ expect(bounds.x+bounds.width).toBeLessThanOrEqual(390);
+ await page.keyboard.press('Tab');
+ await expect(dialog.getByRole('button',{name:'Deactivate',exact:true})).toBeFocused();
+ await page.keyboard.press('Shift+Tab');
+ await expect(dialog.getByRole('button',{name:'Cancel'})).toBeFocused();
+ await page.screenshot({path:testInfo.outputPath('team-integrated-confirm-mobile.png')});
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(trigger).toBeFocused();
+ const access=page.getByRole('button',{name:'Manage access for Jordan Lee'});
+ await access.focus();await page.keyboard.press('Enter');
+ const grants=page.getByRole('dialog',{name:'Module access · Jordan Lee'});
+ await expect(grants).toBeVisible();
+ for(let i=0;i<8;i++){
+  await page.keyboard.press('Tab');
+  expect(await grants.evaluate(e=>e.contains(document.activeElement))).toBeTruthy();
+ }
+ await page.keyboard.press('Escape');
+ await expect(grants).toHaveCount(0);
+});
+test('directory retry announces loading and restores keyboard focus; work remains independent',async({page},testInfo)=>{
+ await page.goto('/dev/team-preview?clean=1&error=1&slowDirectory=1');
+ await expect(page.getByRole('alert')).toContainText('Could not load employees');
+ await page.screenshot({path:testInfo.outputPath('team-integrated-directory-error.png')});
+ await page.getByRole('button',{name:'Retry',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'Loading employees...'})).toBeVisible();
+ await expect(page.getByText('No employees yet. Invite your first team member.')).toHaveCount(0);
+ await expect(page.getByRole('rowheader').filter({hasText:'Jordan Lee'})).toBeVisible();
+ await expect(page.getByRole('searchbox',{name:'Search by name or email'})).toBeFocused();
+ await page.getByRole('button',{name:'Work progress',exact:true}).click();
+ await expect(page.getByRole('table',{name:'Work progress by person'})).toBeVisible();
+});

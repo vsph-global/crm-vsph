@@ -140,3 +140,16 @@
 @container (max-width:650px){.team-progress .team-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}}
 @container (max-width:360px){.team-progress .team-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.team-work-rates{grid-template-columns:minmax(0,1fr);gap:18px}}
 @media(prefers-reduced-motion:reduce){.team-work-refresh{transition:none}}
+
+/* Integrated QA: keep small lifecycle confirmations content-sized, including
+   when fixed-position inset rules would otherwise stretch the dialog. */
+.creation-surface[data-variant="instant"]:has(.team-lifecycle-form){height:fit-content;max-height:calc(100dvh - 32px)}
+.creation-surface[data-variant="instant"]:has(.team-lifecycle-form) .creation-shell{height:fit-content;max-height:calc(100dvh - 32px)}
+.creation-surface[data-variant="instant"]:has(.team-lifecycle-form) .creation-header>div{min-width:0;overflow-wrap:anywhere}
+.creation-surface[data-variant="instant"]:has(.team-lifecycle-form) .creation-close{flex-shrink:0}
+@media(max-width:420px){.team-lifecycle-form{padding:16px}.team-lifecycle-form select{font-size:16px}}
+/* Keep the review from obscuring focused controls and permit user agents'
+   own high-contrast colors. */
+.team-workspace :focus-visible{scroll-margin-block:12px}
+.creation-surface[data-variant="team"] .creation-body{scroll-padding-block:12px}
+@media(forced-colors:active){.team-views button[aria-pressed=true]{border-bottom-color:Highlight}.team-workspace :is(button,select,[tabindex]):focus-visible{outline-color:Highlight}}

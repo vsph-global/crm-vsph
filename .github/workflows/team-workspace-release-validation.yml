@@ -32,7 +32,10 @@ jobs:
       - run: npm run test:creation-release
       - run: npm run build
       - name: Production fixture exclusion
-        run: '! grep -R -F TEAM_WORKSPACE_DEV_FIXTURE dist && ! grep -R -F fixture-owner dist'
+        run: |
+          for marker in TEAM_WORKSPACE_DEV_FIXTURE fixture-owner 'Synthetic directory failure' 'Synthetic invitation delivery failure' 'Synthetic work metrics failure'; do
+            if grep -R -F -- "$marker" dist; then echo "Preview marker leaked: $marker"; exit 1; fi
+          done
       - run: npm run lint:contact
         if: always()
       - name: Scoped Team lint

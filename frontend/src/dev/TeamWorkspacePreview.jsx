@@ -48,6 +48,7 @@ configurePreviewApi(async (method, endpoint, data) => {
   if (role === 'EMPLOYEE') throw Error('Administrator access required');
   if (method === 'GET' && endpoint === '/api/organization/employees') {
     if (failFirst) { failFirst = false; throw Error('Synthetic directory failure'); }
+    if(options.get('slowDirectory')==='1')await new Promise(resolve=>setTimeout(resolve,650));
     return {success:true,data:structuredClone(employees)};
   }
   if (method === 'GET' && endpoint === '/api/dashboard/metrics') {

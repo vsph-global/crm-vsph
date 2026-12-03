@@ -33,6 +33,7 @@ const Team = () => {
   const searchRef = useRef(null)
   const statusRef = useRef(null)
   const [directoryError, setDirectoryError] = useState('')
+  const retryLock = useRef(false)
   const [loading, setLoading] = useState(canManage)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [accessFor, setAccessFor] = useState(null)
@@ -67,6 +68,17 @@ const Team = () => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (canManage) fetchEmployees()
   }, [canManage])
+
+  const retryDirectory = async () => {
+    if (retryLock.current) return
+    retryLock.current = true
+    setLoading(true)
+    try { await fetchEmployees() }
+    finally {
+      retryLock.current = false
+      requestAnimationFrame(() => searchRef.current?.focus({preventScroll:true}))
+    }
+  }
 
   // The PATCH response contains authoritative grants. Update the row before
   // closing the editor, so immediate reopening never captures the old grants.
@@ -244,12 +256,12 @@ const Team = () => {
                 {loading ? (
                   <tr role="row" className="team-directory-state">
                     <td role="cell" colSpan="6" className="py-14 text-center text-secondary">
-                      <Loader2 size={24} className="animate-spin text-vsph-core-blue mx-auto mb-2" />
-                      Loading employees...
+                      <Loader2 size={24} className="animate-spin text-vsph-core-blue mx-auto mb-2" aria-hidden="true" />
+                      <span role="status">Loading employees...</span>
                     </td>
                   </tr>
                 ) : directoryError ? (
-                  <tr role="row" className="team-directory-state"><td role="cell" colSpan="6" className="py-10 text-center"><p role="alert">{directoryError}</p><button type="button" className="team-link mt-2" onClick={fetchEmployees}>Retry</button></td></tr>
+                  <tr role="row" className="team-directory-state"><td role="cell" colSpan="6" className="py-10 text-center"><p role="alert">{directoryError}</p><button type="button" className="team-link mt-2" onClick={retryDirectory}>Retry</button></td></tr>
                 ) : employees.length === 0 ? (
                   <tr role="row" className="team-directory-state">
                     <td role="cell" colSpan="6" className="py-14 text-center text-secondary">
@@ -273,7 +285,7 @@ const Team = () => {
                       <tr role="row" key={employee.user_id} className="team-member-row">
                         <th role="rowheader" scope="row" className="team-identity px-5 py-4 font-normal text-left">
                           <div className="flex items-center gap-3">
-                            <span className="w-9 h-9 rounded-full bg-vsph-light-blue/20 text-vsph-core-blue grid place-items-center font-bold text-xs shrink-0">
+                            <span aria-hidden="true" className="w-9 h-9 rounded-full bg-vsph-light-blue/20 text-vsph-core-blue grid place-items-center font-bold text-xs shrink-0">
                               {initialsOf(employee.user_name || employee.user_email || 'U')}
                             </span>
                             <div className="min-w-0">
@@ -284,7 +296,7 @@ const Team = () => {
                                     <ShieldCheck size={11} /> Owner
                                   </span>
                                 )}
-                                {isSelf && <span className="ml-2 text-[10px] font-bold text-slate-400">YOU</span>}
+                                {isSelf && <span className="ml-2 text-[10px] font-bold text-slate-600">YOU</span>}
                               </span>
                               <span className="block text-xs text-slate-600 break-all">{employee.user_email}</span>
                             </div>
