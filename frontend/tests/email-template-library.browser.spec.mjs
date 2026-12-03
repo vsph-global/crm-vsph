@@ -14,7 +14,16 @@ test("error, empty, viewer and write isolation",async({page})=>{
  await page.goto(url+"&error=1");await expect(page.getByRole("alert")).toContainText("Unable to load templates");await page.getByRole("button",{name:"Retry"}).click();await expect(page.getByRole("table",{name:"Email templates"})).toBeVisible();
  await page.goto(url+"&empty=1");await expect(page.getByText("No templates yet")).toBeVisible();
  await page.goto(url+"&role=viewer");await expect(page.getByText("Welcome New Client",{exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"New Template",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Edit Welcome New Client"})).toHaveCount(0);
- await page.goto(url+"&failSave=1");await page.getByRole("button",{name:"New Template",exact:true}).click();const dialog=page.getByRole("dialog",{name:"New email template"});await dialog.getByLabel("Template name *",{exact:true}).fill("Synthetic new");await dialog.getByLabel("Subject *",{exact:true}).fill("Synthetic subject");await dialog.getByLabel("Email body (HTML) *",{exact:true}).fill("<p>Hi</p>");await dialog.getByRole("button",{name:"Create template"}).click();await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");await dialog.getByRole("button",{name:"Create template"}).click();await expect(page.getByText("Synthetic new",{exact:true})).toBeVisible();await page.reload();await expect(page.getByText("Synthetic new",{exact:true})).toHaveCount(0);
+ await page.goto(url+"&failSave=1");await page.getByRole("button",{name:"New Template",exact:true}).click();const dialog=page.getByRole("dialog",{name:"New email template"});await dialog.getByLabel("Template name *",{exact:true}).fill("Synthetic new");await dialog.getByLabel("Subject *",{exact:true}).fill("Synthetic subject");await dialog.getByLabel("Email body (HTML) *",{exact:true}).fill("<p>Hi</p>");await dialog.getByRole("button",{name:"Create template"}).click();await expect(dialog.getByRole("alert")).toContainText("Simulated preview failure");await dialog.getByRole("button",{name:"Create template"}).click();await expect(page.getByText("Synthetic new",{exact:true})).toBeVisible();
+ await expect(page.getByText("Synthetic subject",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Edit Synthetic new",exact:true}).click();
+ const edit=page.getByRole("dialog",{name:"Edit template"});
+ await edit.getByLabel("Subject *",{exact:true}).fill("Updated synthetic subject");
+ await edit.getByRole("button",{name:"Update template"}).click();
+ await expect(edit).toHaveCount(0);
+ await expect(page.getByText("Updated synthetic subject",{exact:true})).toBeVisible();
+ await expect(page.getByText("Synthetic subject",{exact:true})).toHaveCount(0);
+ await page.reload();await expect(page.getByText("Synthetic new",{exact:true})).toHaveCount(0);
 });
 for(const width of [360,768,1440,1920])test("responsive flat workspace "+width,async({page})=>{
  await page.setViewportSize({width,height:800});await page.emulateMedia({reducedMotion:"reduce"});await page.goto(url+"&long=1");await expect(page.getByRole("table",{name:"Email templates"})).toBeVisible();

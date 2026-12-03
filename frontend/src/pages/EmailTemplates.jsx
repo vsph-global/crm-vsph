@@ -167,8 +167,8 @@ const EmailTemplates = () => {
           <thead><tr><th scope="col">Template name</th><th scope="col">Subject</th><th scope="col">Last modified</th><th scope="col" className="et-action-cell">Actions</th></tr></thead>
           <tbody>{filtered.map(t=><tr key={t.email_template_id}>
             <td className="et-name-cell"><div className="et-identity"><Mail size={19} aria-hidden="true"/><div><span className="et-name">{t.name}</span>{t.is_default&&<span className="et-default">Default template</span>}</div></div></td>
-            <td className="et-subject-cell"><span className="et-mobile-label">Subject</span>{t.subject||"—"}</td>
-            <td className="et-date-cell"><span className="et-mobile-label">Last modified</span>{formatTemplateDate(t.updated_at)}</td>
+            <td className="et-subject-cell"><span className="et-mobile-label" aria-hidden="true">Subject</span><span className="et-field-value">{t.subject||"—"}</span></td>
+            <td className="et-date-cell"><span className="et-mobile-label" aria-hidden="true">Last modified</span><span className="et-field-value">{formatTemplateDate(t.updated_at)}</span></td>
             <td className="et-action-cell"><div className="et-row-actions">
               {canEdit&&<button type="button" className="et-icon" aria-label={"Edit "+t.name} title={"Edit "+t.name} onClick={()=>openEdit(t)}><Edit2 size={16} aria-hidden="true"/></button>}
               {canDelete&&<button type="button" className="et-icon et-danger" disabled={deleting!==null} aria-label={"Delete "+t.name} title={"Delete "+t.name} onClick={()=>deleteTemplate(t.email_template_id,t.name)}>{deleting===t.email_template_id?<span className="et-spinner" aria-hidden="true"/>:<Trash2 size={16} aria-hidden="true"/>}</button>}

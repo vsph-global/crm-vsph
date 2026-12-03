@@ -6,7 +6,7 @@ Last updated: 2026-12-03
 
 Branch `feat/email-templates-redesign`; base `cdbaca158ff28deaaf966a86395e29d501f4a55d`. [Spec](docs/email-templates-redesign.md). CRM-054–058 reserved by parallel unified record detail milestone; allocated CRM-059–066. Connector-only (local GitHub DNS blocked). No PR, merge or deployment.
 
-- [CRM-059](docs/tickets/CRM-059-email-template-library.md): IN_PROGRESS — first slice authorized · Flat template library and DEV preview
+- [CRM-059](docs/tickets/CRM-059-email-template-library.md): IN_PROGRESS — initial CI 47071634259 failed one legacy browser assertion (87 passed); scoped subject-cell fix and new regression assertion, fresh CI pending · Flat template library and DEV preview
 - [CRM-060](docs/tickets/CRM-060-email-template-preview.md): BLOCKED — prerequisites · Interactive recipient preview
 - [CRM-061](docs/tickets/CRM-061-email-template-studio.md): BLOCKED — prerequisites · Template studio and personalization
 - [CRM-062](docs/tickets/CRM-062-email-template-drafts.md): BLOCKED — prerequisites · Draft lifecycle and delivery protection
