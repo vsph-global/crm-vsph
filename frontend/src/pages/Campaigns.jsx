@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useId } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useId } from "react";
 import { createPortal } from "react-dom";
 import { Search, Edit2, Trash2, Megaphone, Plus, Eye, MoreHorizontal, ChevronLeft, ChevronRight, X, AlertCircle, Mail } from "lucide-react";
 import { api } from "../utils/api";
@@ -96,6 +96,10 @@ export default function Campaigns() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [campaignToEdit, setCampaignToEdit] = useState(null);
   const [viewCampaignId, setViewCampaignId] = useState(null);
+  const detailHostRef=useRef(null);
+  useLayoutEffect(()=>{
+    if(viewCampaignId){const main=detailHostRef.current?.closest("main");if(main)main.scrollTop=0;}
+  },[viewCampaignId]);
   const [activeTab, setActiveTab] = useState("campaigns");
   const [composerOpen, setComposerOpen] = useState(false);
   const [historyRefresh, setHistoryRefresh] = useState(0);
@@ -167,8 +171,7 @@ export default function Campaigns() {
   };
   const columns = 4 + Number(canView) + Number(canViewContacts) + Number(canViewOpportunities);
   if (!canView) return <section className="cl-page"><div className="cl-state" role="alert">Campaigns are not available for your role.</div></section>;
-  if (viewCampaignId) return <section className="cl-page cm-page cm-detail-host" aria-label="Campaign details">
-    <button type="button" className="cl-button" onClick={()=>{setViewCampaignId(null);refresh();}}><ChevronLeft size={17} aria-hidden="true"/> Back to campaigns</button>
+  if (viewCampaignId) return <section ref={detailHostRef} className="crm-campaign-detail-host" aria-label="Campaign details">
     <CampaignDetailView key={viewCampaignId} isOpen campaignId={viewCampaignId} onClose={()=>{setViewCampaignId(null);refresh();}} onEdit={campaign=>{setViewCampaignId(null);editCampaign(campaign);}}/>
   </section>;
   return <section className="cl-page cm-page" aria-labelledby="cm-heading">

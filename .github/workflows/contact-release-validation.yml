@@ -2,11 +2,12 @@ name: CRM contact release validation
 on:
   workflow_dispatch:
   push:
-    branches: [feat/contact-workspace-redesign, feat/contacts-redesign, feat/contact-detail-redesign]
+    branches: [feat/contact-workspace-redesign, feat/contacts-redesign, feat/contact-detail-redesign, feat/unified-record-detail-redesign]
     paths:
       - 'frontend/**'
       - 'backend/**'
       - '.github/workflows/contact-release-validation.yml'
+      - 'docs/record-detail-release-audit.md'
 permissions:
   contents: read
 concurrency:
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -46,8 +47,29 @@ jobs:
             test "$?" -eq 1
           fi
           echo "Contact preview fixture and fault-injection markers absent from production JS"
+      - name: Verify production record detail preview isolation
+        if: github.ref_name == 'feat/unified-record-detail-redesign'
+        run: |
+          if grep -R -F -l --include='*.js' -e 'SyntheticRecordDetailLongMarker' -e 'SyntheticRecordDetailFailureMarker' -e 'record-detail-preview-release' -e 'preview-opportunity-1' -e 'preview-project-1' -e 'preview-campaign-1' -e 'Outside the Opportunities listing preview' -e 'Outside Projects preview' -e 'Outside Campaigns preview' dist/assets; then
+            echo "Record detail preview marker leaked into production"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          echo "Record detail fixture markers absent from production JS"
       - run: npm run lint:contact
         if: always()
+      - name: Unified detail strict lint and module unit tests
+        if: github.ref_name == 'feat/unified-record-detail-redesign'
+        run: |
+          npx eslint --max-warnings 0 src/components/record-detail src/components/OppDetailView.jsx src/pages/Opportunities.jsx src/components/v2/dashboardLayout.jsx src/components/ProjectDetailView.jsx src/pages/Projects.jsx src/components/CampaignDetailView.jsx src/pages/Campaigns.jsx src/dev/recordDetailPreviewScenarios.js src/dev/OpportunitiesPreview.jsx src/dev/ProjectsPreview.jsx src/dev/CampaignsPreview.jsx
+          npm run test:opportunity-creation
+          node --test tests/opportunity-list.test.mjs tests/opportunity-export.test.mjs
+          npm run test:project-creation
+          node --test tests/project-list.test.mjs tests/project-export.test.mjs
+          node --test tests/account-list.test.mjs tests/accounts-preview.test.mjs tests/account-export.test.mjs
+          npm run test:campaign-creation
+          node --test tests/campaign-list.test.mjs tests/campaign-export.test.mjs tests/campaign-email-history.test.mjs tests/campaign-email-history-export.test.mjs
       - name: Full repository lint regression gate (legacy findings reported)
         if: always()
         run: |
@@ -59,6 +81,8 @@ jobs:
             baseline=9ec46e9366707fa69fb5d659065ab08e866769e0
           elif [ "$GITHUB_REF_NAME" = "feat/contact-detail-redesign" ]; then
             baseline=e0db406997e64dcb601cb9bbac5ba4018eb180fd
+          elif [ "$GITHUB_REF_NAME" = "feat/unified-record-detail-redesign" ]; then
+            baseline=cdbaca158ff28deaaf966a86395e29d501f4a55d
           fi
           git merge-base --is-ancestor "$baseline" HEAD
           echo "Lint regression baseline: $baseline"
@@ -73,6 +97,28 @@ jobs:
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
       - run: npm run test:contact-browser
         if: always()
+      - name: Opportunity browser regressions and record layout
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.opportunities.config.mjs
+      - name: Project browser regressions and record layout
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.projects.config.mjs
+      - name: Campaign browser regressions and record layout
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.campaigns.config.mjs
+      - name: Accounts regression browser suite
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.accounts.config.mjs
+      - name: Integrated record detail stress and visual evidence
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        run: npx playwright test --config=playwright.record-detail.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref_name == 'feat/unified-record-detail-redesign'
+        with:
+          name: record-detail-visual-evidence
+          path: frontend/test-results/**/record-*.png
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

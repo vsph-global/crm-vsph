@@ -123,17 +123,69 @@ test("detail actions are accessible, UTC dates consistent and restricted activit
  await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
  await expect(page.getByText("28 Nov 2026",{exact:true}).first()).toBeVisible();
  const trigger=page.getByRole("button",{name:"Project actions",exact:true});await trigger.click();
- const edit=page.getByRole("button",{name:"Edit Project",exact:true});await expect(edit).toBeFocused();
- expect(await edit.evaluate(node=>Boolean(node.parentElement.closest("button")))).toBe(false);
+ const edit=page.getByRole("button",{name:"Edit Project",exact:true});await expect(edit).toBeVisible();
+ const remove=page.getByRole("button",{name:"Delete Project",exact:true});await expect(remove).toBeFocused();
+ expect(await remove.evaluate(node=>Boolean(node.parentElement.closest("button")))).toBe(false);
  await page.keyboard.press("Escape");await expect(trigger).toBeFocused();await expect(trigger).toHaveAttribute("aria-expanded","false");
  await trigger.click();await page.getByRole("heading",{name:"Atlas",exact:true}).click();await expect(trigger).toHaveAttribute("aria-expanded","false");
  await page.getByRole("button",{name:"Activity",exact:true}).click();await expect(page.getByText("Synthetic call",{exact:true})).toBeVisible();
  await page.goto(path+"&readonly=1&project_id=preview-project-1");await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
  await expect(page.getByRole("button",{name:"Project actions",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Activity",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Edit Project",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"New Task",exact:true})).toHaveCount(0);
 });
 test("detail delete confirms receipt and returns to refreshed list",async({page})=>{
  await page.goto(path+"&project_id=preview-project-1");await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Project actions",exact:true}).click();
  page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"Delete Project",exact:true}).click();
  await expect(page.getByText("Showing 1–20 of 27 projects")).toBeVisible();await expect(page.getByRole("button",{name:"Atlas",exact:true})).toHaveCount(0);
+});
+
+for(const width of [360,768,1440,1920])test("project record workspace matches flat geometry at "+width,async({page})=>{
+ await page.setViewportSize({width,height:900});await page.goto(path+"&project_id=preview-project-1");
+ const workspace=page.locator(".crm-record-workspace");
+ await expect(workspace.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
+ await expect(workspace).toHaveCSS("background-color","rgb(248, 250, 252)");
+ const context=workspace.getByRole("complementary",{name:"Record context"});
+ const body=await workspace.locator(".crm-record-body").boundingBox(),sidebar=await context.boundingBox();
+ expect(body).not.toBeNull();expect(sidebar).not.toBeNull();
+ if(width>=1024){expect(Math.abs(sidebar.width-300)).toBeLessThan(2);expect(sidebar.x).toBeGreaterThan(body.x);}else expect(Math.abs(sidebar.x-body.x)).toBeLessThan(2);
+ const highlights=workspace.locator(".crm-record-highlights");
+ await expect(highlights.locator(".crm-record-field")).toHaveCount(4);
+ expect(await highlights.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(width>=1200?4:width<=640?2:3);
+ const status=highlights.locator(".crm-record-status");await expect(status).toHaveText("ACTIVE");await expect(status).toHaveAttribute("data-tone","green");
+ expect(await status.evaluate(el=>el.offsetWidth<el.parentElement.clientWidth)).toBeTruthy();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ expect(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+ const section=workspace.getByRole("button",{name:"Project information"});await expect(section).toHaveAttribute("aria-expanded","true");
+ await section.click();await expect(section).toHaveAttribute("aria-expanded","false");await section.click();await expect(section).toHaveAttribute("aria-expanded","true");
+ const details=workspace.getByRole("button",{name:"Details",exact:true});await details.focus();await page.keyboard.press("ArrowRight");await expect(workspace.getByRole("button",{name:"Activity",exact:true})).toBeFocused();
+ await page.keyboard.press("Home");await expect(details).toBeFocused();
+});
+test("project record status and date distinguish missing values and inactive records",async({page})=>{
+ await page.goto(path+"&project_id=preview-project-28");
+ const highlights=page.locator(".crm-record-highlights");
+ await expect(highlights.locator(".crm-record-status")).toHaveText("Not set");await expect(highlights.locator(".crm-record-status")).toHaveAttribute("data-tone","neutral");
+ await expect(highlights.getByText("Not set",{exact:true})).toHaveCount(3);
+ await page.goto(path+"&project_id=preview-project-4");await expect(highlights.locator(".crm-record-status")).toHaveText("INACTIVE");await expect(highlights.locator(".crm-record-status")).toHaveAttribute("data-tone","red");
+});
+test("project record opens existing edit and task forms without writes",async({page})=>{
+ await page.goto(path+"&project_id=preview-project-1");
+ await page.getByRole("button",{name:"New Task",exact:true}).click();
+ const task=page.getByRole("dialog",{name:"New task"});await expect(task).toBeVisible();await task.getByRole("button",{name:"Cancel",exact:true}).click();await expect(task).toHaveCount(0);
+ await page.getByRole("button",{name:"Edit Project",exact:true}).click();
+ const edit=page.getByRole("dialog",{name:"Edit project"});await expect(edit).toBeVisible();await edit.getByRole("button",{name:"Cancel",exact:true}).click();await expect(edit).toHaveCount(0);
+});
+
+test("project detail resets record and selected view when another project opens",async({page})=>{
+ await page.goto(path+"&project_id=preview-project-1");
+ await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Activity",exact:true}).click();
+ await expect(page.getByText("Synthetic call",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Back to projects"}).click();
+ await page.getByRole("button",{name:"Meridian",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Meridian",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Atlas",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Details",exact:true})).toHaveAttribute("aria-pressed","true");
+ await expect(page.getByRole("button",{name:"Project information"})).toBeVisible();
+ await expect(page.getByText("Synthetic call",{exact:true})).toHaveCount(0);
 });

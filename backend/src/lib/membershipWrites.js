@@ -16,6 +16,22 @@ export function withMembership(db, tenantFk, work) {
   });
 }
 
+// Opt-in for database-only work. Retry only Prisma's explicitly aborted
+// write-conflict/deadlock transaction, never ambiguous connection failures.
+// Each attempt starts a new transaction and reacquires the tenant lock.
+export async function withMembershipConflictRetry(db, tenantFk, work) {
+  const maxAttempts = 4;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await withMembership(db, tenantFk, work);
+    } catch (error) {
+      if (error?.code !== "P2034" || attempt >= maxAttempts) throw error;
+      // Small bounded exponential backoff with jitter avoids colliding retries.
+      await new Promise(resolve => setTimeout(resolve, 10 * 2 ** (attempt - 1) + Math.floor(Math.random() * 10)));
+    }
+  }
+}
+
 export async function requireInvitationIssuer(tx, tenantFk, issuerId, role) {
   const issuer = issuerId && await tx.user.findFirst({
     where: { user_id: issuerId, tenant_fk: tenantFk, user_role: "ADMIN", user_status: true, user_deleted_at: null },

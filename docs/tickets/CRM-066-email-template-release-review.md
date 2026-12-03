@@ -1,6 +1,6 @@
 # CRM-066 — Integrated QA and release review
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Email template redesign](../email-templates-redesign.md)
 - Blocked by: CRM-059–065 — prior CI gates passed, maintainer authorized review.
 - Owner/session: Email template release review session
@@ -31,11 +31,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: Prior head 0bd322e CI 47129087861 SUCCESS; new exact-head CI pending. Local runtime NOT RUN.
+- Checks: CI 47132536900 SUCCESS at 0fc11ec (468 tests); screenshot artifact missing due to shared Playwright output cleanup. Integrated CI pending after upload ordering correction and upstream merge. Local runtime NOT RUN.
 - Acceptance evidence: [Integrated release audit](../email-template-release-audit.md) maps requirements, review findings, remediation, compatibility limits, upstream overlap and rollback constraints. Added campaign consumer and empty visual validation regressions and success/failure screenshot artifacts. Fresh CI, actual visual inspection and independent reviewer approval pending.
 - Independent review: Pending
-- Integration: Pending
+- Integration: Authorized main-to-feature merge of 89aea604ab2572c6e6ab891d74082fa4684a0dc9; three overlapping paths resolved, 28 main-only paths imported exactly. Integrated CI pending.
 
 ## Handoff
-- Next authorized action: Verify fresh CI and inspect visual evidence, reconcile current upstream main with maintainer authorization, obtain independent and maintainer approval. No PR, merge or deployment authorized.
+- Next authorized action: Verify integrated CI and inspect visual evidence; maintainer local testing and separate review pending. No PR, merge into main or deployment authorized.
 - Updated: 2026-12-03

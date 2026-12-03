@@ -162,7 +162,7 @@ export default function Opportunities(){
       else toast.success(deleted.length===1?"Opportunity deleted":deleted.length+" opportunities deleted");
     }finally{deleteLock.current=false;setBusy(false);}
   };
-  if(viewId)return <div className="ol-detail-host"><button type="button" className="cl-button ol-back" onClick={()=>{closeOpportunity();refresh();}}><ChevronLeft size={16} aria-hidden="true"/> Back to opportunities</button><OppDetailView key={viewId} isOpen opportunityId={viewId} onClose={()=>{closeOpportunity();refresh();}} onEdit={record=>{closeOpportunity();editOpportunity(record);}}/></div>;
+  if(viewId)return <OppDetailView key={viewId} isOpen opportunityId={viewId} onClose={()=>{closeOpportunity();refresh();}} onEdit={record=>{closeOpportunity();editOpportunity(record);}}/>;
   const columns=6+Number(showRelated)+Number(canSelect);
   return <section className="cl-page ol-page" aria-labelledby="ol-heading">
     <header className="cl-header">

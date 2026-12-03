@@ -160,3 +160,25 @@ test("detail deletion uses confirmed count and handles unknown responses",async(
  await expect(page.getByText("Opportunity not found.",{exact:true})).toBeVisible();
  await expect(page.getByText("Deletion could not be confirmed. Refreshing opportunity.",{exact:true})).toBeVisible();
 });
+
+for(const width of [360,768,1440,1920])test("opportunity record workspace matches flat geometry at "+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto(path+"&opportunity_id=preview-opportunity-1");
+  const workspace=page.locator(".crm-record-workspace");
+  await expect(workspace.getByRole("heading",{name:"Enterprise partnership",exact:true})).toBeVisible();
+  await expect(workspace).toHaveCSS("background-color","rgb(248, 250, 252)");
+  const context=workspace.getByRole("complementary",{name:"Record context"});
+  await expect(context).toBeVisible();
+  const body=await workspace.locator(".crm-record-body").boundingBox(),sidebar=await context.boundingBox();
+  expect(body).not.toBeNull();expect(sidebar).not.toBeNull();
+  if(width>=1024){expect(Math.abs(sidebar.width-300)).toBeLessThan(2);expect(sidebar.x).toBeGreaterThan(body.x);}else expect(Math.abs(sidebar.x-body.x)).toBeLessThan(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  expect(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  const section=workspace.getByRole("button",{name:"Opportunity information"});
+  await expect(section).toHaveAttribute("aria-expanded","true");await section.click();await expect(section).toHaveAttribute("aria-expanded","false");
+  await section.click();await expect(section).toHaveAttribute("aria-expanded","true");
+  const details=workspace.getByRole("button",{name:"Details",exact:true});
+  await details.focus();await page.keyboard.press("ArrowRight");
+  await expect(workspace.getByRole("button",{name:"Activity",exact:true})).toBeFocused();
+  await page.keyboard.press("Home");await expect(details).toBeFocused();
+});

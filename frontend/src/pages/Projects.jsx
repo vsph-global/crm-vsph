@@ -168,7 +168,7 @@ export default function Projects() {
       else toast.success(deleted.length===1?"Project deleted":deleted.length+" projects deleted");
     }finally{deleteLock.current=false;setBusy(false);}
   };
-  if(viewProjectId)return <div className="pl-detail-host"><ProjectDetailView key={viewProjectId} isOpen projectId={viewProjectId} onClose={()=>{closeProject();refresh();}} onEdit={project=>{closeProject();editProject(project);}}/></div>;
+  if(viewProjectId)return <ProjectDetailView key={viewProjectId} isOpen projectId={viewProjectId} onClose={()=>{closeProject();refresh();}} onEdit={project=>{closeProject();editProject(project);}}/>;
   const columns=6+Number(canSelect)+Number(showRelationships);
   return <section className="cl-page pl-page" aria-labelledby="pl-heading">
     <header className="cl-header">

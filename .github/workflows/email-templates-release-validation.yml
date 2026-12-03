@@ -14,7 +14,7 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -32,12 +32,12 @@ jobs:
       - run: npm run test:creation-release
       - run: npm run build
       - name: Production fixture exclusion
-        run: '! grep -R -F EMAIL_TEMPLATES_DEV_FIXTURE dist && ! grep -R -F preview-template-user dist && ! grep -R -F review-campaign-template dist'
+        run: '! grep -R -F EMAIL_TEMPLATES_DEV_FIXTURE dist && ! grep -R -F preview-template-user dist && ! grep -R -F review-campaign-template dist && ! grep -R -F SyntheticRecordDetailLongMarker dist && ! grep -R -F SyntheticRecordDetailFailureMarker dist'
       - run: npm run lint:contact
         if: always()
       - name: Scoped Email Templates lint
         if: always()
-        run: npx eslint --max-warnings 0 src/pages/EmailTemplates.jsx src/components/template src/components/CampaignEmailComposer.jsx src/dev/EmailTemplatesPreview.jsx src/dev/emailTemplatesPreviewFixtures.js src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
+        run: npx eslint --max-warnings 0 src/pages/EmailTemplates.jsx src/components/template src/components/CampaignEmailComposer.jsx src/dev/EmailTemplatesPreview.jsx src/dev/emailTemplatesPreviewFixtures.js src/dev/CampaignsPreview.jsx src/dev/campaignsPreviewFixtures.js src/utils/session.js src/main.jsx src/components/v2/dashboardLayout.jsx
       - name: Full repository lint regression gate
         if: always()
         run: |
@@ -55,8 +55,6 @@ jobs:
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
       - run: npx playwright test --config=playwright.email-templates.config.mjs
         if: always()
-      - run: npm run test:contact-browser
-        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -65,7 +63,7 @@ jobs:
             frontend/test-results/**/library-*.png
             frontend/test-results/**/recipient-*.png
             frontend/test-results/**/visual-studio-*.png
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -74,6 +72,11 @@ jobs:
           path: frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7
+      - run: npm run test:contact-browser
+        if: always()
+      - name: Integrated record-detail browser regression
+        if: always()
+        run: npx playwright test --config=playwright.record-detail.config.mjs
   backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

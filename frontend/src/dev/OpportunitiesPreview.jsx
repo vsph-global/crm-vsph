@@ -7,13 +7,14 @@ import { configurePreviewApi } from "../utils/api";
 import { configurePreviewIdentity } from "../utils/session";
 import { OPPORTUNITY_PREVIEW_SESSION, createOpportunitiesPreviewStore } from "./opportunitiesPreviewFixtures.js";
 
+import { withRecordDetailScenario } from "./recordDetailPreviewScenarios.js";
 const options=new URLSearchParams(window.location.search);
 const clean=options.get("clean")==="1";
 const restricted=options.get("readonly")==="1";
 const store=createOpportunitiesPreviewStore({empty:options.get("empty")==="1",failFirst:options.get("error")==="1",readOnly:restricted,failDelete:options.get("failDelete")==="1",unknownDelete:options.get("unknownDelete")==="1"});
 const grants={OPPORTUNITIES:["VIEW"]};
 configurePreviewIdentity(restricted?{...OPPORTUNITY_PREVIEW_SESSION,vsph_user_role:"SALES",vsph_org_role:"EMPLOYEE",vsph_user_modules:JSON.stringify(Object.keys(grants)),vsph_user_actions:JSON.stringify(grants)}:OPPORTUNITY_PREVIEW_SESSION);
-configurePreviewApi(store.request);
+configurePreviewApi(withRecordDetailScenario(store.request,"opportunity",options.get("recordState")));
 function Banner(){
   return <div className="flex flex-wrap gap-3 items-center justify-between px-4 py-2 bg-white border-b border-slate-200 text-sm">
     <span><strong>Opportunities listing preview</strong> · Synthetic data · no backend · create/edit writes disabled</span>
