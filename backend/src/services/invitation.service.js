@@ -1,6 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { invitationTargetError } from "../lib/employeeSecurity.js";
-import { withMembership, membershipError, requireInvitationIssuer } from "../lib/membershipWrites.js";
+import { withMembership, withMembershipConflictRetry, membershipError, requireInvitationIssuer } from "../lib/membershipWrites.js";
 import { hashPassword } from "../lib/passwords.js";
 import {
   buildInviteUrl,
@@ -69,7 +69,7 @@ async function createInvitationLocked({
 // Callers supplying a transaction must have acquired the membership lock first.
 export const createInvitation = ({ tx, ...options }) => tx
   ? createInvitationLocked({ ...options, tx })
-  : withMembership(prisma, options.tenantFk, locked => createInvitationLocked({ ...options, tx: locked }));
+  : withMembershipConflictRetry(prisma, options.tenantFk, locked => createInvitationLocked({ ...options, tx: locked }));
 
 export const inviteUrlFor = (token) => buildInviteUrl(token, inviteBaseUrl());
 
