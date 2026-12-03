@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, ArrowRight } from 'lucide-react'
 import { api } from "../../../utils/api"
 
-const LoginForm = ({ title = "Welcome back", subtitle = "Sign in to your VSPH CRM workspace" }) => {
+const LoginForm = ({ title = "Welcome back", subtitle = "Sign in to your CRM workspace" }) => {
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -75,7 +75,7 @@ const LoginForm = ({ title = "Welcome back", subtitle = "Sign in to your VSPH CR
                 {/* Form */}
                 <form onSubmit={handleLogin} className="space-y-5 animate-slide-up" style={{ animationDelay: '0.12s', animationFillMode: 'both' }}>
                     <div>
-                        <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="email">Email address</label>
+                        <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="email">Work email</label>
                         <div className="relative">
                             <Mail size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                             <input
@@ -136,7 +136,7 @@ const LoginForm = ({ title = "Welcome back", subtitle = "Sign in to your VSPH CR
                 </form>
 
                 <p className="mt-8 text-center text-xs leading-relaxed text-slate-400">
-                    Your role and module access are managed by your organization administrator.
+                    Need access? Contact your administrator.
                 </p>
             </div>
         </div>
