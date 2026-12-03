@@ -30,11 +30,11 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 
 ## Evidence and review
 - Baseline: c1ba89e410441495523825d1004b58c6cd645aa7
-- Checks: NOT RUN; await dependencies.
+- Checks: NOT RUN; implementation requested by maintainer on 2026-12-03; CRM-067 CI failed and corrective verification is pending.
 - Acceptance evidence: Pending
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Wait for verified dependencies and explicit implementation authorization.
+- Next authorized action: Implementation authorized; wait for CRM-067 verification gate, then claim and implement.
 - Updated: 2026-12-03

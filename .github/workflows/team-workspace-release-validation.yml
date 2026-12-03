@@ -149,7 +149,10 @@ jobs:
         if: steps.contact_migrations.outcome == 'success'
         run: |
           old="$(mktemp -d)"
-          git worktree add --detach "$old" 8a482fcdc555c26c161cd4d5082b39f089040ef6
+          # Use the reachable main revision immediately before the email template migration squash merge.
+          baseline=89aea604ab2572c6e6ab891d74082fa4684a0dc9
+          git merge-base --is-ancestor "$baseline" HEAD
+          git worktree add --detach "$old" "$baseline"
           trap 'git worktree remove --force "$old"' EXIT
           ln -s "$PWD/node_modules" "$old/backend/node_modules"
           docker exec ${{ job.services.mysql.id }} mysql -uroot -pisolated-test-root -e "CREATE DATABASE crm_draft_upgrade_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON crm_draft_upgrade_test.* TO 'crm_test'@'%';"

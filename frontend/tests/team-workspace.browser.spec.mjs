@@ -31,7 +31,7 @@ test('existing role and invitation operations remain functional in isolated prev
   await expect(page.getByRole('heading',{name:'Invite employee'})).toBeVisible();
   await page.getByLabel('Full name').fill('Synthetic New Member');
   await page.getByLabel('Work email').fill('new@example.invalid');
-  await page.getByRole('button',{name:'Send invitation'}).click();
+  await page.getByRole('button',{name:'Send invitation',exact:true}).click();
   await expect(page.getByText('Synthetic New Member',{exact:true})).toBeVisible();
 });
 test('employee denied, empty and recoverable error states',async({page})=>{

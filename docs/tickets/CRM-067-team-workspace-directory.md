@@ -30,11 +30,11 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 
 ## Evidence and review
 - Baseline: c1ba89e410441495523825d1004b58c6cd645aa7
-- Checks: NOT RUN; implementation submitted for branch CI; local GitHub DNS unavailable.
-- Acceptance evidence: Pending
+- Checks: [CI 47151275273](https://github.com/ThunderKhan/crm-vsph/actions/runs/47151275273) at f562d9d: frontend focused/full unit tests, build, fixture exclusion, scoped/full lint, contact and record-detail browser regressions PASS; Team Playwright 3 passed, 1 failed (substring selector matched both Send and Resend invitation); backend Prisma validation, isolated empty bootstrap, bootstrap guards, full backend regression PASS; populated upgrade gate FAILED (unreachable pre-squash commit reference). Corrections: exact accessible name in invitation test; use verified reachable pre-migration main ancestor 89aea604ab2572c6e6ab891d74082fa4684a0dc9 (email_template schema has no draft/status columns; bootstrap script exists), assert ancestry, retain populated migration assertions. Fresh CI pending; local runtime unavailable.
+- Acceptance evidence: Maintainer approved visual direction in chat; browser desktop/work/mobile screenshots generated, independent screenshot inspection pending.
 - Independent review: Pending
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Inspect branch CI and visual evidence; resolve failures before advancing.
+- Next authorized action: Verify fresh branch CI and inspect visual evidence; CRM-068 authorized by maintainer but blocked until CRM-067 gate passes.
 - Updated: 2026-12-03
