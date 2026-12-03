@@ -1,6 +1,6 @@
 # CRM-065 — Controlled visual editor and safe upgrades
 
-- Status: IN_PROGRESS
+- Status: IN_REVIEW
 - Feature/spec: [Email template redesign](../email-templates-redesign.md)
 - Blocked by: CRM-061, CRM-062, CRM-064 — required CI checkpoints passed; maintainer authorized progression.
 - Owner/session: Email template implementation session
@@ -31,11 +31,11 @@ Node 22; frontend focused node tests, scoped lint, build, Playwright isolated fi
 
 ## Evidence and review
 - Baseline: cdbaca158ff28deaaf966a86395e29d501f4a55d
-- Checks: Fresh CI pending; connector-only, local runtime NOT RUN.
+- Checks: CI [47129087861](https://github.com/ThunderKhan/crm-vsph/actions/runs/47129087861) SUCCESS at 0bd322e: backend 156/156; full frontend 196/196; template browser 21/21; contact browser 88/88. Local runtime NOT RUN.
 - Acceptance evidence: Eight bounded controlled block types with deterministic HTML/plain text and exact versioned round-trip; fixed HTTPS URLs, escaped authored text, HTML source fallback. Unsupported existing HTML can only create a separately confirmed, non-default draft using existing VIEW/CREATE grants and an exact snapshot under tenant lock; original/default/references preserved. Ordinary studio updates send an optional snapshot guard. Original and candidate previews, raw original export and cancel path. Existing HTML conversion intentionally not lossless; candidate starts from at most 38 plain-text paragraphs, with manual review. No schema migration; delivery removes editor metadata and escapes controlled HTML personalization; legacy rendering unchanged. Identical bounded renderer modules for separately deployed frontend/backend with parity tests. Unit, database, HTTP and browser regressions authored. Visual/independent review and exact-head CI pending.
 - Independent review: Pending
 - Integration: Pending
 
 ## Handoff
-- Next authorized action: Verify fresh CI; retain review requirements and await maintainer authorization for CRM-066.
+- Next authorized action: Maintainer authorized CRM-066; visual/independent review and integration remain pending.
 - Updated: 2026-12-03

@@ -1,3 +1,5 @@
+import { campaignTemplateBody } from "./template/campaignTemplateBody.js";
+import {buildEmailPreviewDocument,loadPreviewLogo} from "./contact/emailPreviewDocument.js";
 import { isReadyTemplate } from "./template/templateLibrary.js";
 import { isDevelopmentPreview } from "../utils/session.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -162,10 +164,13 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
     try {
       const result = await api.post("/api/campaigns/emails/preview", {
         subject,
-        body_html: bodyHtml,
+        ...campaignTemplateBody(templates,templateId,bodyHtml),
       });
       if (!result.success) throw new Error(result.message || "Could not build the preview.");
-      setPreview(result.data);
+      const html=String(result.data?.html??"");
+      if(new TextEncoder().encode(html).byteLength>1024*1024)throw Error("This email is too large to preview.");
+      const logo=await loadPreviewLogo(html);
+      setPreview({...result.data,srcDoc:buildEmailPreviewDocument(html,logo)});
     } catch (err) {
       setPreview(null);
       setError(err.message || "Could not build the preview.");
@@ -301,7 +306,7 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
     try {
       const result = await api.post("/api/campaigns/emails/send", {
         subject,
-        body_html: bodyHtml,
+        ...campaignTemplateBody(templates,templateId,bodyHtml),
         template_id: templateId || undefined,
         sender_email: senderEmail,
         contact_ids: [...selected],
@@ -326,7 +331,7 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
     try {
       const result = await api.post("/api/campaigns/emails/test", {
         subject,
-        body_html: bodyHtml,
+        ...campaignTemplateBody(templates,templateId,bodyHtml),
         template_id: templateId || undefined,
         sender_email: senderEmail,
         attachments: attachments.length ? attachmentPayload() : undefined,
@@ -547,10 +552,12 @@ const CampaignEmailComposer = ({ isOpen, onClose, onSent }) => {
               <div className="text-sm font-semibold text-vsph-navy">{preview.subject}</div>
               <iframe
                 title="Email preview"
-                srcDoc={preview.html}
+                srcDoc={preview.srcDoc}
+                referrerPolicy="no-referrer"
                 sandbox=""
                 className="w-full h-[60vh] border border-slate-200 rounded-lg bg-white"
               />
+              <p className="text-xs text-slate-600">Preview only. External images and interactive content are disabled; email clients may render differently.</p>
               <details>
                 <summary className="cursor-pointer text-xs font-semibold text-vsph-core-blue">Plain-text version</summary>
                 <pre className="mt-2 whitespace-pre-wrap text-xs text-slate-600">{preview.text}</pre>

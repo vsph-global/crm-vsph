@@ -24,3 +24,13 @@ test("category and duplication preserve source without carrying identity or deli
  assert.equal([...duplicateTemplateData({...source,name:"界".repeat(191)}).name].length,191);
  assert.throws(()=>duplicateTemplateData(null),e=>e.status===404);
 });
+
+test("ready visual document must contain real content even if generated HTML is non-empty",async()=>{
+ const {renderVisualBlocks}=await import("../src/lib/visualTemplate.js");
+ for(const blocks of [[],[{type:"divider"}],[{type:"paragraph",text:"  "}]]) {
+  const body=renderVisualBlocks(blocks);
+  assert.throws(()=>resolveTemplateWrite({name:"Visual",subject:"Hello",...body,status:"READY"}),/Add message content/);
+  assert.equal(resolveTemplateWrite({name:"Visual",subject:"Hello",...body,status:"DRAFT"}).status,"DRAFT");
+ }
+ const valid=renderVisualBlocks([{type:"paragraph",text:"Hi"}]);assert.equal(resolveTemplateWrite({name:"Visual",subject:"Hello",...valid,status:"READY"}).status,"READY");
+});

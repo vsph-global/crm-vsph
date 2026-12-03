@@ -250,3 +250,33 @@ test("mobile visual editor and cancelled upgrade preserve original source",async
  await expect(dialog.getByLabel("Set as default template")).toBeChecked();
  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
 });
+
+test("campaign composer preserves authored text, excludes drafts and blocks remote preview resources",async({page})=>{
+ const external=[];await page.route("https://preview-probe.invalid/**",route=>{external.push(route.request().url());return route.abort();});
+ await page.goto("/dev/campaigns-preview?clean=1&templateReview=1");
+ await page.getByRole("button",{name:"New email",exact:true}).click();
+ const select=page.locator("select").filter({has:page.locator('option[value="review-campaign-template"]')});
+ await expect(select).toBeVisible();await expect(select.locator('option[value="review-draft-template"]')).toHaveCount(0);
+ await select.selectOption("review-campaign-template");
+ await page.getByRole("button",{name:"Preview",exact:true}).click();
+ const iframe=page.locator('iframe[title="Email preview"]');await expect(iframe).toBeVisible();
+ await expect(iframe).toHaveAttribute("sandbox","");await expect(iframe).toHaveAttribute("referrerpolicy","no-referrer");
+ const frame=page.frameLocator('iframe[title="Email preview"]');await expect(frame.getByText("Safe campaign preview",{exact:true})).toBeVisible();
+ await expect(frame.locator("img")).not.toHaveAttribute("src",/.+/);await expect(frame.locator("a")).not.toHaveAttribute("href",/.+/);
+ await page.getByText("Plain-text version",{exact:true}).click();await expect(page.getByText("Authored campaign plain text",{exact:true})).toBeVisible();
+ expect(external).toEqual([]);
+});
+for(const width of [360,768,1440,1920])test("release visual evidence "+width,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:"reduce"});await page.goto(url);
+ await expect(page.getByRole("table",{name:"Email templates"})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath("library-"+width+".png"),animations:"disabled"});
+ const trigger=page.getByRole("button",{name:"Preview Welcome New Client",exact:true});await trigger.click();
+ const recipient=page.getByRole("dialog",{name:"Full-screen recipient preview"});await expect(recipient.frameLocator("iframe").getByRole("heading",{level:1})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath("recipient-"+width+".png"),animations:"disabled"});
+ await page.keyboard.press("Escape");await expect(trigger).toBeFocused();
+ await page.getByRole("button",{name:"New Template",exact:true}).click();const studio=page.getByRole("dialog",{name:"New email template"});
+ await studio.getByRole("button",{name:"Visual editor",exact:true}).click();await expect(studio.frameLocator("iframe").getByRole("heading",{name:"Your heading"})).toBeVisible();
+ expect(await studio.locator(".creation-body").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.screenshot({path:testInfo.outputPath("visual-studio-"+width+".png"),animations:"disabled"});
+ page.once("dialog",d=>d.accept());await studio.getByRole("button",{name:"Cancel",exact:true}).click();await expect(studio).toHaveCount(0);
+});

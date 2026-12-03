@@ -44,3 +44,16 @@ test("controlled personalization escapes HTML and strips editor metadata on both
  const direct=await prepareContactEmail({draft:{to:"test@example.test",template_id:"id",template_vars:{contact_firstname:value}},user:{email:"sender@example.test",tenantFk:"tenant"},findTemplate:async()=>({...rendered,subject:"Hi",status:"READY"})});
  for(const result of [campaign,direct]){assert.doesNotMatch(result.html,/vsph-visual-v1|<img src=x>/);assert.match(result.html,/&lt;img src=x&gt; &amp;/);assert.match(result.text,/<img src=x> &/);}
 });
+
+test("campaign payload preserves authored plain text only for unchanged ready template",async()=>{
+ const {campaignTemplateBody}=await import("../src/components/template/campaignTemplateBody.js");
+ const rendered=renderVisualBlocks([{type:"paragraph",text:"Hi {{contact_firstname}}"},{type:"cta",text:"Open",url:"https://vsph.in/"}]);
+ const template={...rendered,email_template_id:"ready",status:"READY"};const templates=[template,{...template,email_template_id:"draft",status:"DRAFT"}];
+ assert.deepEqual(campaignTemplateBody(templates,"ready",rendered.body_html),rendered);
+ assert.deepEqual(campaignTemplateBody(templates,"draft",rendered.body_html),{body_html:rendered.body_html});
+ assert.deepEqual(campaignTemplateBody(templates,"ready","<p>Edited</p>"),{body_html:"<p>Edited</p>"});
+ const output=renderEmail({subject:"Hi",bodyHtml:rendered.body_html,contact:{contact_firstname:"<img src=x>"}});
+ assert.match(output.html,/&lt;img src=x&gt;/);assert.doesNotMatch(output.html,/vsph-visual-v1|<img src=x>/);assert.match(output.text,/Open: https:\/\/vsph.in\//);
+ const modified=renderEmail({subject:"Hi",bodyHtml:rendered.body_html+" ",bodyText:"Manual text"});
+ assert.doesNotMatch(modified.html,/vsph-visual-v1/);assert.equal(modified.text,"Manual text");
+});

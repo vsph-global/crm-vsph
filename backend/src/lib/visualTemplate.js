@@ -52,12 +52,13 @@ export function renderVisualBlocks(blocks){
  if(bytes(body_html)>65535||bytes(body_text)>65535)throw Error("Generated HTML or plain text exceeds 65,535 bytes.");
  return {body_html,body_text};
 }
-export function readVisualBlocks(record){
+export function readVisualBlocks(record,{htmlOnly=false}={}){
  const html=record?.body_html??"";
  if(typeof html!=="string"||!html.startsWith(VISUAL_PREFIX)||bytes(html)>65535)return null;
  const end=html.indexOf("-->",VISUAL_PREFIX.length);if(end<0)return null;
- try{const blocks=decode(html.slice(VISUAL_PREFIX.length,end));const generated=renderVisualBlocks(blocks);return generated.body_html===html&&generated.body_text===(record.body_text??"")?blocks:null;}catch{return null;}
+ try{const blocks=decode(html.slice(VISUAL_PREFIX.length,end));const generated=renderVisualBlocks(blocks);return generated.body_html===html&&(htmlOnly||generated.body_text===(record.body_text??""))?blocks:null;}catch{return null;}
 }
+export function hasVisualContent(blocks){return Array.isArray(blocks)&&blocks.some(b=>b.type!=="divider"&&typeof b.text==="string"&&b.text.trim());}
 export function templateSnapshot(record){
  if(!record?.updated_at)return undefined;
  return Object.fromEntries(["name","subject","body_html","body_text","status","category","is_default","updated_at"].map(key=>[key,record[key]??null]));

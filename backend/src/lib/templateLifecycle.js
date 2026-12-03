@@ -1,3 +1,4 @@
+import {readVisualBlocks,hasVisualContent} from "./visualTemplate.js";
 const invalid=(message,status=400)=>Object.assign(new Error(message),{status});
 export const TEMPLATE_CATEGORIES=Object.freeze(["UNCATEGORIZED","ONBOARDING","SALES_OUTREACH","CLIENT_RELATIONS","FINANCE","OPERATIONS","MARKETING","ACCOUNT_SECURITY"]);
 export function normalizeTemplateInput(input={}){
@@ -25,6 +26,8 @@ export function resolveTemplateWrite(data,existing=null){
   return {...data,status,is_default:false,...(!next.name?.trim()?{name:"Untitled template"}:{}),...(!existing?{subject:next.subject??"",body_html:next.body_html??""}:{})};
  }
  for(const [key,label] of [["name","Template name"],["subject","Subject"],["body_html","Body"]])if(typeof next[key]!=="string"||!next[key].trim())throw invalid(label+" is required.");
+ const visual=readVisualBlocks({body_html:next.body_html},{htmlOnly:true});
+ if(visual!==null&&!hasVisualContent(visual))throw invalid("Add message content before marking ready.");
  return {...data,status};
 }
 export function assertDeliveryTemplate(template){

@@ -1,5 +1,6 @@
 import { isEmail } from "./onboarding.logic.js";
-import { isVisualEmail,stripVisualMetadata,escapeVisualValue } from "./email-render.js";
+import { visualEmailBlocks,stripVisualMetadata,escapeVisualValue } from "./email-render.js";
+import {renderVisualBlocks} from "./visualTemplate.js";
 import { assertDeliveryTemplate } from "./templateLifecycle.js";
 
 const SUBJECT_BYTES = 998;
@@ -80,7 +81,8 @@ export async function prepareContactEmail({ draft = {}, user, findTemplate }) {
   };
   for (const value of Object.values(vars)) stringField(value, "Template variable", VARIABLE_BYTES);
   const finalSubject = renderBounded(template.subject, vars, SUBJECT_BYTES, "Subject");
-  const html = isVisualEmail(template.body_html,template.body_text)?renderBounded(stripVisualMetadata(template.body_html),Object.fromEntries(Object.entries(vars).map(([key,value])=>[key,escapeVisualValue(value)])),MESSAGE_BYTES,"Message"):renderBounded(template.body_html, vars, MESSAGE_BYTES, "Message");
-  const text = renderBounded(template.body_text, vars, MESSAGE_BYTES - Buffer.byteLength(html), "Message");
+  const blocks=visualEmailBlocks(template.body_html),source=stripVisualMetadata(template.body_html);
+  const html = renderBounded(source,blocks!==null?Object.fromEntries(Object.entries(vars).map(([key,value])=>[key,escapeVisualValue(value)])):vars,MESSAGE_BYTES,"Message");
+  const text = renderBounded(template.body_text||(blocks!==null?renderVisualBlocks(blocks).body_text:template.body_text), vars, MESSAGE_BYTES - Buffer.byteLength(html), "Message");
   return { from: sender, to: finalTo, subject: finalSubject, html, text };
 }

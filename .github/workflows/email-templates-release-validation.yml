@@ -32,7 +32,7 @@ jobs:
       - run: npm run test:creation-release
       - run: npm run build
       - name: Production fixture exclusion
-        run: '! grep -R -F EMAIL_TEMPLATES_DEV_FIXTURE dist && ! grep -R -F preview-template-user dist'
+        run: '! grep -R -F EMAIL_TEMPLATES_DEV_FIXTURE dist && ! grep -R -F preview-template-user dist && ! grep -R -F review-campaign-template dist'
       - run: npm run lint:contact
         if: always()
       - name: Scoped Email Templates lint
@@ -57,6 +57,16 @@ jobs:
         if: always()
       - run: npm run test:contact-browser
         if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: email-template-release-visual-evidence
+          path: |
+            frontend/test-results/**/library-*.png
+            frontend/test-results/**/recipient-*.png
+            frontend/test-results/**/visual-studio-*.png
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

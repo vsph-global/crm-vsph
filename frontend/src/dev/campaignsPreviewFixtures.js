@@ -1,6 +1,7 @@
 // Synthetic data only. No unrecognized request can reach a real backend.
 export const CAMPAIGN_PREVIEW_SESSION={vsph_user_id:"preview-campaign-user",vsph_user_name:"Demo User",vsph_user_email:"demo@example.invalid",vsph_user_role:"ADMIN",vsph_org_role:"ORG_ADMIN",vsph_user_owner:"false"};
-export function createCampaignsPreviewStore({empty=false,failFirst=false,readonly=false,relationshipAccess=readonly?"none":"all",holdSearch=null,failDelete=false,historyError=false,detailError=false,mockSend=false}={}){
+export function createCampaignsPreviewStore({empty=false,failFirst=false,readonly=false,relationshipAccess=readonly?"none":"all",holdSearch=null,failDelete=false,historyError=false,detailError=false,mockSend=false,templateReview=false}={}){
+  const reviewTemplate={email_template_id:"review-campaign-template",name:"Review template",subject:"Synthetic campaign review",body_html:'<p>Safe campaign preview</p><img src="https://preview-probe.invalid/campaign-image" alt="External image"><a href="https://preview-probe.invalid/campaign-link">External destination</a><style>body{background-image:url(https://preview-probe.invalid/campaign-css)}</style>',body_text:"Authored campaign plain text",status:"READY"};
   let failed=failFirst;
   let deleteFailurePending=failDelete;
   let failHistory=historyError,failDetail=detailError,sendNumber=0;
@@ -68,7 +69,11 @@ export function createCampaignsPreviewStore({empty=false,failFirst=false,readonl
       return {success:true,message:"Synthetic send recorded; no email delivered.",data:{campaign_email_id:id,recipient_count:1,sent_count:1,failed_count:0,status:"SENT"}};
     }
     if(method==="GET"&&url.pathname==="/api/users"&&!readonly)return ok([{user_id:"preview-campaign-user",user_name:"Demo User"}]);
-    if(method==="GET"&&url.pathname==="/api/email-templates")return ok([]);
+    if(method==="GET"&&url.pathname==="/api/email-templates")return ok(templateReview?[reviewTemplate,{...reviewTemplate,email_template_id:"review-draft-template",name:"Review draft",status:"DRAFT"}]:[]);
+    if(method==="POST"&&url.pathname==="/api/campaigns/emails/preview"&&templateReview&&!readonly){
+      if(data?.subject!==reviewTemplate.subject||data?.body_html!==reviewTemplate.body_html||data?.body_text!==reviewTemplate.body_text)throw Error("Synthetic preview requires the unchanged authored HTML and text.");
+      return ok({subject:data.subject,html:data.body_html,text:data.body_text});
+    }
     if(method==="GET"&&url.pathname==="/api/campaigns/email-senders")return ok([{email:"demo@example.invalid",name:"Demo User"}]);
     if(method==="GET"&&url.pathname==="/api/campaigns/email-recipients")return {...ok(mockSend&&!readonly?[sampleRecipient]:[]),total:mockSend&&!readonly?1:0,skipped:0};
     if(method==="GET"&&url.pathname==="/api/activity"&&url.searchParams.get("entity")==="campaign"&&rows.some(row=>row.campaign_id===url.searchParams.get("id"))&&contactsAllowed)return ok([]);

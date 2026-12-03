@@ -1,6 +1,7 @@
-import {readVisualBlocks,VISUAL_PREFIX} from "./visualTemplate.js";
-export const isVisualEmail=(html,text)=>typeof html==="string"&&html.startsWith(VISUAL_PREFIX)&&readVisualBlocks({body_html:html,body_text:text})!==null;
-export const stripVisualMetadata=html=>"<!doctype html>"+html.slice(html.indexOf("-->",VISUAL_PREFIX.length)+3);
+import {readVisualBlocks,renderVisualBlocks,VISUAL_PREFIX} from "./visualTemplate.js";
+export const visualEmailBlocks=html=>readVisualBlocks({body_html:html},{htmlOnly:true});
+export const isVisualEmail=html=>visualEmailBlocks(html)!==null;
+export const stripVisualMetadata=html=>typeof html==="string"&&html.startsWith(VISUAL_PREFIX)&&html.indexOf("-->",VISUAL_PREFIX.length)>0?"<!doctype html>"+html.slice(html.indexOf("-->",VISUAL_PREFIX.length)+3):html;
 export const escapeVisualValue=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 /** Replace {{variable}} placeholders in subject/body. */
 export const interpolate = (text, vars) =>
@@ -47,9 +48,11 @@ export const emailVars = ({ contact, sender, companyName }) => {
 
 export const renderEmail = ({ subject, bodyHtml, bodyText, contact, sender, companyName }) => {
   const vars = emailVars({ contact, sender, companyName });
+  const blocks=visualEmailBlocks(bodyHtml);
+  const source=stripVisualMetadata(bodyHtml);
   return {
     subject: interpolate(subject, vars),
-    html: isVisualEmail(bodyHtml,bodyText)?interpolate(stripVisualMetadata(bodyHtml),Object.fromEntries(Object.entries(vars).map(([key,value])=>[key,escapeVisualValue(value)]))):interpolate(bodyHtml, vars),
-    text: interpolate(bodyText || htmlToText(bodyHtml), vars),
+    html: blocks!==null?interpolate(source,Object.fromEntries(Object.entries(vars).map(([key,value])=>[key,escapeVisualValue(value)]))):interpolate(source, vars),
+    text: interpolate(bodyText || (blocks!==null?renderVisualBlocks(blocks).body_text:htmlToText(source)), vars),
   };
 };

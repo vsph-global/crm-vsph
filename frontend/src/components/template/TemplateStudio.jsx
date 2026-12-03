@@ -8,7 +8,7 @@ import {templateDraft,templateErrors,insertTemplateVariable} from "./templateDra
 import TemplateVariables from "./TemplateVariables.jsx";
 import TemplatePreview from "./TemplatePreview.jsx";
 import VisualTemplateEditor from "./VisualTemplateEditor.jsx";
-import {initialVisualBlocks,readVisualBlocks,renderVisualBlocks,templateSnapshot} from "./visualTemplate.js";
+import {initialVisualBlocks,readVisualBlocks,renderVisualBlocks,templateSnapshot,hasVisualContent} from "./visualTemplate.js";
 import {TEMPLATE_CATEGORIES,readTemplateHtml,downloadTemplateHtml} from "./templateReuse.js";
 
 export default function TemplateStudio({record,canWrite,canCreate=false,onClose,onSaved}){
@@ -108,7 +108,7 @@ export default function TemplateStudio({record,canWrite,canCreate=false,onClose,
    }catch(error){setSaveError(error.message||"Could not save visual copy.");}finally{lock.current=false;setSaving(false);}
    return;
   }
-  if(mode==="visual"&&status==="READY"&&!blocks?.some(b=>b.type!=="divider"&&b.text?.trim())){setSaveError("Add message content before marking ready.");return;}
+  if(status==="READY"&&readVisualBlocks(form,{htmlOnly:true})!==null&&!hasVisualContent(readVisualBlocks(form,{htmlOnly:true}))){setSaveError("Add message content before marking ready.");return;}
   const validation=status==="READY"?templateErrors(form):{};setErrors(validation);setSaveError("");
   if(Object.keys(validation).length){setMode("source");focusField(Object.keys(validation)[0]);return;}
   if(status==="DRAFT"&&(record?.is_default||form.is_default)&&!window.confirm("Save as draft and remove its default designation?"))return;
