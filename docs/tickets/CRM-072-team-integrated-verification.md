@@ -36,5 +36,5 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Wait for verified dependencies and explicit implementation authorization.
-- Updated: 2026-12-03
+- Next authorized action: Maintainer authorized CRM-072; wait for verified CRM-071 corrective CI before claiming or implementing this ticket.
+- Updated: 2026-12-04

@@ -35,11 +35,17 @@ export default function TeamWorkProgress(){
    if(id===sequence.current)setState({phase:'error',work:null});
   }finally{if(id===sequence.current)locked.current=false;}
  },[]);
+ // Invalidate the current request and release the lock when this view unmounts.
+ // This intentionally uses the latest request sequence, including a manual refresh.
+ const invalidate=useCallback(()=>{
+  sequence.current++;
+  locked.current=false;
+ },[]);
  useEffect(()=>{
   // eslint-disable-next-line react-hooks/set-state-in-effect
   load();
-  return()=>{sequence.current++;locked.current=false;};
- },[load]);
+  return invalidate;
+ },[load,invalidate]);
  const work=state.work;
  return <section className="team-progress" aria-label="Work progress">
   <div className="team-section-heading team-work-heading">

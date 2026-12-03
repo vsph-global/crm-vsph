@@ -33,7 +33,7 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 ## Evidence and review
 - Baseline: 7356bc5a1d1b7ea881cf25f8c86f06c67b8e8c5c
 - Dependency: CRM-070 corrective CI 47175183990 SUCCESS; maintainer authorized CRM-071.
-- Checks: NOT RUN at submission; local runtime unavailable. Added pure aggregate validation and browser tests for completion vs recorded progress, unassigned, zero, loading, failure/retry/refresh and wrong scope.
+- Checks: [CI 47177711512](https://github.com/ThunderKhan/crm-vsph/actions/runs/47177711512) at 1e9dde5 FAILED on one new react-hooks/exhaustive-deps warning at TeamWorkProgress.jsx:41:23, causing both lint gates to fail. Focused and full unit tests, build, fixture exclusion, Team browser (15/15), contact browser (88/88), record-detail browser (34/34) and all backend gates passed. Corrected cleanup using a stable invalidation callback, preserving the latest request sequence and lock release without a new lint suppression. Fresh CI pending; local runtime unavailable.
 - Decisions: lazy fetch only while Work view mounted; no additional API, use existing organization-scoped task aggregate; no assumption that people without returned tasks have data; whole percentage rounding, zero denominator shown as dash; validate status and by-user totals against API contract. Retain focusable horizontal scroll for comparative table.
 - Skills: interface-design, better-layout, better-accessibility and prior table-fixes guidance.
 - Acceptance evidence: Pending
@@ -41,5 +41,5 @@ Node 22, focused frontend tests, scoped lint, production build and fixture exclu
 - PR/integration evidence: Pending
 
 ## Handoff
-- Next authorized action: Verify fresh CI and screenshot evidence before CRM-072 integrated verification.
+- Next authorized action: Verify corrective CI before CRM-072 integrated verification; maintainer authorized next ticket, dependency not yet green.
 - Updated: 2026-12-04
