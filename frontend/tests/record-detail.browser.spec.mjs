@@ -36,7 +36,7 @@ for(const module of modules){
    expect(await page.evaluate(()=>window.scrollY)).toBe(0);
   }
   const details=workspace.getByRole("button",{name:"Details",exact:true});
-  await details.focus();await expect(details).toBeFocused();
+  await page.keyboard.press("Tab");await details.focus();await expect(details).toBeFocused();
   await expect(details).toHaveCSS("outline-style","solid");
   await expect(details).toHaveCSS("transition-duration","0s");
   if(module.entity==="campaign"){
@@ -81,6 +81,7 @@ for(const module of modules){
   const workspace=await openRecord(page,module,"loading");
   await expect(workspace.locator('[aria-busy="true"]')).toBeVisible();
   await expect(workspace.locator("h1")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-record-detail-held","true");
   await page.evaluate(()=>window.dispatchEvent(new Event("record-detail-preview-release")));
   await expect(workspace.getByRole("heading",{name:module.name,exact:true})).toBeVisible();
   await expect(workspace.locator('[aria-busy="true"]')).toHaveCount(0);

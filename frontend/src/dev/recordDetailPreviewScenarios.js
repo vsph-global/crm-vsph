@@ -12,7 +12,13 @@ export function withRecordDetailScenario(request,entity,scenario){
     if(scenario==="error"&&pending){pending=false;throw Error("SyntheticRecordDetailFailureMarker");}
     if(scenario==="loading"&&pending){
       pending=false;
-      await new Promise(resolve=>window.addEventListener("record-detail-preview-release",resolve,{once:true}));
+      await new Promise(resolve=>{
+        window.addEventListener("record-detail-preview-release",()=>{
+          delete document.documentElement.dataset.recordDetailHeld;
+          resolve();
+        },{once:true});
+        document.documentElement.dataset.recordDetailHeld="true";
+      });
     }
     const row=response.data;
     if(scenario==="long"){
