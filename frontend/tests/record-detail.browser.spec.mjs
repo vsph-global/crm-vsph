@@ -87,3 +87,60 @@ for(const module of modules){
   await expect(workspace.locator('[aria-busy="true"]')).toHaveCount(0);
  });
 }
+
+
+// The actions menu must remain reachable when its trigger is alone on a wrapped row.
+for(const module of modules){
+ const label=module.entity[0].toUpperCase()+module.entity.slice(1);
+ const nextName={opportunity:"Annual service contract",project:"Meridian",campaign:"AMC"}[module.entity];
+ for(const width of [360,768,1440])test(module.entity+" action menu stays within viewport at "+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const workspace=await openRecord(page,module,"minimal");
+  await expect(workspace.getByRole("heading",{name:module.name,exact:true})).toBeVisible();
+  const trigger=workspace.getByRole("button",{name:label+" actions",exact:true});
+  await trigger.click();
+  const remove=workspace.getByRole("button",{name:"Delete "+label,exact:true});
+  await expect(remove).toBeFocused();
+  const bounds=await remove.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(width+1);
+  expect(await remove.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+    return el.contains(hit);
+  })).toBeTruthy();
+  await page.keyboard.press("Escape");
+  await expect(remove).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await assertFits(page,workspace);
+ });
+ test(module.entity+" delayed deletion receipt cannot close a subsequently opened record",async({page})=>{
+  const workspace=await openRecord(page,module,"delete-receipt");
+  await expect(workspace.getByRole("heading",{name:module.name,exact:true})).toBeVisible();
+  await workspace.getByRole("button",{name:label+" actions",exact:true}).click();
+  page.once("dialog",dialog=>dialog.accept());
+  await workspace.getByRole("button",{name:"Delete "+label,exact:true}).click();
+  await expect(page.locator("html")).toHaveAttribute("data-record-detail-held","true");
+  await workspace.getByRole("button",{name:"Back to "+module.plural}).click();
+  await page.getByRole("button",{name:nextName,exact:true}).click();
+  await expect(workspace.getByRole("heading",{name:nextName,exact:true})).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new Event("record-detail-preview-release")));
+  await expect(page.getByText(label+" deleted",{exact:true})).toBeVisible();
+  await expect(workspace.getByRole("heading",{name:nextName,exact:true})).toBeVisible();
+  await expect(workspace.getByRole("button",{name:"Details",exact:true})).toHaveAttribute("aria-pressed","true");
+  await workspace.getByRole("button",{name:"Back to "+module.plural}).click();
+  await expect(page.getByRole("button",{name:module.name,exact:true})).toHaveCount(0);
+ });
+}
+
+test("malformed campaign collections display unavailable instead of crashing",async({page})=>{
+ const workspace=await openRecord(page,modules[2],"malformed-relations");
+ await expect(workspace.getByRole("heading",{name:"Enterprise outreach",exact:true})).toBeVisible();
+ await workspace.getByRole("button",{name:"Contacts (2)",exact:true}).click();
+ await expect(workspace.getByText("Contacts unavailable.",{exact:true})).toBeVisible();
+ await workspace.getByRole("button",{name:"Opportunities (3)",exact:true}).click();
+ await expect(workspace.getByText("Opportunities unavailable.",{exact:true})).toBeVisible();
+ await workspace.getByRole("button",{name:"Details",exact:true}).click();
+ await expect(workspace.getByRole("button",{name:"Campaign information",exact:true})).toBeVisible();
+});

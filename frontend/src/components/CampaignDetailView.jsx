@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useId } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useId } from "react";
 import toast from "react-hot-toast";
 import { api } from "../utils/api";
 import { Megaphone, Plus, MoreHorizontal } from "lucide-react";
@@ -21,6 +21,11 @@ const CampaignDetail = ({ onClose, campaignId, onEdit }) => {
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [deleting,setDeleting]=useState(false);
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{
+    mounted.current=true;
+    return ()=>{mounted.current=false;};
+  },[]);
   const deleteLock=useRef(false);
   const actionsRef=useRef(null),triggerRef=useRef(null),menuId=useId();
   useEffect(()=>{
@@ -57,16 +62,16 @@ const CampaignDetail = ({ onClose, campaignId, onEdit }) => {
     deleteLock.current=true;setDeleting(true);
     try{
       const {deleted}=await deleteCampaignIds([campaignId],id=>api.delete("/api/campaigns/"+encodeURIComponent(id)));
-      if(deleted.length===1){toast.success("Campaign deleted");onClose();}
+      if(deleted.length===1){toast.success("Campaign deleted");if(mounted.current)onClose();}
       else toast.error("Deletion could not be confirmed. Reopen the list to verify or retry.");
-    }finally{deleteLock.current=false;setDeleting(false);}
+    }finally{deleteLock.current=false;if(mounted.current)setDeleting(false);}
   };
   const actions=<>
     {canEdit&&<button type="button" className="crm-record-button" disabled={deleting} onClick={()=>onEdit?.(campData)}>Edit Campaign</button>}
     {canCreateContact&&<button type="button" className="crm-record-button" data-primary disabled={deleting} onClick={()=>setAddContactOpen(true)}><Plus size={18} aria-hidden="true"/>New Contact</button>}
-    {canDelete&&<div className="relative" ref={actionsRef} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
+    {canDelete&&<div className="crm-record-menu-anchor" ref={actionsRef} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
       <button ref={triggerRef} type="button" aria-label="Campaign actions" aria-expanded={moreMenuOpen} aria-controls={moreMenuOpen?menuId:undefined} disabled={deleting} className="crm-record-button" data-icon onClick={()=>setMoreMenuOpen(open=>!open)}><MoreHorizontal size={20} aria-hidden="true"/></button>
-      {moreMenuOpen&&<div id={menuId} role="group" aria-label="Campaign actions menu" className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
+      {moreMenuOpen&&<div id={menuId} role="group" aria-label="Campaign actions menu" className="crm-record-action-menu absolute right-0 top-full mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
         <button data-campaign-action type="button" className="w-full text-left px-4 py-3 text-sm text-rose-700 hover:bg-rose-50" onClick={remove}>Delete Campaign</button>
       </div>}
     </div>}
@@ -93,7 +98,7 @@ const CampaignDetail = ({ onClose, campaignId, onEdit }) => {
         <RecordField label="Created">{campData.campaign_created_at?new Date(campData.campaign_created_at).toLocaleString("en-GB"):"Not set"}</RecordField>
       </RecordFields></RecordSection>}
       {selected==="Contacts"&&canViewContacts&&(
-        campData.contacts?.length>0?<ul className="crm-record-related-list" aria-label="Campaign contacts">
+        Array.isArray(campData.contacts)&&campData.contacts.length>0?<ul className="crm-record-related-list" aria-label="Campaign contacts">
           {campData.contacts.map(contact=><li key={contact.contact_id}>
             <div><strong>{contact.contact_firstname} {contact.contact_lastname}</strong><span>{contact.contact_professional_email||"No email"}</span></div>
             <span>{contact.contact_call_status?.replace(/_/g," ")||"Not set"}</span>
@@ -101,7 +106,7 @@ const CampaignDetail = ({ onClose, campaignId, onEdit }) => {
         </ul>:<p className="crm-record-empty" role="status">{Array.isArray(campData.contacts)?"No contacts linked to this campaign.":"Contacts unavailable."}</p>
       )}
       {selected==="Opportunities"&&canViewOpportunities&&(
-        campData.opportunities?.length>0?<ul className="crm-record-related-list" aria-label="Campaign opportunities">
+        Array.isArray(campData.opportunities)&&campData.opportunities.length>0?<ul className="crm-record-related-list" aria-label="Campaign opportunities">
           {campData.opportunities.map(opportunity=><li key={opportunity.opportunity_id}>
             <div><strong>{opportunity.opportunity_name}</strong><span>{opportunity.opportunity_stage?.replace(/_/g," ")||"No stage"}</span></div>
             <span>{opportunity.opportunity_close_date?new Date(opportunity.opportunity_close_date).toLocaleDateString():"No close date"}</span>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useId } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useId } from "react";
 import { api } from "../utils/api";
 import toast from "react-hot-toast";
 import { Layers, Plus, MoreHorizontal } from "lucide-react";
@@ -19,6 +19,11 @@ const ProjectDetail = ({ onClose, projectId, onEdit }) => {
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [deleting,setDeleting]=useState(false);
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{
+    mounted.current=true;
+    return ()=>{mounted.current=false;};
+  },[]);
   const deleteLock=useRef(false),actionsRoot=useRef(null),actionsTrigger=useRef(null),actionsMenu=useRef(null),actionsId=useId();
   useEffect(()=>{
     if(!moreMenuOpen)return;
@@ -51,22 +56,24 @@ const ProjectDetail = ({ onClose, projectId, onEdit }) => {
   const tabs=[["Details","Details"],...(canViewActivity?[["Activity","Activity"]]:[])];
   const selected=tabs.some(([id])=>id===activeTab)?activeTab:"Details";
   const remove=async()=>{
-    if(!canDelete||deleteLock.current||!window.confirm(`Delete project "${projData.project_name}"?`))return;
+    if(!canDelete||deleteLock.current)return;
+    setMoreMenuOpen(false);actionsTrigger.current?.focus();
+    if(!window.confirm(`Delete project "${projData.project_name}"?`))return;
     deleteLock.current=true;setDeleting(true);
     try{
       const response=await api.post("/api/projects/delete",{ids:[projectId]});
       if(response?.success&&response.deletedCount===1)toast.success("Project deleted");
       else toast.error("Deletion could not be confirmed. Returning to refreshed list.");
-      onClose();
+      if(mounted.current)onClose();
     }catch{toast.error("Could not confirm deletion. Please try again.");}
-    finally{deleteLock.current=false;setDeleting(false);}
+    finally{deleteLock.current=false;if(mounted.current)setDeleting(false);}
   };
   const actions=<>
     {canEdit&&<button type="button" className="crm-record-button" disabled={deleting} onClick={()=>onEdit?.(projData)}>Edit Project</button>}
     {canCreateTask&&<button type="button" className="crm-record-button" data-primary disabled={deleting} onClick={()=>setAddTaskOpen(true)}><Plus size={18} aria-hidden="true"/>New Task</button>}
-    {canDelete&&<div ref={actionsRoot} className="relative" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
+    {canDelete&&<div ref={actionsRoot} className="crm-record-menu-anchor" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
       <button ref={actionsTrigger} type="button" className="crm-record-button" data-icon aria-label="Project actions" aria-expanded={moreMenuOpen} aria-controls={moreMenuOpen?actionsId:undefined} disabled={deleting} onClick={()=>setMoreMenuOpen(value=>!value)}><MoreHorizontal size={20} aria-hidden="true"/></button>
-      {moreMenuOpen&&<div ref={actionsMenu} id={actionsId} role="group" aria-label="Project actions" className="pl-detail-actions absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
+      {moreMenuOpen&&<div ref={actionsMenu} id={actionsId} role="group" aria-label="Project actions" className="pl-detail-actions crm-record-action-menu absolute right-0 top-full mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
         <button type="button" disabled={deleting} className="w-full text-left px-4 py-3 text-sm text-rose-700 hover:bg-rose-50" onClick={remove}>Delete Project</button>
       </div>}
     </div>}

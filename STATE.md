@@ -10,7 +10,7 @@ Branch `feat/unified-record-detail-redesign`; fork and upstream main match at `c
 - [CRM-055](docs/tickets/CRM-055-project-detail-layout.md): IN_REVIEW — CI 47058306460 SUCCESS at bf10af3 (364 passing tests); final review pending
 - [CRM-056](docs/tickets/CRM-056-campaign-detail-layout.md): IN_REVIEW — CI 47065967173 SUCCESS at 8026ee9 (405 passing tests); final review pending
 - [CRM-057](docs/tickets/CRM-057-record-detail-verification.md): IN_REVIEW — CI 47068948695 SUCCESS at 2a97f7a (452 passing tests); 15 screenshots inspected; maintainer and independent review pending
-- [CRM-058](docs/tickets/CRM-058-record-detail-release-review.md): IN_REVIEW — [release audit](docs/record-detail-release-audit.md) recorded; final CI 47073707386 failed inherited invitation deadlock; scoped backend retry correction authored; fresh CI, independent backend/UI review and visual acceptance pending
+- [CRM-058](docs/tickets/CRM-058-record-detail-release-review.md): IN_REVIEW — [release audit](docs/record-detail-release-audit.md) recorded; final CI 47073707386 failed inherited invitation deadlock; backend correction CI 47075735788 SUCCESS at 9dc8122 (455 tests); local 441 checks passed (13 DB cases intentionally skipped); fresh self-review corrections and CI pending; separate reviewer and maintainer visual acceptance pending
 
 ## Contact detail redesign (approved 2026-12-02)
 

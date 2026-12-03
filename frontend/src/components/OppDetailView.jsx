@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useId } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useId } from "react";
 import { api } from "../utils/api";
 import toast from "react-hot-toast";
 import { Plus, Briefcase, Building2, MoreHorizontal } from "lucide-react";
@@ -25,6 +25,11 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [deleting,setDeleting]=useState(false);
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{
+    mounted.current=true;
+    return ()=>{mounted.current=false;};
+  },[]);
   const deleteLock=useRef(false),menuRoot=useRef(null),menuTrigger=useRef(null),menuId=useId();
   useEffect(()=>{
     if(!moreMenuOpen)return;
@@ -42,11 +47,11 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
     try{
       const response=await api.delete("/api/opportunities/"+encodeURIComponent(opportunityId));
       if(response?.success!==true||response.deletedCount!==1)throw Error("Unconfirmed deletion");
-      toast.success("Opportunity deleted");onClose?.();
+      toast.success("Opportunity deleted");if(mounted.current)onClose?.();
     }catch{
       toast.error("Deletion could not be confirmed. Refreshing opportunity.");
-      setOppData(null);setFailure(false);setLoading(true);setRetry(value=>value+1);
-    }finally{deleteLock.current=false;setDeleting(false);}
+      if(mounted.current){setOppData(null);setFailure(false);setLoading(true);setRetry(value=>value+1);}
+    }finally{deleteLock.current=false;if(mounted.current)setDeleting(false);}
   };
 
   useEffect(() => {
@@ -72,9 +77,9 @@ const OpportunityDetail = ({ isOpen, onClose, opportunityId, onEdit }) => {
   const actions=<>
     {canEdit&&<button type="button" className="crm-record-button" disabled={deleting} onClick={()=>onEdit?.(oppData)}>Edit opportunity</button>}
     {canCreateContact&&<button type="button" className="crm-record-button" data-primary disabled={deleting} onClick={()=>setAddContactOpen(true)}><Plus size={18} aria-hidden="true"/>New Contact</button>}
-    {canDelete&&<div ref={menuRoot} className="relative" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
+    {canDelete&&<div ref={menuRoot} className="crm-record-menu-anchor" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setMoreMenuOpen(false);}}>
       <button ref={menuTrigger} type="button" className="crm-record-button" data-icon disabled={deleting} aria-label="Opportunity actions" aria-expanded={moreMenuOpen} aria-controls={moreMenuOpen?menuId:undefined} onClick={()=>setMoreMenuOpen(value=>!value)}><MoreHorizontal size={20} aria-hidden="true"/></button>
-      {moreMenuOpen&&<div id={menuId} role="group" aria-label="Opportunity actions" className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
+      {moreMenuOpen&&<div id={menuId} role="group" aria-label="Opportunity actions" className="crm-record-action-menu absolute right-0 top-full mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
         <button data-detail-action type="button" className="w-full text-left px-4 py-3 text-sm text-rose-700 hover:bg-rose-50" onClick={remove}>Delete Opportunity</button>
       </div>}
     </div>}

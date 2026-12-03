@@ -8,7 +8,21 @@ export function withRecordDetailScenario(request,entity,scenario){
   let pending=true;
   return async(method,endpoint,data)=>{
     const response=await request(method,endpoint,data);
+    const deletingTarget=(method==="DELETE"&&endpoint===target)||(entity==="project"&&method==="POST"&&endpoint==="/api/projects/delete"&&data?.ids?.length===1&&data.ids[0]==="preview-project-1");
+    if(scenario==="delete-receipt"&&pending&&deletingTarget&&response?.success&&response.deletedCount===1){
+      pending=false;
+      await new Promise(resolve=>{
+        window.addEventListener("record-detail-preview-release",()=>{
+          delete document.documentElement.dataset.recordDetailHeld;
+          resolve();
+        },{once:true});
+        document.documentElement.dataset.recordDetailHeld="true";
+      });
+    }
     if(method!=="GET"||endpoint!==target||!response?.success||!response.data)return response;
+    if(scenario==="malformed-relations"&&entity==="campaign"){
+      return {...response,data:{...response.data,contacts:{length:1},opportunities:"invalid collection"}};
+    }
     if(scenario==="error"&&pending){pending=false;throw Error("SyntheticRecordDetailFailureMarker");}
     if(scenario==="loading"&&pending){
       pending=false;
