@@ -12,6 +12,16 @@ export function footer(){return `<tr><td bgcolor="#F1F2F2" style="background:#F1
 
 export function wrapper(title,bodyHtml){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1e293b"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background:#ffffff">${header()}<tr><td style="padding:28px 24px;color:#1e293b;font:16px/1.65 Arial,Helvetica,sans-serif;overflow-wrap:break-word">${bodyHtml}</td></tr>${footer()}</table></body></html>`;}
 
+// Stored templates from before the fluid redesign still carry a 600px card wrapper.
+const LEGACY_CARD_STYLE="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0, 0, 0, 0.1);";
+export function fluidTemplateHtml(html){
+  if(typeof html!=="string"||!html.includes(LEGACY_CARD_STYLE))return html;
+  return html
+    .replace("background:#f1f5f9;","background:#ffffff;")
+    .replace('<td align="center" style="padding:20px;">','<td align="center" style="padding:0;">')
+    .replace(LEGACY_CARD_STYLE,"width:100%;background:#ffffff;");
+}
+
 export function btn(label,url){const href=notificationHref(url);return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td bgcolor="#00255A" style="background:#00255A;border-radius:4px"><a href="${href}" style="display:inline-block;border:1px solid #00255A;padding:12px 20px;color:#ffffff;font:600 16px/1.4 Arial,sans-serif;text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;}
 
 export function line(text,color="#334155",size="16px",weight="400"){return `<p style="margin:0 0 16px;color:${color};font-size:${size};font-weight:${weight};line-height:1.65">${escapeHtml(text)}</p>`;}

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import prismaClientPackage from "@prisma/client";
-import { emailTemplates } from "../src/lib/email-templates.js";
+import { emailTemplates, fluidTemplateHtml } from "../src/lib/email-templates.js";
 
 const { PrismaClient } = prismaClientPackage;
 
@@ -25,6 +25,21 @@ async function main() {
   console.log(`Found ${tenants.length} tenant(s)`);
 
   for (const tenant of tenants) {
+    const legacy = await prisma.email_template.findMany({
+      where: { tenant_fk: tenant.tenant_id, body_html: { contains: "max-width:600px" } },
+      select: { email_template_id: true, body_html: true },
+    });
+    for (const template of legacy) {
+      const bodyHtml = fluidTemplateHtml(template.body_html);
+      if (bodyHtml !== template.body_html) {
+        await prisma.email_template.update({
+          where: { email_template_id: template.email_template_id },
+          data: { body_html: bodyHtml },
+        });
+      }
+    }
+    if (legacy.length) console.log(`Made ${legacy.length} template(s) full width for ${tenant.tenant_name}`);
+
     const existing = await prisma.email_template.count({
       where: { tenant_fk: tenant.tenant_id },
     });
