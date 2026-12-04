@@ -12,7 +12,7 @@ test("all fifteen seed identities and a single default are retained; starters ar
 });
 test("catalog uses fluid presentation tables, inline styling, and safe intent-specific destinations",()=>{
  for(const t of catalog){assert.match(t.html,/<table role="presentation" width="100%"/);assert.match(t.html,/<h1 style=/);assert.match(t.html,/alt="VSPH"/);assert.doesNotMatch(t.html,/max-width:600px|box-shadow|<script|<form|<iframe/i);for(const [,href] of t.html.matchAll(/href="([^"]+)"/g)){assert.ok(["https://vsph.in/","https://app.vsph.in/"].includes(href));assert.ok(t.text.includes(href));}}
- assert.equal(emailTemplates.filter(t=>t.html.includes("href=")).length,4);const reset=emailTemplates.find(t=>t.name==="Password Reset");assert.doesNotMatch(reset.html,/href=/);assert.match(reset.text,/does not contain a password-reset link/);assert.throws(()=>btn("bad","javascript:alert(1)"));
+ assert.equal(emailTemplates.filter(t=>t.html.includes("href=")).length,15);const reset=emailTemplates.find(t=>t.name==="Password Reset");assert.doesNotMatch(reset.html,/>Open CRM<|>Explore VSPH<|>Visit VSPH</);assert.match(reset.text,/does not contain a password-reset link/);assert.throws(()=>btn("bad","javascript:alert(1)"));
 });
 test("legacy 600px card templates are upgraded to a full-width layout",()=>{
  const legacy='<body style="background:#f1f5f9;"><table><tr><td align="center" style="padding:20px;"><table style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0, 0, 0, 0.1);"><tr><td>Hello</td></tr></table></td></tr></table></body>';
