@@ -450,3 +450,23 @@ test('directory retry announces loading and restores keyboard focus; work remain
  await page.getByRole('button',{name:'Work progress',exact:true}).click();
  await expect(page.getByRole('table',{name:'Work progress by person'})).toBeVisible();
 });
+
+test('narrow workload comparison exposes scroll cue and all columns',async({page},testInfo)=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/dev/team-preview?clean=1&unassignedWork=1');
+ await page.getByRole('button',{name:'Work progress',exact:true}).click();
+ const region=page.getByRole('region',{name:'Work progress table, scroll horizontally if needed'});
+ const cue=page.getByText('Scroll horizontally to see all columns.',{exact:true});
+ await expect(region).toBeVisible();
+ await expect(cue).toBeHidden();
+ await page.setViewportSize({width:390,height:844});
+ await expect(cue).toBeVisible();
+ await expect(region).toHaveAccessibleDescription('Scroll horizontally to see all columns.');
+ await region.focus();await expect(region).toBeFocused();
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(()=>region.evaluate(e=>e.scrollLeft)).toBeGreaterThan(0);
+ await region.evaluate(e=>{e.scrollLeft=e.scrollWidth;});
+ expect(await region.evaluate(e=>e.scrollLeft+e.clientWidth>=e.scrollWidth-1)).toBeTruthy();
+ await expect(region.getByRole('columnheader',{name:'Avg. recorded progress'})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('team-final-work-scroll.png')});
+});

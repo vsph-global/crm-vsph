@@ -59,7 +59,9 @@ export default function TeamWorkProgress(){
    <div className="team-section">
     <div className="team-section-heading"><h2 className="text-sidebar text-lg font-semibold">Work by assignee</h2><span className="text-xs text-secondary">{work.byUser.length} workload groups</span></div>
     {work.total===0?<p role="status" className="team-message">No tasks yet. Work progress will appear when tasks are created.</p>:
-    <div className="team-table-scroll team-work-scroll" tabIndex={0} role="region" aria-label="Work progress table, scroll horizontally if needed">
+    <>
+    <p className="team-work-scroll-hint" id="team-work-scroll-hint">Scroll horizontally to see all columns.</p>
+    <div className="team-table-scroll team-work-scroll" tabIndex={0} role="region" aria-describedby="team-work-scroll-hint" aria-label="Work progress table, scroll horizontally if needed">
      <table className="team-table team-work-table" aria-label="Work progress by person">
       <thead><tr className="team-table-head"><th scope="col">Assignee</th><th scope="col">Tasks</th><th scope="col">Completed</th><th scope="col">Overdue</th><th scope="col">Completion rate</th><th scope="col">Avg. recorded progress</th></tr></thead>
       <tbody>{work.byUser.map(row=><tr key={row.user_id??'unassigned'}>
@@ -67,7 +69,7 @@ export default function TeamWorkProgress(){
        <td>{row.total}</td><td>{row.completed}</td><td className={row.overdue>0?'team-overdue':''}>{row.overdue}</td><td><Rate value={row.completion}/></td><td className="team-work-numeric">{row.total===0?'—':row.averageProgress+'%'}</td>
       </tr>)}</tbody>
      </table>
-    </div>}
+    </div></>}
     <p className="team-work-note">Only assignees with tasks are included. Unassigned tasks remain part of organization totals.</p>
    </div>
   </>}
