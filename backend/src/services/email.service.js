@@ -167,10 +167,7 @@ export const sendMailBatch = async (messages) => {
  * recipient gets its own success/failure record. Returns per-recipient results.
  */
 export const sendMailBatchOrPerRecipient = async (messages) => {
-  try {
-    const result = await sendMailBatch(messages);
-    return { ok: true, results: result.results };
-  } catch (batchError) {
+  const sendIndividually = async () => {
     const results = [];
     for (const message of messages) {
       try {
@@ -180,7 +177,20 @@ export const sendMailBatchOrPerRecipient = async (messages) => {
         results.push({ to: message.to, ok: false, error: String(singleError.message || "Send failed").slice(0, 500) });
       }
     }
-    return { ok: false, results };
+    return results;
+  };
+
+  // Resend's batch endpoint accepts attachments but silently drops them.
+  if (messages.some((message) => message.attachments?.length)) {
+    const results = await sendIndividually();
+    return { ok: results.every((result) => result.ok), results };
+  }
+
+  try {
+    const result = await sendMailBatch(messages);
+    return { ok: true, results: result.results };
+  } catch (batchError) {
+    return { ok: false, results: await sendIndividually() };
   }
 };
 
