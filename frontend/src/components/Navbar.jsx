@@ -1,3 +1,4 @@
+import { clearCrmStorage } from "../utils/session.js";
 import React, { useState, useEffect } from "react";
 import {
   Clock, Bell, Home, ChevronDown, List, Layers, LayoutGrid, LogOut,
@@ -29,8 +30,8 @@ const Navbar = () => {
   };
 
   const handleLogout = () => {
-    localStorage.clear();
-    navigate("/");
+    clearCrmStorage();
+    navigate("/v2/login", { replace: true });
   };
 
   return (

@@ -20,3 +20,19 @@ export function readSessionValue(key) {
   if (isDevelopmentPreview()) return previewIdentity?.[key] ?? null;
   return localStorage.getItem(key);
 }
+
+
+// CRM shares an origin with the portal; sign-out must not erase other apps.
+const CRM_STORAGE_KEYS = [
+  "vsph_auth_token",
+  "vsph_user_id", "vsph_user_role", "vsph_user_name", "vsph_user_email",
+  "vsph_user_owner", "vsph_user_modules", "vsph_user_actions",
+  "vsph_org_role", "vsph_tenant_id", "vsph_tenant_name", "vsph_tenant_code",
+  "vsph_profile_about", "vsph_profile_timezone", "vsph_avatar_color",
+  "vsph.sidebar.collapsed",
+  "campaign_email_last_template", "campaign_email_last_sender",
+];
+
+export function clearCrmStorage(storage = localStorage) {
+  for (const key of CRM_STORAGE_KEYS) storage.removeItem(key);
+}

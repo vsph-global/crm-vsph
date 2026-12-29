@@ -1,6 +1,7 @@
 import { isDevelopmentPreview } from "./session.js";
+import { crmApiBase } from "./deployment.js";
 
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = crmApiBase(import.meta.env.BASE_URL, import.meta.env.VITE_API_URL);
 let previewRequest = null;
 export function configurePreviewApi(request) {
   if (!isDevelopmentPreview() || typeof request !== "function") throw new Error("Preview API is development-only");

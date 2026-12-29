@@ -126,7 +126,7 @@ test("changing the stored password invalidates existing tokens", () => {
 });
 
 test("CORS reflects only configured origins", async () => {
-  process.env.CORS_ORIGINS = "https://crm.example.com";
+  process.env.CORS_ORIGINS = "https://crm.example.com,https://app.vsph.in,https://app.vsph.in/crm";
   const { app } = await import("../src/server.js");
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -134,6 +134,12 @@ test("CORS reflects only configured origins", async () => {
   try {
     const allowed = await fetch(base, { headers: { Origin: "https://crm.example.com" } });
     assert.equal(allowed.headers.get("access-control-allow-origin"), "https://crm.example.com");
+
+    const publicOrigin = await fetch(base, { headers: { Origin: "https://app.vsph.in" } });
+    assert.equal(publicOrigin.headers.get("access-control-allow-origin"), "https://app.vsph.in");
+
+    const pathOrigin = await fetch(base, { headers: { Origin: "https://app.vsph.in/crm" } });
+    assert.equal(pathOrigin.headers.get("access-control-allow-origin"), null);
 
     const blocked = await fetch(base, { headers: { Origin: "https://evil.example" } });
     assert.equal(blocked.headers.get("access-control-allow-origin"), null);

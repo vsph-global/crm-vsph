@@ -71,5 +71,5 @@ if (import.meta.env.DEV && /^\/dev\/dashboard-preview\/?$/.test(window.location.
     root.render(<p role="alert">Unable to load the local contact preview. Check the development console.</p>)
   })
 } else root.render(
-    <RouterProvider router={createBrowserRouter([{path:"*",element:<><App/><Toaster position="top-right"/></>}])}/>
+    <RouterProvider router={createBrowserRouter([{path:"*",element:<><App/><Toaster position="top-right"/></>}], { basename: import.meta.env.BASE_URL })}/>
 )

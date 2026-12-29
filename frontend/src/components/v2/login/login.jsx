@@ -1,3 +1,4 @@
+import { publicAsset } from "../../../utils/deployment.js";
 import React from 'react'
 import { ShieldIcon, UserIcon, Building2Icon } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -33,7 +34,7 @@ const Login = () => {
             {/* VSPh Brand Header */}
             <div className="mb-12 text-center md:text-left animate-slide-up">
               <div className="flex items-center gap-2 mb-6">
-                <img src="/vsph-logo-dark.png" alt="VSPH" className="h-14 w-auto" />
+                <img src={publicAsset("vsph-logo-dark.png")} alt="VSPH" className="h-14 w-auto" />
               </div>
               <h1 className="text-vsph-navy text-3xl font-bold tracking-tight leading-tight">Welcome to VSPH CRM</h1>
               <p className="text-slate-500 mt-2 text-base">Choose your account type to continue</p>

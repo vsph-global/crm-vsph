@@ -1,3 +1,4 @@
+import { frontendLinkBase } from "./publicUrls.js";
 import crypto from "node:crypto";
 
 export const CLIENT_ROLES = [
@@ -235,6 +236,6 @@ export const validateNewPassword = (password) => {
 };
 
 export const buildInviteUrl = (token, baseUrl) => {
-  const base = String(baseUrl || "http://localhost:5173").replace(/\/+$/, "");
+  const base = frontendLinkBase(baseUrl);
   return `${base}/accept-invite?token=${encodeURIComponent(token)}`;
 };

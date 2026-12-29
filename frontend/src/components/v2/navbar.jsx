@@ -1,3 +1,5 @@
+import { clearCrmStorage } from "../../utils/session.js";
+import { publicAsset } from "../../utils/deployment.js";
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, Search, LayoutGrid, Loader2, UserRound } from 'lucide-react';
@@ -119,8 +121,8 @@ const Navbar = ({ onPreviewExit } = {}) => {
   const signOut = () => {
     if (onPreviewExit) { onPreviewExit(); return; }
     if (window.confirm('Are you sure you want to sign out?')) {
-      localStorage.clear();
-      window.location.href = '/';
+      clearCrmStorage();
+      window.location.replace(publicAsset('v2/login'));
     }
   };
 
@@ -130,7 +132,7 @@ const Navbar = ({ onPreviewExit } = {}) => {
       <div className="bg-vsph-navy">
         <div className="relative min-h-20 flex items-center gap-3 sm:gap-6 px-4 sm:px-6">
           <NavLink to="/v2/dashboard" className="shrink-0 flex items-center min-h-[44px] select-none" aria-label="VSPH CRM dashboard">
-            <img src="/vsph-logo-white.png" alt="VSPH" className="w-[168px] h-auto object-contain" />
+            <img src={publicAsset("vsph-logo-white.png")} alt="VSPH" className="w-[168px] h-auto object-contain" />
           </NavLink>
 
           <div className="hidden md:block relative flex-1 min-w-0 max-w-[680px] mx-auto">

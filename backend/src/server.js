@@ -1,3 +1,4 @@
+import { browserOrigins, frontendLinkBase } from "./lib/publicUrls.js";
 import express from "express";
 import authRoutes from "./routes/auth.routes.js";
 import accountRoutes from "./routes/account.routes.js";
@@ -30,10 +31,9 @@ const port = process.env.PORT;
 
 // Explicit browser origins only. CORS decides which pages may read responses;
 // it is not the authentication boundary.
-const allowedOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || "http://localhost:5173")
-  .split(",")
-  .map((origin) => origin.trim().replace(/\/$/, ""))
-  .filter((origin) => origin && origin !== "*");
+const allowedOrigins = browserOrigins(
+  process.env.CORS_ORIGINS || process.env.FRONTEND_URL || "http://localhost:5173"
+);
 
 app.use(
   cors({
@@ -99,6 +99,8 @@ export { app };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     assertSessionConfigured();
+    // Reject malformed public link configuration before issuing invitations.
+    frontendLinkBase(process.env.INVITATION_BASE_URL || process.env.FRONTEND_URL);
   } catch (error) {
     console.error(error.message);
     process.exit(1);

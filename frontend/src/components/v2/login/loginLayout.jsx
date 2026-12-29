@@ -1,3 +1,4 @@
+import { publicAsset } from "../../../utils/deployment.js";
 import { Outlet } from 'react-router-dom'
 import LoginBrandPanel from './loginLeftSection'
 import './login.css'
@@ -9,7 +10,7 @@ const LoginLayout = () => (
             <div className="crm-login-content">
                 <div className="crm-login-panel">
                     <header className="crm-login-header">
-                        <img src="/vsph-logo-dark.png" alt="VSPH" className="crm-login-logo" />
+                        <img src={publicAsset("vsph-logo-dark.png")} alt="VSPH" className="crm-login-logo" />
                     </header>
                     <Outlet />
                 </div>

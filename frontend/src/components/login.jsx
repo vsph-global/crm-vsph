@@ -1,3 +1,4 @@
+import { publicAsset } from "../utils/deployment.js";
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -88,7 +89,7 @@ const Login = () => {
         <div className="absolute inset-0 bg-vsph-core-blue/10 opacity-60"></div>
         <div className="relative z-10">
           <div className="flex items-center gap-2 mb-10">
-            <img src="/vsph-logo-white.png" alt="VSPH" className="h-20 w-auto object-cover" />
+            <img src={publicAsset("vsph-logo-white.png")} alt="VSPH" className="h-20 w-auto object-cover" />
           </div>
 
           <h1 className="text-vsph-white text-4xl lg:text-6xl font-bold leading-tight mb-6">
@@ -133,7 +134,7 @@ const Login = () => {
           <div className="flex-1 flex flex-col items-center justify-center py-12 px-8">
             <div className="max-w-md w-full mx-auto">
               <div className="flex items-center gap-2 mb-8">
-                <img src="/vsph-logo-dark.png" alt="VSPH" className="h-14 w-auto object-cover" />
+                <img src={publicAsset("vsph-logo-dark.png")} alt="VSPH" className="h-14 w-auto object-cover" />
               </div>
 
               <h1 className="text-vsph-navy text-2xl font-bold tracking-tight mb-2">
@@ -183,7 +184,7 @@ const Login = () => {
               </div>
 
               <div className="flex items-center gap-2 mb-2">
-                <img src="/vsph-logo-dark.png" alt="VSPH" className="h-12 w-auto object-cover" />
+                <img src={publicAsset("vsph-logo-dark.png")} alt="VSPH" className="h-12 w-auto object-cover" />
               </div>
 
               <h1 className="text-vsph-navy text-2xl font-bold tracking-tight mb-1">

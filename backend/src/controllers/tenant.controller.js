@@ -1,3 +1,4 @@
+import { buildWelcomeLoginUrl } from "../lib/publicUrls.js";
 import { prisma } from "../lib/prisma.js";
 import { clientUserSelect, protectedEmployeeError } from "../lib/employeeSecurity.js";
 import { withMembership, membershipError, revokePendingInvitations } from "../lib/membershipWrites.js";
@@ -300,7 +301,7 @@ export const createTenantUser = async (req, res) => {
 
     // Notify without including credentials; normal onboarding uses single-use invitations.
     try {
-      const loginUrl = `${process.env.INVITATION_BASE_URL || "http://localhost:5173"}/v2/login/client`;
+      const loginUrl = buildWelcomeLoginUrl(process.env.INVITATION_BASE_URL);
       await sendInvitationEmail({
         to: user_email,
         name: user_name || user_email.split("@")[0],

@@ -1,6 +1,10 @@
 # VSPH CRM — current engineering state
 
-Last updated: 2026-12-04
+Last updated: 2026-12-29
+
+## CRM path-prefix readiness (approved 2026-12-29)
+
+Branch `feat/crm-path-prefix` from synchronized main `7f2643a9ae226830926ef6859f2b13855966c741`. [CRM-074](docs/tickets/CRM-074-crm-path-prefix.md) — IN_REVIEW; [rollout and compatibility contract](docs/crm-path-migration.md). Root plus /crm production build, API prefix, invitation/welcome link and CORS config, explicit CRM logout storage. Verified: Node 22 locked dependencies, 155 backend passes / 13 DB skips, 212 frontend passes, no new lint findings, 15 existing login + 5 dual-build browser cases, Prisma generate/validate and separate reviewer approvals. Actual gateway, protected origins, portal/LMS and real DB acceptance are separate release gates. No production changes in this branch.
 
 ## Team workspace redesign (approved 2026-12-03)
 

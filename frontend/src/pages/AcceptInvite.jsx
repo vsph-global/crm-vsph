@@ -1,3 +1,4 @@
+import { publicAsset } from "../utils/deployment.js";
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Eye, EyeOff, Loader2, Lock, ShieldAlert } from 'lucide-react'
@@ -65,7 +66,7 @@ const AcceptInvite = () => {
     <div className="min-h-screen w-full bg-vsph-grey flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
-          <img src="/vsph-logo-dark.png" alt="VSPH" className="h-12 w-auto" />
+          <img src={publicAsset("vsph-logo-dark.png")} alt="VSPH" className="h-12 w-auto" />
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-7">

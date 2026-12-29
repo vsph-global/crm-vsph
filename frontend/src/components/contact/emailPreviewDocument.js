@@ -1,5 +1,7 @@
+import { publicAsset } from "../../utils/deployment.js";
+
 const BRAND_LOGO = "https://app.vsph.in/vsph-logo-email.png";
-const LOCAL_LOGO = "/vsph-logo-email.png";
+const LOCAL_LOGO = publicAsset("vsph-logo-email.png");
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
 
 const escapeAttribute = value => value.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");

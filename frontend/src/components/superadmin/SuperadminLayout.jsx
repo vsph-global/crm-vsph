@@ -1,3 +1,5 @@
+import { clearCrmStorage } from "../../utils/session.js";
+import { publicAsset } from "../../utils/deployment.js";
 import React, { useState, useEffect } from 'react'
 import { Outlet, useNavigate, useLocation, Link, Navigate } from 'react-router-dom'
 import {
@@ -32,8 +34,8 @@ const SuperadminLayout = () => {
   }
 
   const handleLogout = () => {
-    localStorage.clear();
-    navigate('/');
+    clearCrmStorage();
+    navigate('/v2/login', { replace: true });
   };
 
   const userName = localStorage.getItem('vsph_user_name') || 'Superadmin';
@@ -85,7 +87,7 @@ const SuperadminLayout = () => {
       >
         <div className={`flex flex-col ${collapsed ? 'items-center gap-3' : 'items-start gap-3'} pt-6 pb-10 ${collapsed ? 'px-2 md:px-0 md:items-center' : 'px-5'}`}>
           <Link to="/superadmin" className="flex flex-col items-center gap-1" title="VSPH Control Center">
-            <img src="/vsph-logo-white.png" alt="VSPH" className="h-14 w-auto shrink-0" />
+            <img src={publicAsset("vsph-logo-white.png")} alt="VSPH" className="h-14 w-auto shrink-0" />
           </Link>
 
           <button
