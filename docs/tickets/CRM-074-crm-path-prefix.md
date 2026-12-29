@@ -42,3 +42,7 @@ Remaining release gates: real isolated database-dependent checks, full gateway/o
 ### Separately authorized path-only release
 
 The exact [edge module, config, tests and release runbook](../../deploy/crm-prefix/README.md) are retained in this feature branch. Worker version 810cee2a-d404-4de1-9d6c-445994aa5185 serves /crm plus the fixed /api proxy; 21 read-only live HTTP checks passed, root/legacy/LMS/apex and Pages/DNS unchanged. Four local Worker tests passed. The backend still runs the existing upstream revision with root invite links. Authenticated production and real DB/portal grant acceptance remain pending; no PR, upstream/main change, or additional deployment in this source-persistence step.
+
+### Follow-up transition candidate
+
+Approved source-only candidate: 307 GET/HEAD redirects from the explicitly listed legacy UI paths and a lightweight no-store temporary root coming-soon page with an existing CRM link. Tests: 7/7 local Worker suites, including red-before/green-after legacy read and root tests. Original built artifact bytes and API/static proxy behavior unchanged. [Route inventory and rollback](../../deploy/crm-prefix/README.md). This commit itself does not activate routes or implement portal authentication, LMS, or backend changes.

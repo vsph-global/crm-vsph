@@ -115,3 +115,73 @@ test("API preflights/statuses are not SPA, unexpected redirects and errors fail 
   assert.equal(redirect.headers.get("location"), null);
   assert.equal((await handleRequest(req("/crm/api/users/me"), env, async () => { throw Error("fixture"); })).status, 502);
 });
+
+test("legacy UI reads redirect to the prefixed CRM without losing paths or queries", async () => {
+  const paths = [
+    "/v2/login?next=a%2Bb&tag=x&tag=y",
+    "/V2/login/client?source=old",
+    "/v2/contacts/fixture%2Bcode?contact_id=x%2By",
+    "/v2", "/superadmin/tenants/fixture/users",
+    "/accept-invite?token=fixture%2Btoken", "/accept-invite/",
+    "/dashboard", "/contacts/", "/accounts", "/opportunities",
+    "/projects", "/campaigns", "/tasks",
+  ];
+  for (const path of paths) {
+    for (const method of ["GET", "HEAD"]) {
+      const result = await handleRequest(req(path, { method }), env, () => assert.fail("legacy UI read reached Pages"));
+      assert.equal(result.status, 307, path);
+      assert.equal(result.headers.get("location"), host + "/crm" + path);
+      assert.match(result.headers.get("cache-control"), /no-store/);
+    }
+  }
+});
+
+test("legacy route guards preserve siblings, non-UI and unsafe methods at Pages", async () => {
+  for (const path of ["/api/users/me", "/lms", "/lms/v2/login", "/v2extra",
+    "/V2beta/login", "/superadministrator", "/accept-invite-extra",
+    "/accept-invite/unexpected", "/contacts-extra", "/accounts/extra",
+    "/vsph-logo-email.png", "/crm-news"]) {
+    const original = req(path);
+    const result = await handleRequest(original, env, input => {
+      assert.strictEqual(input, original);
+      return new Response("legacy origin");
+    });
+    assert.equal(await result.text(), "legacy origin", path);
+  }
+  for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+    const original = req("/v2/login?x=1", { method, body: "fixture" });
+    const result = await handleRequest(original, env, input => {
+      assert.strictEqual(input, original);
+      return new Response(null, { status: 405 });
+    });
+    assert.equal(result.status, 405);
+    assert.equal(result.headers.get("location"), null);
+  }
+  for (const path of ["/v2//login", "/v2/%252flogin"]) {
+    assert.equal((await handleRequest(req(path), env, () => assert.fail("ambiguous path reached origin"))).status, 404);
+  }
+});
+
+test("only the exact public root serves the harmless coming-soon placeholder", async () => {
+  for (const path of ["/", "/?source=fixture"]) {
+    const result = await handleRequest(req(path), env, () => assert.fail("root read reached old Pages"));
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("content-type"), "text/html; charset=utf-8");
+    assert.match(result.headers.get("cache-control"), /no-store/);
+    assert.equal(result.headers.get("set-cookie"), null);
+    const html = await result.text();
+    assert.match(html, /<h1>Coming soon<\/h1>/);
+    assert.match(html, /href="\/crm\/v2\/login">Open existing CRM<\/a>/);
+    assert.doesNotMatch(html, /<form|type="password"|href="\/lms|<script|<[^>]+(?:src|href)="https?:/i);
+  }
+  const head = await handleRequest(req("/", { method: "HEAD" }), env, () => assert.fail());
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), "");
+  const original = req("/", { method: "POST", body: "fixture" });
+  const fallback = await handleRequest(original, env, input => {
+    assert.strictEqual(input, original);
+    return new Response(null, { status: 405 });
+  });
+  assert.equal(fallback.status, 405);
+  assert.equal(fallback.headers.get("location"), null);
+});

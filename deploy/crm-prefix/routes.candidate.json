@@ -1,0 +1,20 @@
+{
+  "worker": "vsph-crm-prefix-pilot",
+  "keep": [
+    "app.vsph.in/crm*"
+  ],
+  "add": [
+    "app.vsph.in/",
+    "app.vsph.in/v2*",
+    "app.vsph.in/V2*",
+    "app.vsph.in/superadmin*",
+    "app.vsph.in/accept-invite*",
+    "app.vsph.in/dashboard*",
+    "app.vsph.in/contacts*",
+    "app.vsph.in/accounts*",
+    "app.vsph.in/opportunities*",
+    "app.vsph.in/projects*",
+    "app.vsph.in/campaigns*",
+    "app.vsph.in/tasks*"
+  ]
+}
