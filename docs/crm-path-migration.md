@@ -1,6 +1,6 @@
 # CRM path-prefix readiness (CRM-074)
 
-This is Phase 2 of the approved shared-domain proposal, not a deployment or a portal authorization implementation. The standalone app remains the default.
+This is Phase 2 of the approved shared-domain proposal. The standalone app remains the default. A separately authorized path-only pilot was released at /crm on 29 December 2026; see the [recorded edge release and rollback](../deploy/crm-prefix/README.md). This does not implement portal authorization.
 
 ## Build and environment contract
 
@@ -30,9 +30,9 @@ Backend environment for the prefixed link rollout:
 
 Use root-base mode for existing DEV previews; their synthetic routing and fixtures remain development-only. The /crm/ build is for the public path deployment.
 
-## Trusted gateway contract (future separately authorized change)
+## Routing contract (path-only pilot and future gateway)
 
-Route by exact case-sensitive path segments, in the following precedence. Keep the public URL; do not send browsers to an exposed origin URL.
+Route by exact case-sensitive path segments, in the following precedence. The released edge pilot handles only lowercase /crm and its descendants. Existing Pages continues to serve every other path as before; the broader portal/LMS reservations and origin/grant controls below describe the future gateway, not new restrictions on legacy routes. Keep the public URL; do not send browsers to an exposed origin URL.
 
 | Public path | Transition handling |
 | --- | --- |

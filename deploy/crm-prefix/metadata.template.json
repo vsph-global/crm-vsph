@@ -1,0 +1,18 @@
+{
+  "main_module": "worker.mjs",
+  "compatibility_date": "2026-12-28",
+  "bindings": [
+    {
+      "name": "ASSETS",
+      "type": "assets"
+    }
+  ],
+  "assets": {
+    "config": {
+      "base_path": "/",
+      "run_worker_first": true,
+      "html_handling": "none",
+      "not_found_handling": "none"
+    }
+  }
+}

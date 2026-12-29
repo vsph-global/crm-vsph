@@ -37,4 +37,8 @@ Baseline production build with VITE_BASE_PATH=/crm/ still emitted root /assets a
 - PASS: prefixed and root production builds (browser fixture builds exact restored lockfile dependencies). Vite's existing large-chunk warning remains.
 - Independent review: API, runner, state, gateway and CLI reviewers inspected actual diff and approved scope; addressed feedback on invalid-link preflight and case-insensitive legacy login compatibility. No auth middleware, schema, HMAC, LMS, portal or production config changes.
 
-Remaining release gates: real isolated database-dependent checks, actual gateway/origin authorization pilot, current deployment configuration/rollback confirmation and maintainer acceptance. Do not mark DONE before integration. The branch-only readiness task is complete; no deployment or PR from this ticket.
+Remaining release gates: real isolated database-dependent checks, full gateway/origin authorization pilot and maintainer acceptance. Do not mark DONE before integration. Source readiness was branch-only; the later authorized path-only pilot is recorded below.
+
+### Separately authorized path-only release
+
+The exact [edge module, config, tests and release runbook](../../deploy/crm-prefix/README.md) are retained in this feature branch. Worker version 810cee2a-d404-4de1-9d6c-445994aa5185 serves /crm plus the fixed /api proxy; 21 read-only live HTTP checks passed, root/legacy/LMS/apex and Pages/DNS unchanged. Four local Worker tests passed. The backend still runs the existing upstream revision with root invite links. Authenticated production and real DB/portal grant acceptance remain pending; no PR, upstream/main change, or additional deployment in this source-persistence step.
