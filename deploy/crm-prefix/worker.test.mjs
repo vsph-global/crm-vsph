@@ -205,3 +205,22 @@ test("only the exact public root serves the harmless coming-soon placeholder", a
   assert.equal(fallback.status, 405);
   assert.equal(fallback.headers.get("location"), null);
 });
+
+test("SSO callback serves prefix SPA with no-store and no-referrer; exchange keeps exact JSON origin", async () => {
+  const callback = await handleRequest(req("/crm/v2/portal-sso/callback?code=synthetic&state=fixture"), env, () => assert.fail());
+  assert.equal(callback.status,200);
+  assert.equal(callback.headers.get("cache-control"),"private, no-store");
+  assert.equal(callback.headers.get("referrer-policy"),"no-referrer");
+  assert.match(await callback.text(),/\/crm\/assets\//);
+  const body=JSON.stringify({code:"fixture",code_verifier:"fixture",organization_id:"1"});
+  const exchanged=await handleRequest(req("/crm/api/auth/portal/exchange",{method:"POST",body,headers:{
+    "Content-Type":"application/json","Origin":host,"Cookie":"portal=fixture"
+  }}),env,async(target,init)=>{
+    assert.equal(target.pathname,"/api/auth/portal/exchange");
+    assert.equal(init.headers.get("origin"),host);
+    assert.equal(init.headers.get("cookie"),null);
+    assert.equal(await new Response(init.body).text(),body);
+    return Response.json({success:false},{status:403});
+  });
+  assert.equal(exchanged.status,403);
+});

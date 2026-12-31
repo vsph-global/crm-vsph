@@ -1,0 +1,90 @@
+name: CRM portal SSO validation
+on:
+  push:
+    branches: [feat/crm-portal-sso]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/src/lib/portal-sso.js'
+      - 'backend/src/lib/session.js'
+      - 'backend/src/controllers/auth.controller.js'
+      - 'backend/src/middleware/auth.middleware.js'
+      - 'backend/src/services/entitlement.service.js'
+      - 'backend/tests/portal-sso*'
+      - 'frontend/src/**/PortalSso.jsx'
+      - 'frontend/src/utils/portalSso.js'
+      - 'frontend/tests/portal-sso*'
+      - 'deploy/crm-prefix/**'
+      - '.github/workflows/portal-sso-validation.yml'
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run test:creation-release
+      - run: npx eslint --max-warnings 0 src/components/v2/login/PortalSso.jsx src/components/v2/login/loginForm.jsx src/components/v2/login/loginResponse.js src/utils/portalSso.js src/utils/api.js
+      - name: Build canonical CRM prefix
+        env:
+          VITE_BASE_PATH: /crm/
+          VITE_API_URL: /crm
+        run: npm run build
+      - name: Verify edge callback and API compatibility
+        working-directory: .
+        env:
+          CRM_ASSET_DIR: frontend/dist
+        run: node --test deploy/crm-prefix/worker.test.mjs
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: vsph_portal_test_ci
+          MARIADB_USER: crm_test
+          MARIADB_PASSWORD: isolated-fixture-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      DATABASE_URL: mysql://crm_test:isolated-fixture-password@127.0.0.1:3306/vsph_portal_test_ci
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: '3306'
+      DATABASE_USER: crm_test
+      DATABASE_PASSWORD: isolated-fixture-password
+      DATABASE_NAME: vsph_portal_test_ci
+      AUTH_TOKEN_SECRET: isolated-fixture-only-not-a-production-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma validate && npm run build
+      - run: npm test
+      - run: npm run db:bootstrap:local -- --database vsph_portal_test_ci --confirm-empty
+      - name: Real native tenant and login checks with controlled issuer
+        env:
+          RUN_CRM_PORTAL_DB_TESTS: '1'
+        run: node --test tests/portal-sso.http.db.test.js

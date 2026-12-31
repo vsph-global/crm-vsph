@@ -12,6 +12,7 @@ import AcceptInvite from './pages/AcceptInvite'
 // V2 Imports
 import LoginV2Layout from './components/v2/login/loginLayout'
 import LoginV2Form from './components/v2/login/loginForm'
+import PortalSso from './components/v2/login/PortalSso.jsx'
 import DashboardV2Layout from './components/v2/dashboardLayout'
 import DashboardV2 from './components/dashboard/DashboardLive.jsx'
 import ProfileV2 from './components/v2/profile'
@@ -43,6 +44,9 @@ const App = () => {
         <Route path="admin" element={<Navigate to="/v2/login" replace />} />
         <Route path="employee" element={<Navigate to="/v2/login" replace />} />
       </Route>
+
+      {/* Dedicated portal launch, independent of existing CRM password login. */}
+      <Route path="/v2/portal-sso" element={<LoginV2Layout />}><Route index element={<PortalSso />} /><Route path="callback" element={<PortalSso callback />} /></Route>
 
       {/* Superadmin Portal */}
       <Route path="/superadmin" element={<SuperadminLayout />}>

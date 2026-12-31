@@ -20,6 +20,7 @@ import emailTemplateRoutes from "./routes/email-template.routes.js";
 import activityRoutes from "./routes/activity.routes.js";
 import { authMiddleware, requireModule } from "./middleware/auth.middleware.js";
 import { assertSessionConfigured } from "./lib/session.js";
+import { assertPortalSsoConfigured } from "./lib/portal-sso.js";
 import cors from "cors";
 import dotenv from "dotenv";
 import { pathToFileURL } from "node:url";
@@ -49,6 +50,12 @@ app.use(
 // mounted before the JSON parser. They never accept a user session.
 app.use("/api/integrations", integrationRoutes);
 
+app.use("/api/auth/portal/exchange", express.json({ limit: "2kb", strict:true }));
+app.use("/api/auth/portal/exchange", (err, req, res, next) => {
+  if (err) return res.set("Cache-Control","private, no-store").status(err.type==="entity.too.large"?413:400)
+    .json({success:false,message:"Portal sign-in is not available."});
+  next();
+});
 app.use(express.json({ limit: "25mb" }));
 
 app.use("/api/auth", authRoutes);
@@ -99,6 +106,7 @@ export { app };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     assertSessionConfigured();
+    assertPortalSsoConfigured();
     // Reject malformed public link configuration before issuing invitations.
     frontendLinkBase(process.env.INVITATION_BASE_URL || process.env.FRONTEND_URL);
   } catch (error) {

@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-29
 
+## CRM portal sign-in integration (approved 2026-12-30)
+
+[CRM-075](docs/tickets/CRM-075-portal-sso.md) — IN_REVIEW, isolated review branch feat/crm-portal-sso from official main 0d316b56. [Contract and fixture setup](docs/PORTAL_SSO_CONTRACT.md). Additive code/PKCE/explicit product mapping; native authorization retained. Focused tests, Vite build actual isolated CRM MariaDB route test and full real broker/CRM Chromium flow pass across separate local DBs; independent real two-DB HTTP QA passed; hosted branch verification and maintainer review pending. No provisioning or production activation. Legacy CRM sign-in remains operational.
+
 ## CRM path-prefix readiness (approved 2026-12-29)
 
 Branch `feat/crm-path-prefix` from synchronized main `7f2643a9ae226830926ef6859f2b13855966c741`. [CRM-074](docs/tickets/CRM-074-crm-path-prefix.md) — IN_REVIEW; [rollout and compatibility contract](docs/crm-path-migration.md). Root plus /crm production build, API prefix, invitation/welcome link and CORS config, explicit CRM logout storage. Verified: Node 22 locked dependencies, 155 backend passes / 13 DB skips, 212 frontend passes, no new lint findings, 15 existing login + 5 dual-build browser cases, Prisma generate/validate and separate reviewer approvals. Separate authorized /crm edge pilot active: [deployed Worker source, verified HTTP and rollback](deploy/crm-prefix/README.md). Legacy Pages/DNS and upstream backend unchanged; 21 read-only HTTP checks passed. Follow-up candidate: seven local edge regression suites pass for legacy UI read redirects and exact-root temporary coming-soon page; route/version deployment separately verified when activated. Protected origins, full portal/LMS, authenticated and real DB acceptance remain separate release gates. No PR or upstream/main changes.

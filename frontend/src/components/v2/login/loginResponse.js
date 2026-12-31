@@ -14,3 +14,19 @@ export function isLoginResponse(response) {
             !Array.isArray(user.moduleActions) && Object.values(user.moduleActions).every(actions => Array.isArray(actions) && actions.every(nonempty)))) &&
         (user.modules === null ? user.moduleActions === null : user.moduleActions !== null);
 }
+
+// Shared native session writer. Call only after checking the response shape.
+export function storeLoginResponse(response, storage = localStorage) {
+    if (!isLoginResponse(response)) throw new Error("Invalid sign-in response");
+    const user=response.user;
+    const values = {
+        vsph_user_id:user.id,vsph_user_role:user.role,vsph_user_name:user.name,vsph_user_email:user.email,
+        vsph_user_owner:user.isTenantOwner?"true":"false",vsph_org_role:user.orgRole||"",
+        vsph_tenant_id:user.tenantId||"",vsph_tenant_name:user.tenantName||"",vsph_tenant_code:user.tenantCode||"",
+        vsph_user_modules:JSON.stringify(user.modules??null),vsph_user_actions:JSON.stringify(user.moduleActions??null)
+    };
+    // Don't leave a previous user's token attached to partially updated metadata.
+    storage.removeItem("vsph_auth_token");
+    for(const [key,value] of Object.entries(values))storage.setItem(key,value);
+    storage.setItem("vsph_auth_token",response.token);
+}

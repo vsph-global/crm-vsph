@@ -49,14 +49,14 @@ export const upsertCrmEntitlement = async (
 };
 
 /** Server-side decision used by authMiddleware on every protected route. */
-export const checkCrmAccess = async (user) => {
+export const checkCrmAccess = async (user, {forceEnforcement = false} = {}) => {
   const entitlement = user.tenant_fk ? await getCrmEntitlement(user.tenant_fk) : null;
   return {
     ...evaluateCrmAccess({
       role: user.user_role,
       tenant: user.tenant,
       entitlement,
-      enforce: isEntitlementEnforced(process.env.ENFORCE_ENTITLEMENT),
+      enforce: forceEnforcement || isEntitlementEnforced(process.env.ENFORCE_ENTITLEMENT),
     }),
     entitlement,
   };

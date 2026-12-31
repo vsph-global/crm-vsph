@@ -67,6 +67,38 @@ export const signSessionToken = (user, now = Date.now()) => {
   return `${body}.${signature(body)}`;
 };
 
+// Portal bindings are backchannel credentials. Encrypt with an application-
+// scoped key derived from the existing CRM signing key, plus user-bound AAD.
+// Browser native CRM bearer stays compatible; the portal token is never plain
+// in native token payloads or response bodies.
+const portalKey = () => crypto.createHmac("sha256", secret()).update("vsph-crm-portal-binding-v1").digest();
+const portalAad = userId => Buffer.from(`vsph-crm-portal-binding-v1:${userId}`);
+function sealPortalBinding(binding, userId) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", portalKey(), iv);
+  cipher.setAAD(portalAad(userId));
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(binding), "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url");
+}
+export function openPortalBinding(payload) {
+  try {
+    if (typeof payload?.portal !== "string" || payload.portal.length > 4096 || !/^[A-Za-z0-9_-]+$/.test(payload.portal)) return null;
+    const buffer = Buffer.from(payload.portal,"base64url");
+    if (buffer.length <= 28) return null;
+    const decipher = crypto.createDecipheriv("aes-256-gcm", portalKey(), buffer.subarray(0,12));
+    decipher.setAAD(portalAad(payload.sub));decipher.setAuthTag(buffer.subarray(12,28));
+    return JSON.parse(Buffer.concat([decipher.update(buffer.subarray(28)),decipher.final()]).toString("utf8"));
+  } catch { return null; }
+}
+export function signPortalSessionToken(user,binding,expiresIn,now = Date.now()) {
+  if (!Number.isSafeInteger(expiresIn) || expiresIn < 1) throw new Error("Invalid portal session lifetime");
+  const payload=payloadPart(user,now);
+  payload.exp = Math.min(payload.exp,payload.iat+expiresIn);
+  payload.portal = sealPortalBinding(binding,user.user_id);
+  const body=Buffer.from(JSON.stringify(payload)).toString("base64url");
+  return `${body}.${signature(body)}`;
+}
+
 export const verifySessionToken = (token, now = Date.now()) => {
   if (typeof token !== "string") return null;
 

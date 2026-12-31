@@ -143,7 +143,15 @@ export async function handleRequest(request, env, fetcher = fetch) {
   const response = await env.ASSETS.fetch(new Request(new URL(assetPath ? internal : "/index.html", "https://assets.local"), {
     method: request.method,
   }));
-  return assetPath ? response : noStore(response);
+  if (assetPath) return response;
+  // The portal authorization code uses the canonical SPA callback; never
+  // cache it or send its URL as a referrer while the client removes the code.
+  if (internal === "/v2/portal-sso/callback") {
+    const protectedResponse=noStore(response);
+    protectedResponse.headers.set("Referrer-Policy","no-referrer");
+    return protectedResponse;
+  }
+  return noStore(response);
 }
 
 export default { fetch: (request, env) => handleRequest(request, env) };

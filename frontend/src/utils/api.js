@@ -15,7 +15,7 @@ const getAuthHeaders = () => {
   return headers;
 };
 
-async function request(method, endpoint, data, { signal, authenticated = true } = {}) {
+async function request(method, endpoint, data, { signal, authenticated = true, strict = false } = {}) {
   if (isDevelopmentPreview()) {
     if (!previewRequest) throw new Error("Preview API is not initialized");
     // Never fall through to a configured real backend in preview mode.
@@ -29,6 +29,7 @@ async function request(method, endpoint, data, { signal, authenticated = true } 
   const response = await fetch(`${BASE_URL.trim().replace(/\/+$/, "")}${endpoint}`, {
     method, headers: authenticated ? getAuthHeaders() : { "Content-Type": "application/json" },
     ...(signal ? { signal } : {}),
+    ...(strict ? {redirect:"error",cache:"no-store",referrerPolicy:"no-referrer",credentials:"same-origin"} : {}),
     ...(method === "GET" ? {} : {body: method === "DELETE" && !data ? undefined : JSON.stringify(data)}),
   });
 
@@ -59,7 +60,7 @@ async function request(method, endpoint, data, { signal, authenticated = true } 
   return body;
 }
 export const api = {
-  get: endpoint => request("GET",endpoint),
+  get: (endpoint,options) => request("GET",endpoint,undefined,options),
   post: (endpoint,data,options) => request("POST",endpoint,data,options),
   put: (endpoint,data) => request("PUT",endpoint,data),
   patch: (endpoint,data) => request("PATCH",endpoint,data),

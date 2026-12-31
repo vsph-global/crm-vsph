@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Loader2, AlertCircle, ArrowRight } from 'lucide-react'
 import { api } from "../../../utils/api"
-import { isLoginResponse } from "./loginResponse.js"
+import { isLoginResponse, storeLoginResponse } from "./loginResponse.js"
 
 const LOGIN_TIMEOUT_MS = 20000;
 
@@ -71,19 +71,7 @@ const LoginForm = ({ title = "Welcome back", subtitle = "Sign in to your CRM wor
                     return;
                 }
                 const user = res.user;
-                localStorage.setItem("vsph_user_id", user.id);
-                localStorage.setItem("vsph_user_role", user.role);
-                localStorage.setItem("vsph_user_name", user.name);
-                localStorage.setItem("vsph_user_email", user.email);
-                localStorage.setItem("vsph_user_owner", user.isTenantOwner ? "true" : "false");
-                localStorage.setItem("vsph_org_role", user.orgRole || "");
-                localStorage.setItem("vsph_tenant_id", user.tenantId || "");
-                localStorage.setItem("vsph_tenant_name", user.tenantName || "");
-                localStorage.setItem("vsph_tenant_code", user.tenantCode || "");
-                localStorage.setItem("vsph_user_modules", JSON.stringify(user.modules ?? null));
-                localStorage.setItem("vsph_user_actions", JSON.stringify(user.moduleActions ?? null));
-                // Publish the token only after its associated metadata has been written.
-                localStorage.setItem("vsph_auth_token", res.token);
+                storeLoginResponse(res);
 
                 if (user.role === "SUPER_ADMIN") {
                     navigate("/superadmin");

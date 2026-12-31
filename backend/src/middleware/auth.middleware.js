@@ -7,6 +7,7 @@ import {
 } from "../lib/modules.js";
 import { getOrgRole } from "../lib/roles.js";
 import { readSessionToken, sessionMatchesUser, verifySessionToken } from "../lib/session.js";
+import { portalSessionAuthorized } from "../lib/portal-sso.js";
 
 export const authMiddleware = async (req, res, next) => {
   const session = verifySessionToken(readSessionToken(req));
@@ -32,8 +33,14 @@ export const authMiddleware = async (req, res, next) => {
     });
   }
 
+  // A portal-origin session must retain an explicit live grant and product
+  // identity link on every protected request. Direct CRM login remains independent.
+  if (!await portalSessionAuthorized(session,user)) {
+    return res.status(401).json({success:false,message:"Portal access is no longer available. Sign in again."});
+  }
+
   // Fail closed: unknown or inactive entitlement blocks client access.
-  const access = await checkCrmAccess(user);
+  const access = await checkCrmAccess(user,{forceEnforcement:Object.hasOwn(session,"portal")});
   if (!access.allowed) {
     return res.status(403).json({
       success: false,

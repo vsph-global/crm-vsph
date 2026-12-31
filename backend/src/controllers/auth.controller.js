@@ -3,7 +3,8 @@ import { checkCrmAccess } from "../services/entitlement.service.js";
 import { parseModuleGrants } from "../lib/modules.js";
 import { getOrgRole } from "../lib/roles.js";
 import { hashPassword, verifyPassword } from "../lib/passwords.js";
-import { signSessionToken, tokenTtlSeconds } from "../lib/session.js";
+import { signSessionToken, signPortalSessionToken, tokenTtlSeconds } from "../lib/session.js";
+import { portalSsoConfig, validExchangeInput, exchangePortalCode, portalUserMatches, introspectPortalBinding } from "../lib/portal-sso.js";
 
 export const login = async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -81,13 +82,17 @@ export const login = async (req, res) => {
     });
   }
 
+  return res.status(200).json(sessionResponse(user,signSessionToken(user),tokenTtlSeconds()));
+};
+
+function sessionResponse(user,token,expiresIn) {
   const grants = parseModuleGrants(user.user_module_access);
 
-  return res.status(200).json({
+  return {
     success: true,
     message: "Login successful",
-    token: signSessionToken(user),
-    expiresIn: tokenTtlSeconds(),
+    token,
+    expiresIn,
     user: {
       id: user.user_id,
       name: user.user_name,
@@ -102,5 +107,37 @@ export const login = async (req, res) => {
       modules: grants.modules,
       moduleActions: grants.permissions,
     },
-  });
-};
+  };
+}
+
+const portalHeaders=res=>res.set({"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+const portalDenied=(res,status=403)=>res.status(status).json({success:false,message:"Portal sign-in is not available."});
+export function getPortalConfig(req,res) {
+  portalHeaders(res);
+  try {
+    const config=portalSsoConfig();
+    if (!config || req.originalUrl.includes("?")) return portalDenied(res,404);
+    const source=req.get("Origin");
+    if (source && source!==config.callbackOrigin) return portalDenied(res);
+    return res.json({authorize_url:config.authorizeUrl,client_id:config.clientId,redirect_uri:config.redirectUri});
+  } catch { return portalDenied(res,503); }
+}
+export async function portalLogin(req,res) {
+  portalHeaders(res);
+  try {
+    const config=portalSsoConfig();
+    if (!config) return portalDenied(res,404);
+    // Response tokens are returned only to the exact app origin; never
+    // redirects, raw error details, user-supplied issuer or requested role.
+    if (req.get("Origin")!==config.callbackOrigin || req.originalUrl.includes("?") || !req.is("application/json")) return portalDenied(res);
+    if (!validExchangeInput(req.body)) return portalDenied(res,400);
+    const exchanged=await exchangePortalCode(config,req.body);
+    if (!exchanged) return portalDenied(res);
+    const {binding,expiresIn}=exchanged;
+    const user=await prisma.user.findUnique({where:{user_id:binding.product_subject},include:{tenant:true}});
+    if (!portalUserMatches(binding,user) || !(await checkCrmAccess(user,{forceEnforcement:true})).allowed ||
+        !await introspectPortalBinding(config,binding)) return portalDenied(res);
+    const lifetime=Math.floor(Math.min(tokenTtlSeconds(),expiresIn));
+    return res.json({...sessionResponse(user,signPortalSessionToken(user,binding,lifetime),lifetime),portal_organization:binding.portal_organization});
+  } catch { return portalDenied(res,503); }
+}
