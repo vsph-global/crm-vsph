@@ -57,3 +57,17 @@ test("campaign payload preserves authored plain text only for unchanged ready te
  const modified=renderEmail({subject:"Hi",bodyHtml:rendered.body_html+" ",bodyText:"Manual text"});
  assert.doesNotMatch(modified.html,/vsph-visual-v1/);assert.equal(modified.text,"Manual text");
 });
+
+// The default image belongs to CRM, but v1 records containing the former
+// root URL must remain byte-stable and editable.
+test("new visual images use CRM-owned logo; existing image blocks remain byte-stable",()=>{
+ const current=newVisualBlock("image");
+ assert.equal(current.url,"https://app.vsph.in/crm/vsph-logo-email.png");
+ assert.deepEqual(backendModel.newVisualBlock("image"),current);
+ const legacy={...current,url:"https://app.vsph.in/vsph-logo-email.png"};
+ for(const model of [{renderVisualBlocks,readVisualBlocks},backendModel]){
+  const stored=model.renderVisualBlocks([legacy]);
+  assert.deepEqual(model.readVisualBlocks(stored),[legacy]);
+  assert.deepEqual(model.renderVisualBlocks(model.readVisualBlocks(stored)),stored);
+ }
+});

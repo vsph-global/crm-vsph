@@ -32,6 +32,8 @@ test("employee invitation uses the full-width VSPH header and footer", async () 
   });
 
   assert.match(payload.html, /<table role="presentation" width="100%"/);
+  assert.match(payload.html, /src="https:\/\/app\.vsph\.in\/crm\/vsph-logo-email\.png" alt="VSPH" width="200"/);
+  assert.match(payload.html, /color:#9bc9ff;text-decoration:underline/);
   assert.match(payload.html, /bgcolor="#001B44"/);
   assert.match(payload.html, /All rights reserved/);
   assert.doesNotMatch(payload.html, /max-width:600px|border-radius:12px|box-shadow/i);
@@ -49,6 +51,8 @@ test("direct account invitation uses the same full-width wrapper", async () => {
   });
 
   assert.match(payload.html, /<table role="presentation" width="100%"/);
+  assert.match(payload.html, /src="https:\/\/app\.vsph\.in\/crm\/vsph-logo-email\.png" alt="VSPH" width="200"/);
+  assert.match(payload.html, /color:#9bc9ff;text-decoration:underline/);
   assert.doesNotMatch(payload.html, /max-width:600px|border-radius:12px|box-shadow/i);
   assert.match(payload.html, /Sign in to CRM/);
 });

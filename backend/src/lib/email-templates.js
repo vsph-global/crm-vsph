@@ -1,5 +1,5 @@
 // CRM-064: source catalog for new/empty-tenant seeding only. Existing records are never rewritten here.
-export const LOGO_URL = "https://app.vsph.in/vsph-logo-email.png";
+export const LOGO_URL = "https://app.vsph.in/crm/vsph-logo-email.png";
 export const COMPANY_NAME = "VSPH";
 export const COMPANY_TAGLINE = "Innovation. Technology. People.";
 export const COMPANY_WEBSITE = "https://vsph.in/";
@@ -8,9 +8,9 @@ export const FOOTER_TEXT = "VSPH | Innovation. Technology. People. | https://vsp
 function escapeHtml(value){return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
 export function header(){return `<tr><td bgcolor="#001B44" style="background:#001B44;padding:30px 20px;text-align:center"><img src="${LOGO_URL}" alt="${COMPANY_NAME}" width="200" style="display:block;width:200px;max-width:100%;height:auto;border:0;margin:0 auto"></td></tr>`;}
 
-export function footer(){return `<tr><td bgcolor="#001B44" style="background:#001B44;padding:30px 20px;text-align:center;color:#94a3b8;font:13px/1.6 Arial,Helvetica,sans-serif"><p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#ffffff">${COMPANY_NAME}</p><p style="margin:0 0 6px">${COMPANY_TAGLINE}</p><p style="margin:0 0 6px"><a href="${COMPANY_WEBSITE}" style="color:#60a5fa;text-decoration:none">vsph.in</a></p><p style="margin:0;font-size:11px;color:#475569">&copy; 2026 VSPH. All rights reserved.</p></td></tr>`;}
+export function footer(){return `<tr><td bgcolor="#001B44" style="background:#001B44;padding:30px 20px;text-align:center;color:#bfcddd;font:13px/1.6 Arial,Helvetica,sans-serif"><p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#ffffff">${COMPANY_NAME}</p><p style="margin:0 0 6px">${COMPANY_TAGLINE}</p><p style="margin:0 0 6px"><a href="${COMPANY_WEBSITE}" style="color:#9bc9ff;text-decoration:underline">vsph.in</a></p><p style="margin:0;font-size:11px;color:#bfcddd">&copy; 2026 VSPH. All rights reserved.</p></td></tr>`;}
 
-export function wrapper(title,bodyHtml){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1e293b"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background:#ffffff">${header()}<tr><td style="padding:28px 24px;color:#1e293b;font:16px/1.65 Arial,Helvetica,sans-serif;overflow-wrap:break-word">${bodyHtml}</td></tr>${footer()}</table></body></html>`;}
+export function wrapper(title,bodyHtml){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#334155"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background:#ffffff">${header()}<tr><td style="padding:28px 24px;color:#334155;font:16px/1.65 Arial,Helvetica,sans-serif;overflow-wrap:break-word">${bodyHtml}</td></tr>${footer()}</table></body></html>`;}
 
 // Stored templates from before the fluid redesign still carry a 600px card wrapper.
 const LEGACY_CARD_STYLE="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0, 0, 0, 0.1);";

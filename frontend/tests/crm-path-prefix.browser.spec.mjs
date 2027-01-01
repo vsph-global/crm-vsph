@@ -61,7 +61,12 @@ test("built assets and exact API proxy/legacy/reserved route boundaries", async 
   for (const path of ["/crm/assets/missing.js", "/crm/API/accounts", "/CRM/v2/login", "/crmfoo/api", "/lms/v2/login"]) {
     expect((await request.get(gateway.origin + path)).status()).toBe(404);
   }
-  expect((await request.get(gateway.origin + "/vsph-logo-email.png")).headers()["content-type"]).toBe("image/png");
+  const legacyLogo = await request.get(gateway.origin + "/vsph-logo-email.png");
+  const crmLogo = await request.get(gateway.origin + "/crm/vsph-logo-email.png");
+  expect(legacyLogo.headers()["content-type"]).toBe("image/png");
+  expect(crmLogo.status()).toBe(200);
+  expect(crmLogo.headers()["content-type"]).toBe("image/png");
+  expect(await crmLogo.body()).toEqual(await legacyLogo.body());
 });
 
 for (const mount of ["", "/crm"]) {

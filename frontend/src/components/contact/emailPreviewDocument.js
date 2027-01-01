@@ -1,6 +1,7 @@
 import { publicAsset } from "../../utils/deployment.js";
 
-const BRAND_LOGO = "https://app.vsph.in/vsph-logo-email.png";
+// Continue rendering the fixed legacy logo reference in stored email templates.
+const BRAND_LOGOS = new Set(["https://app.vsph.in/crm/vsph-logo-email.png", "https://app.vsph.in/vsph-logo-email.png"]);
 const LOCAL_LOGO = publicAsset("vsph-logo-email.png");
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
 
@@ -9,7 +10,7 @@ const escapeAttribute = value => value.replace(/&/g,"&amp;").replace(/"/g,"&quot
 // Only the known, bundled asset is fetched; no address from template markup is
 // ever passed to fetch. Its data URL can be rendered in the opaque iframe.
 export async function loadPreviewLogo(html, signal) {
-  if (!html?.includes(BRAND_LOGO)) return "";
+  if (!html || ![...BRAND_LOGOS].some(url => html.includes(url))) return "";
   try {
     const response = await fetch(LOCAL_LOGO, { signal, credentials:"same-origin", cache:"force-cache" });
     if (!response.ok) return "";
@@ -44,7 +45,7 @@ export function buildEmailPreviewDocument(html, logoData = "") {
     }
     if (node.localName === "img") {
       const src = node.getAttribute("src") || "";
-      if (src === BRAND_LOGO && logoCount < 2 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logoData)) {
+      if (BRAND_LOGOS.has(src) && logoCount < 2 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logoData)) {
         node.setAttribute("src", logoData);
         logoCount++;
       } else if (!/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(src)) node.removeAttribute("src");
