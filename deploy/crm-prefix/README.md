@@ -76,3 +76,65 @@ An independent checkout rebuilt all seven deployed frontend files byte-for-byte 
 - On a follow-up regression remove only the candidate added routes and restore the previous verified Worker version, keeping the existing /crm route. For a full pilot rollback remove /crm* separately with approval. Confirm the legacy Pages and marketing baseline. Keep the prior version and artifacts available.
 
 The Render backend is still the existing upstream release. Outbound invitations/welcome links remain its existing root links until a separately approved backend/config release; those links stay served by Pages. This pilot adds no new tenant policy, independent app authentication replacement, portal grants, direct-origin protection, SSO, LMS behavior, DNS or backend changes. Prefixes are not browser security isolation.
+
+## Optional organization-main automatic frontend deployments
+
+The `CRM portal SSO validation` GitHub Actions workflow can deploy the existing
+`vsph-crm-prefix-pilot` Worker only after the **same** official `vsph-global/crm-vsph` main-push CI
+run passes its required jobs. This is opt-in. Forks, pull requests, feature
+branches and older commits cannot deploy. Configure the following as the
+repository/account owner; do not put credentials into source or chat:
+
+1. Review the workflow and merge it into organization `main`. In GitHub
+   Settings → Environments, create `cloudflare-frontend-production` and
+   restrict deployment branches to `main`. Where desired, require a reviewer
+   for the first deployment, then remove that requirement for automatic
+   deployment after verification. Do not change the account's paid plan.
+2. In Cloudflare, verify the existing Worker and account IDs. Create a separate
+   expiring API token for that exact Worker, using
+   [Individual Worker Editor](https://developers.cloudflare.com/workers/authorization/workers/)
+   and only the required permission to read/version/upload/deploy the existing
+   Worker. Do not grant account-wide Workers administration, route/DNS write,
+   KV/R2 write or access to sibling applications. Cloudflare's asset-upload
+   endpoint still documents legacy account-level permission names; the actual
+   narrowly scoped token must be validated during the first approved deploy.
+   If Cloudflare refuses an asset upload, keep the workflow disabled and ask
+   the account owner to resolve the scope. Do not broaden the token by default.
+3. In that GitHub environment set variables `CLOUDFLARE_ACCOUNT_ID` and
+   `CLOUDFLARE_WORKER_ID` to the verified IDs, and secret
+   `CLOUDFLARE_WORKER_API_TOKEN` to the token. These are independent per
+   repository. The runtime secret (if any) remains in the existing Cloudflare
+   Worker; never copy it into GitHub. Restrict access to the production environment.
+4. In GitHub Settings → Secrets and variables → Actions → Variables, set
+   **repository variable** `CLOUDFLARE_FRONTEND_AUTO_DEPLOY` = `true` only when
+   all three items above are complete. Re-run all jobs for the current main
+   push (or let the next reviewed main push run). Leave Native Cloudflare
+   Builds/Git auto-deployment disconnected for this Worker to avoid a second
+   uncoordinated publisher. Review the first deployment's logs before relying
+   on unattended deployment. Rotate API tokens before expiry.
+
+CI builds exactly the canonical prefix (`VITE_BASE_PATH=/crm/ VITE_API_URL=/crm`), retains only the tested
+artifact from the current run, and installs pinned Wrangler without a production
+token. The deploy job verifies the target Worker identity, active version,
+runtime, bindings and protected API before staging a new version. Upload uses
+no-bundle with additional module discovery disabled, existing variables/secrets
+retained, and no routes, DNS, custom domains or public previews configured.
+The existing version must remain active until the staged metadata and latest
+main SHA are verified. After promotion, it checks the public `/crm/v2/login`
+HTML and actual entry asset bytes against the tested build and confirms the
+unauthenticated API remains denied. A failed smoke restores the previous
+verified version only if the candidate is still active; an unrelated
+concurrent deployment is never intentionally overwritten.
+
+To pause auto-deployment, unset `CLOUDFLARE_FRONTEND_AUTO_DEPLOY` before the next
+main push. Cancel any pending deployment job separately and do not interrupt a
+promotion in progress. Rotate/revoke its environment secret if necessary. A
+production rollback remains a Worker **version** operation, not a route or
+secret change. This is frontend/gateway delivery only; it does not change Render,
+portal SSO settings or database migrations.
+
+Native [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+can deploy from an existing Worker connected to Git, but normally publishes
+on the selected branch's push rather than waiting on these independent CI jobs.
+It may also require broader generated credentials. This gated approach keeps
+the current Worker and existing CI as the release authority.
