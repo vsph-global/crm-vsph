@@ -2,7 +2,7 @@
 // Identical frontend/backend copies are verified by the regression suite.
 export const VISUAL_PREFIX="<!doctype html><!--vsph-visual-v1:";
 export const BLOCK_TYPES=Object.freeze([["header","Header"],["heading","Heading"],["paragraph","Paragraph"],["image","Image"],["cta","CTA button"],["divider","Divider"],["signature","Signature"],["footer","Footer"]]);
-const defaults={header:{text:"{{company_name}}"},heading:{text:"Your heading"},paragraph:{text:"Hello {{contact_firstname}},"},image:{url:"https://app.vsph.in/vsph-logo-email.png",text:"VSPH"},cta:{url:"https://vsph.in/",text:"Visit website"},divider:{},signature:{text:"Kind regards,\n{{employee_name}}\n{{employee_email}}"},footer:{text:"{{company_name}}"}};
+const defaults={header:{text:"{{company_name}}"},heading:{text:"Your heading"},paragraph:{text:"Hello {{contact_firstname}},"},image:{url:"https://app.vsph.in/crm/vsph-logo-email.png",text:"VSPH"},cta:{url:"https://vsph.in/",text:"Visit website"},divider:{},signature:{text:"Kind regards,\n{{employee_name}}\n{{employee_email}}"},footer:{text:"{{company_name}}"}};
 const keys=new Set(BLOCK_TYPES.map(([key])=>key));
 const allowedVars=new Set(["contact_firstname","contact_lastname","contact_name","contact_email","employee_name","employee_email","company_name","company_tagline","company_website","current_date"]);
 const bytes=value=>new TextEncoder().encode(value).byteLength;

@@ -982,6 +982,7 @@ test("HTML preview contains active content and remote images, while the local lo
   await expect(frame.locator("a[href]")).toHaveCount(0);
   await expect(frame.getByAltText("External image")).not.toHaveAttribute("src",/https:/);
   await expect(frame.getByAltText("VSPH logo")).toHaveAttribute("src",/^data:image\/png;base64,/);
+  await expect(frame.getByAltText("Legacy VSPH logo")).toHaveAttribute("src",/^data:image\/png;base64,/);
   await expect(frame.locator("body")).toHaveCSS("background-color","rgb(241, 245, 249)");
   await expect(frame.getByText("Disabled link")).toHaveCSS("text-decoration-line","underline");
   await frame.getByText("Disabled link").click();

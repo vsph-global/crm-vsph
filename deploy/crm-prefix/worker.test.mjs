@@ -48,6 +48,10 @@ test("root mount redirects reads and serves actual prefixed assets and deep-link
       assert.notEqual(file.headers.get("content-type"), "text/html");
     }
   }
+  const logo = await handleRequest(req("/crm/vsph-logo-email.png"), env, () => assert.fail());
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await logo.arrayBuffer()), await readFile(resolve(assetDir, "vsph-logo-email.png")));
   assert.equal((await handleRequest(req("/crm/assets/missing.js"), env)).status, 404);
   assert.equal((await handleRequest(req("/crm/unknown.png"), env)).status, 404);
   assert.equal((await handleRequest(req("/crm/accept-invite", { method: "POST", body: "x" }), env)).status, 405);
