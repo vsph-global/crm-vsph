@@ -1,7 +1,7 @@
 name: CRM portal SSO validation
 on:
   push:
-    branches: [feat/crm-portal-sso]
+    branches: [feat/crm-portal-sso, main]
   pull_request:
     branches: [main]
     paths:
@@ -18,10 +18,13 @@ on:
       - '.github/workflows/portal-sso-validation.yml'
 permissions:
   contents: read
+concurrency:
+  group: crm-portal-validation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 jobs:
   frontend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -29,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.22.2'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -44,7 +47,28 @@ jobs:
         working-directory: .
         env:
           CRM_ASSET_DIR: frontend/dist
-        run: node --test deploy/crm-prefix/worker.test.mjs
+        run: node --test deploy/crm-prefix/worker.test.mjs deploy/crm-prefix/deploy-main.test.mjs
+      - name: Package tested production assets
+        if: ${{ github.event_name == 'push' && github.repository == 'vsph-global/crm-vsph' && github.ref == 'refs/heads/main' }}
+        working-directory: .
+        run: tar -czf "$RUNNER_TEMP/cloudflare-frontend.tar.gz" -C frontend dist
+      - name: Install pinned browser runner for main validation
+        if: ${{ github.event_name == 'push' && github.repository == 'vsph-global/crm-vsph' && github.ref == 'refs/heads/main' }}
+        run: npm install --no-save --package-lock=false @playwright/test@1.56.1 && npx playwright install --with-deps chromium
+      - name: Verify CRM browser and email template regression on main
+        if: ${{ github.event_name == 'push' && github.repository == 'vsph-global/crm-vsph' && github.ref == 'refs/heads/main' }}
+        run: |
+          npm run test:contact-browser
+          npx playwright test --config=playwright.email-templates.config.mjs
+
+      - name: Retain tested frontend for this run
+        if: ${{ github.event_name == 'push' && github.repository == 'vsph-global/crm-vsph' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cloudflare-frontend-${{ github.sha }}
+          path: ${{ runner.temp }}/cloudflare-frontend.tar.gz
+          retention-days: 1
+          if-no-files-found: error
   backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -88,3 +112,53 @@ jobs:
         env:
           RUN_CRM_PORTAL_DB_TESTS: '1'
         run: node --test tests/portal-sso.http.db.test.js
+
+  deploy-cloudflare-frontend:
+    name: Deploy verified main frontend to existing Cloudflare Worker
+    if: ${{ github.event_name == 'push' && github.repository == 'vsph-global/crm-vsph' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_FRONTEND_AUTO_DEPLOY == 'true' }}
+    needs: [frontend, backend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: cloudflare-frontend-production
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: cloudflare-frontend-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.22.2'
+          cache: npm
+          cache-dependency-path: deploy/crm-prefix/package-lock.json
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: cloudflare-frontend-${{ github.sha }}
+          path: ${{ runner.temp }}/verified-frontend
+      - name: Restore only this run's tested frontend
+        run: |
+          test ! -e frontend/dist
+          tar -xzf "$RUNNER_TEMP/verified-frontend/cloudflare-frontend.tar.gz" -C frontend
+          test -f frontend/dist/index.html
+      - name: Install locked deployment tooling, without production credentials
+        working-directory: deploy/crm-prefix
+        run: npm ci
+      - name: Verify staging configuration without deploying
+        working-directory: deploy/crm-prefix
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npm run test:deploy
+          ./node_modules/.bin/wrangler versions upload --config wrangler.json --no-bundle --dry-run --outdir "$RUNNER_TEMP/worker-dry-run"
+      - name: Stage, verify, promote and smoke the existing Worker
+        working-directory: deploy/crm-prefix
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_WORKER_ID: ${{ vars.CLOUDFLARE_WORKER_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_API_TOKEN }}
+        run: npm run deploy:main

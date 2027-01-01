@@ -1,0 +1,12 @@
+{
+  "name": "vsph-crm-cloudflare-release",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy:main": "node deploy-main.mjs",
+    "test:deploy": "node --test deploy-main.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}
