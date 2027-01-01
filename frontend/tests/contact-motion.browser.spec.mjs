@@ -981,8 +981,14 @@ test("HTML preview contains active content and remote images, while the local lo
   await expect(frame.locator("script, meta[http-equiv=refresh]")).toHaveCount(0);
   await expect(frame.locator("a[href]")).toHaveCount(0);
   await expect(frame.getByAltText("External image")).not.toHaveAttribute("src",/https:/);
-  await expect(frame.getByAltText("VSPH logo")).toHaveAttribute("src",/^data:image\/png;base64,/);
-  await expect(frame.getByAltText("Legacy VSPH logo")).toHaveAttribute("src",/^data:image\/png;base64,/);
+  const bundledLogo=await readFile(new URL("../public/vsph-logo-email.png",import.meta.url));
+  for(const alt of ["VSPH logo","Legacy VSPH logo"]){
+    const image=frame.getByAltText(alt,{exact:true});
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute("src",/^data:image\/png;base64,/);
+    const encoded=(await image.getAttribute("src")).split(",",2)[1];
+    expect(Buffer.from(encoded,"base64").equals(bundledLogo),`${alt} must render the exact bundled PNG`).toBe(true);
+  }
   await expect(frame.locator("body")).toHaveCSS("background-color","rgb(241, 245, 249)");
   await expect(frame.getByText("Disabled link")).toHaveCSS("text-decoration-line","underline");
   await frame.getByText("Disabled link").click();
